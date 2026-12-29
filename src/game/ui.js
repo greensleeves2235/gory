@@ -359,6 +359,10 @@ export class UI {
         icon = '🐢';
         title = 'Штаб черепашек';
         hint = 'Заглянуть в штаб и проверить банданы';
+      } else if (item.kind === 'cow') {
+        icon = '🐄';
+        title = 'Корова Зорька';
+        hint = 'Погладить · она умеет метко мешать голам';
       } else if (item.kind === 'dino') {
         icon = '🦕';
         title = item.def.name;
@@ -413,6 +417,7 @@ export class UI {
   }
 
   markerThreshold(item) {
+    if (item.kind === 'cow') return 14;
     if (item.kind === 'dino') return 15;
     if (item.kind === 'bandana') return 16;
     if (item.kind === 'football') return 43;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { G, mesh, mergedMesh, piece, mergeParts, mulberry32, range, pick, clamp, bakeStatic } from './utils.js';
+import { G, mesh, mergedMesh, piece, mergeParts, mulberry32, range, pick, clamp, damp, bakeStatic } from './utils.js';
 import * as TX from './textures.js';
 import { stdMat } from './characters.js';
 import { DINO_DEFS, BANDANA_DEFS, makeDino, makeBandana } from './items.js';
@@ -1011,6 +1011,125 @@ function makeClothesline() {
   return bakeStatic(g);
 }
 
+// ---------------------------------------------------------------------------
+// Зорька — the curious cow who grazes beside the football goal
+// ---------------------------------------------------------------------------
+export function makeCow() {
+  const g = new THREE.Group();
+  g.name = 'cow-zorka';
+  const rig = new THREE.Group();
+  g.add(rig);
+
+  const cream = stdMat('#f1e4cc', { rough: 0.92 });
+  const creamShade = stdMat('#e3d2b4', { rough: 0.94 });
+  const brownPatch = stdMat('#7d4f30', { rough: 0.93 });
+  const darkTuft = stdMat('#543724', { rough: 0.94 });
+  const ink = stdMat('#28251f', { rough: 0.6 });
+  const hoof = stdMat('#3a3129', { rough: 0.86 });
+  const pink = stdMat('#dba69c', { rough: 0.84 });
+  const muzzleMat = stdMat('#e4b9aa', { rough: 0.82 });
+  const horn = stdMat('#e7d3a5', { rough: 0.76 });
+  const eyeWhite = stdMat('#f8f2e5', { rough: 0.35 });
+  const collarMat = stdMat('#b84a3c', { rough: 0.86 });
+  const bellMat = stdMat('#d9ac50', { rough: 0.32, metal: 0.55 });
+
+  // ---- static body, legs, patches, collar and bell -----------------------
+  const bodyG = new THREE.Group();
+  rig.add(bodyG);
+  // barrel body & shoulders
+  add(bodyG, RB(0.84, 0.8, 1.5, 0.34, 3), cream, 0, 1.02, 0);
+  add(bodyG, RB(0.71, 0.34, 1.3, 0.22, 2), creamShade, 0, 0.84, -0.02);
+  add(bodyG, RB(0.62, 0.63, 0.46, 0.22, 2), cream, 0, 1.14, 0.67);
+  // brown patches (flattened, slightly proud of the coat so they read from afar)
+  add(bodyG, G.sphere(1, 14, 10), brownPatch, -0.415, 1.14, 0.26, { scale: [0.045, 0.25, 0.34] });
+  add(bodyG, G.sphere(1, 14, 10), brownPatch, 0.415, 1.03, -0.28, { scale: [0.045, 0.265, 0.31] });
+  add(bodyG, G.sphere(1, 14, 10), brownPatch, 0.06, 1.425, -0.29, { scale: [0.22, 0.035, 0.33] });
+  add(bodyG, G.sphere(1, 14, 10), brownPatch, -0.425, 0.91, -0.39, { scale: [0.04, 0.16, 0.2] });
+  add(bodyG, G.sphere(1, 14, 10), brownPatch, 0.425, 1.26, 0.4, { scale: [0.04, 0.16, 0.19] });
+  // four sturdy legs with dark hooves
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const lx = sx * 0.27;
+      const lz = sz * 0.5;
+      add(bodyG, RB(0.23, 0.56, 0.25, 0.075, 2), cream, lx, 0.35, lz);
+      add(bodyG, G.box(0.22, 0.055, 0.235), creamShade, lx, 0.18, lz);
+      add(bodyG, RB(0.25, 0.13, 0.28, 0.045, 2), hoof, lx, 0.065, lz + 0.02);
+    }
+  }
+  // udder
+  add(bodyG, G.sphere(0.2, 12, 9), pink, 0, 0.66, -0.34, { scale: [1.08, 0.72, 1.22] });
+  for (const sx of [-1, 1]) add(bodyG, G.sphere(0.04, 8, 6), pink, sx * 0.09, 0.55, -0.4, { scale: [0.8, 1.3, 0.8] });
+  // leather collar with a brass bell
+  add(bodyG, new THREE.TorusGeometry(0.335, 0.045, 8, 22), collarMat, 0, 1.16, 0.58, { scale: [1.0, 0.94, 1.0] });
+  add(bodyG, G.box(0.1, 0.14, 0.045), collarMat, 0, 0.93, 0.73, { rx: -0.18 });
+  add(bodyG, G.sphere(0.075, 12, 9), bellMat, 0, 0.83, 0.77, { scale: [1, 1.05, 0.95] });
+  add(bodyG, G.cyl(0.022, 0.032, 0.06, 8), bellMat, 0, 0.755, 0.77);
+  add(bodyG, G.sphere(0.022, 8, 6), ink, 0, 0.72, 0.77);
+  bakeStatic(bodyG);
+  bodyG.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+
+  // ---- head group (pivot near the shoulders so it can nod and graze) -----
+  const head = new THREE.Group();
+  head.position.set(0, 1.23, 0.84);
+  rig.add(head);
+  add(head, RB(0.5, 0.46, 0.56, 0.19, 3), cream, 0, 0.02, 0.25);
+  add(head, G.sphere(1, 12, 8), brownPatch, 0, 0.234, 0.21, { scale: [0.205, 0.06, 0.18] });
+  add(head, RB(0.37, 0.255, 0.3, 0.12, 3), muzzleMat, 0, -0.115, 0.51);
+  for (const sx of [-1, 1]) {
+    add(head, G.sphere(0.04, 8, 6), ink, sx * 0.1, -0.1, 0.655, { scale: [1.12, 0.72, 0.42] });
+    // eyes — a little wide and curious
+    add(head, G.sphere(0.062, 12, 9), eyeWhite, sx * 0.205, 0.08, 0.35, { scale: [0.82, 1.05, 0.55] });
+    add(head, G.sphere(0.033, 10, 8), ink, sx * 0.218, 0.078, 0.392, { scale: [0.9, 1.05, 0.55] });
+    add(head, G.sphere(0.011, 6, 5), eyeWhite, sx * 0.218 + 0.012, 0.095, 0.41);
+    // ears
+    add(head, G.sphere(0.14, 10, 8), cream, sx * 0.35, 0.13, 0.12, { scale: [1, 0.55, 0.7], rz: sx * 0.35, ry: sx * 0.25 });
+    add(head, G.sphere(0.085, 8, 6), pink, sx * 0.35, 0.137, 0.155, { scale: [1, 0.5, 0.42], rz: sx * 0.35, ry: sx * 0.25 });
+    // little horns
+    add(head, G.cone(0.05, 0.22, 8), horn, sx * 0.155, 0.335, 0.075, { rz: -sx * 0.45, rx: -0.1 });
+    add(head, G.sphere(0.032, 8, 6), horn, sx * 0.202, 0.432, 0.052);
+  }
+  add(head, G.box(0.2, 0.025, 0.028), stdMat('#855a54', { rough: 0.75 }), 0, -0.205, 0.657);
+  add(head, G.box(0.105, 0.022, 0.03), ink, 0, -0.155, 0.665);
+  // a tousled forelock between the horns
+  add(head, G.sphere(0.115, 10, 8), cream, 0.025, 0.275, 0.14, { scale: [1.0, 0.6, 0.88], rz: 0.2 });
+  add(head, G.sphere(0.08, 9, 7), cream, -0.05, 0.292, 0.115, { scale: [1.0, 0.62, 0.8], rz: -0.25 });
+  bakeStatic(head);
+  head.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+
+  // ---- swishing tail -----------------------------------------------------
+  const tail = new THREE.Group();
+  tail.position.set(0, 1.31, -0.79);
+  rig.add(tail);
+  add(tail, G.cyl(0.035, 0.05, 0.42, 7), cream, 0, -0.2, -0.05, { rx: 0.28 });
+  add(tail, G.cyl(0.028, 0.04, 0.38, 7), cream, 0, -0.52, -0.16, { rx: 0.12 });
+  add(tail, G.sphere(0.075, 9, 7), darkTuft, 0, -0.73, -0.19, { scale: [0.75, 1.25, 0.8] });
+  bakeStatic(tail);
+  tail.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+
+  // point where "surprises" leave Zorka
+  const rear = new THREE.Object3D();
+  rear.position.set(0, 1.02, -0.93);
+  rig.add(rear);
+
+  g.userData = { rig, body: rig, head, tail, rear };
+  return g;
+}
+
 function makePavingTexture() {
   const c = TX.makeCanvas(512, 512, (ctx, w, h) => {
     const rng = mulberry32(707);
@@ -1539,6 +1658,32 @@ export function buildWorld(scene, renderer) {
   group.add(well);
   world.colliders.push({ type: 'circle', x: -8.55, z: -12.8, r: 1.08 });
 
+  // Zorka the cow lives beside the football goal, right of the right post
+  const cowGroup = makeCow();
+  cowGroup.position.set(10.02, 0, 47.4);
+  cowGroup.rotation.y = Math.PI + 0.22;
+  group.add(cowGroup);
+  world.cow = {
+    group: cowGroup,
+    body: cowGroup.userData.body,
+    head: cowGroup.userData.head,
+    tail: cowGroup.userData.tail,
+    rear: cowGroup.userData.rear,
+    mode: 'idle',
+    happy: 0,
+  };
+  world.colliders.push({ type: 'circle', x: 9.96, z: 47.4, r: 0.84 });
+  world.interactables.push({
+    id: 'cow',
+    kind: 'cow',
+    pos: new THREE.Vector3(9.4, 0, 47.4),
+    markerPos: new THREE.Vector3(9.75, 2.15, 47.4),
+    radius: 2.9,
+    icon: '🐄',
+    title: 'Корова Зорька',
+    hint: 'Погладить корову',
+  });
+
   for (const [x, z] of [
     [-12.75, 8.3],
     [12.82, 1.8],
@@ -1992,6 +2137,66 @@ export function buildWorld(scene, renderer) {
       keeper.userData.foreL.rotation.x = -0.24;
       keeper.userData.foreR.rotation.x = -0.24;
       keeper.userData.body.position.y = Math.sin(time * 1.5) * 0.012;
+    }
+
+    // Zorka the cow — grazing, tail swishes, and gets visibly nervous before a shot
+    if (world.cow) {
+      const cow = world.cow;
+      cow.happy = Math.max(0, cow.happy - dt);
+      const happy = cow.happy > 0;
+      const mode = cow.mode;
+      const bob = Math.sin(time * 2.1) * 0.012 + (happy ? Math.abs(Math.sin(time * 12)) * 0.055 : 0);
+      const shake =
+        mode === 'poop'
+          ? Math.sin(time * 34) * 0.04
+          : mode === 'armed'
+            ? Math.sin(time * 23) * 0.017
+            : happy
+              ? Math.sin(time * 18) * 0.03
+              : 0;
+      cow.body.position.y = bob;
+      cow.body.rotation.z = shake;
+      let headX;
+      let headY;
+      if (mode === 'warn') {
+        headX = -0.13 + Math.sin(time * 10) * 0.03;
+        headY = Math.sin(time * 3.2) * 0.1;
+      } else if (mode === 'armed') {
+        headX = -0.2 + Math.sin(time * 24) * 0.026;
+        headY = Math.sin(time * 4) * 0.08;
+      } else if (mode === 'poop') {
+        headX = -0.08 + Math.sin(time * 16) * 0.045;
+        headY = 0;
+      } else if (happy) {
+        headX = -0.12 + Math.sin(time * 9) * 0.05;
+        headY = Math.sin(time * 6) * 0.13;
+      } else {
+        const graze = Math.sin(time * 0.72 + 0.4);
+        headX = graze > 0.1 ? 0.31 + Math.sin(time * 7) * 0.022 : -0.02 + Math.sin(time * 1.1) * 0.04;
+        headY = Math.sin(time * 0.37) * 0.16;
+      }
+      cow.head.rotation.x = damp(cow.head.rotation.x, headX, 5.5, dt);
+      cow.head.rotation.y = damp(cow.head.rotation.y, headY, 5.5, dt);
+      let tailX;
+      let tailZ;
+      if (mode === 'warn') {
+        tailX = 0.86;
+        tailZ = Math.sin(time * 15) * 0.24;
+      } else if (mode === 'armed') {
+        tailX = 1.12;
+        tailZ = Math.sin(time * 22) * 0.28;
+      } else if (mode === 'poop') {
+        tailX = 1.3;
+        tailZ = Math.sin(time * 35) * 0.16;
+      } else if (happy) {
+        tailX = 0.5 + Math.sin(time * 12) * 0.24;
+        tailZ = Math.sin(time * 7) * 0.35;
+      } else {
+        tailX = -0.16 + Math.sin(time * 1.6) * 0.07;
+        tailZ = Math.sin(time * 2.2) * 0.34;
+      }
+      cow.tail.rotation.x = damp(cow.tail.rotation.x, tailX, 8, dt);
+      cow.tail.rotation.z = tailZ;
     }
 
     // pickups

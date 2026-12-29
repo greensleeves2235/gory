@@ -1086,6 +1086,16 @@ export class FootballMini extends MiniBase {
     this.keeper = fb.keeper;
     this.keeperBaseX = this.goalX;
     this.keeperBaseZ = fb.goalZ + 0.34;
+    this.cow = game.world.cow || null;
+    this.cowCycle = 5.1;
+    this.cowCalmUntil = 3.0;
+    this.cowWarnUntil = 3.95;
+    this.cowTimer = 0;
+    this.cowMode = 'calm';
+    this.cowWillBlock = false;
+    this.cowBlocks = 0;
+    this.poopHitT = 0.42;
+    this.poopShots = [];
     this.maxShots = 3;
     this.needed = 2;
     this.shots = 0;
@@ -1131,12 +1141,35 @@ export class FootballMini extends MiniBase {
     this.aimMarker.position.set(this.goalX, 0.98, this.goalZ + 0.13);
     game.scene.add(this.aimMarker);
 
+    // pooled "surprises" for Zorka's interference
+    this.poopGroup = new THREE.Group();
+    this.poopGroup.name = 'cow-surprises';
+    game.scene.add(this.poopGroup);
+    this.poopGeo = new THREE.IcosahedronGeometry(0.088, 1);
+    this.poopMat = new THREE.MeshStandardMaterial({ color: '#6f4a2c', roughness: 0.68 });
+    this.poopMeshes = Array.from({ length: 3 }, () => {
+      const m = new THREE.Mesh(this.poopGeo, this.poopMat);
+      m.visible = false;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      this.poopGroup.add(m);
+      return m;
+    });
+    if (this.cow) {
+      this.cow.mode = 'calm';
+      this.cow.happy = 0;
+    }
+
     this.el.innerHTML = [
       '<div class="fb-hud">',
       '  <div class="fb-top">',
       '    <div class="fb-brand"><span class="fb-icon">⚽</span><div><b>ФУТБОЛ НА ЛУГОВОЙ</b><small>три удара · нужно два гола</small></div></div>',
       '    <div class="fb-score"><span class="fb-goals" id="fb-goals">0</span><span class="fb-score-sep">/</span><span class="fb-shots" id="fb-shots">0</span><small>голов / ударов</small><div class="fb-dots" id="fb-dots"></div></div>',
       '    <button class="fb-esc" type="button" data-fb-close aria-label="Выйти с поля">выход <kbd>Esc</kbd></button>',
+      '  </div>',
+      '  <div class="fb-cow-pill calm" id="fb-cow-pill" aria-live="polite">',
+      '    <span class="fb-cow-icon">🐄</span>',
+      '    <span class="fb-cow-copy"><b>Зорька</b><small id="fb-cow-text">жуёт траву — можно бить</small></span>',
       '  </div>',
       '  <div class="fb-feedback" id="fb-feedback" aria-live="polite"></div>',
       '  <div class="fb-bars" id="fb-bars">',
@@ -1150,7 +1183,7 @@ export class FootballMini extends MiniBase {
       '    </div>',
       '    <button class="btn primary fb-action" id="fb-action" type="button">ЗАФИКСИРОВАТЬ ПРИЦЕЛ <kbd>Пробел</kbd></button>',
       '  </div>',
-      '  <div class="fb-hint">Наведи прицел на угол ворот, затем поймай силу в зелёной зоне. Вратарь выберет сторону — не повезёт, так не повезёт!</div>',
+      '  <div class="fb-hint">Наведи прицел на угол ворот и поймай силу. Но следи за Зорькой: жуёт траву — бей, подняла хвост — жди, иначе какашки собьют мяч!</div>',
       '  <div class="fb-summary" id="fb-summary" hidden></div>',
       '</div>',
     ].join('\n');
@@ -1164,6 +1197,8 @@ export class FootballMini extends MiniBase {
     this.powerPointer = this.el.querySelector('#fb-power-pointer');
     this.actionBtn = this.el.querySelector('#fb-action');
     this.summaryEl = this.el.querySelector('#fb-summary');
+    this.cowPill = this.el.querySelector('#fb-cow-pill');
+    this.cowText = this.el.querySelector('#fb-cow-text');
     this.actionBtn.addEventListener('click', () => this.advance());
     this.el.querySelector('[data-fb-close]')?.addEventListener('click', () => this.close());
     this.summaryEl.addEventListener('click', (e) => {
@@ -1172,6 +1207,7 @@ export class FootballMini extends MiniBase {
     });
     this.updateDots();
     this.refreshMeters();
+    this.updateCowPill();
     game.audio.sfx('whistle');
   }
 
@@ -1192,8 +1228,105 @@ export class FootballMini extends MiniBase {
     k.userData.foreR.rotation.x = -0.35;
   }
 
+  cowModeAt(timer) {
+    const c = timer % this.cowCycle;
+    if (c < this.cowCalmUntil) return 'calm';
+    if (c < this.cowWarnUntil) return 'warn';
+    return 'armed';
+  }
+
+  updateCowPill() {
+    if (!this.cowPill) return;
+    const texts = {
+      calm: 'жуёт траву — можно бить',
+      warn: 'поднимает хвост — не бей!',
+      armed: 'сейчас ка-ак…',
+      poop: 'попала прямо в мяч!',
+    };
+    this.cowPill.className = `fb-cow-pill ${this.cowMode}`;
+    this.cowText.textContent = texts[this.cowMode] || texts.calm;
+  }
+
+  clearPoopShots() {
+    this.poopShots = [];
+    if (this.poopMeshes) for (const m of this.poopMeshes) m.visible = false;
+  }
+
+  launchPoop() {
+    if (!this.cow) return;
+    this.clearPoopShots();
+    const rear = new THREE.Vector3();
+    this.cow.rear.getWorldPosition(rear);
+    const b = this.ball;
+    const tH = this.poopHitT;
+    const hit = new THREE.Vector3(
+      b.position.x + this.ballVel.x * tH,
+      Math.max(0.45, b.position.y + this.ballVel.y * tH - 0.5 * this.gravity * tH * tH),
+      b.position.z + this.ballVel.z * tH,
+    );
+    const offsets = [
+      [-0.22, 0.13, 0.02],
+      [0.2, -0.04, -0.05],
+      [0.0, 0.25, 0.08],
+    ];
+    offsets.forEach((off, i) => {
+      const start = rear.clone().add(new THREE.Vector3(off[0] * 0.35, 0.02 * i, off[2]));
+      const end = hit.clone().add(new THREE.Vector3(off[0], off[1], off[2]));
+      const control = start.clone().lerp(end, 0.5).add(new THREE.Vector3(off[0] * 0.4, 1.0 + i * 0.18, 0));
+      this.poopShots.push({
+        mesh: this.poopMeshes[i],
+        start,
+        control,
+        end,
+        delay: i * 0.035,
+        scale: 0.9 + i * 0.17,
+      });
+    });
+    this.cow.mode = 'poop';
+    this.cowMode = 'poop';
+    this.updateCowPill();
+  }
+
+  updatePoopShots() {
+    for (const s of this.poopShots) {
+      const span = Math.max(0.05, this.poopHitT - s.delay);
+      const u = clamp((this.phaseT - s.delay) / span, 0, 1.2);
+      if (u >= 1) {
+        s.mesh.visible = false;
+        continue;
+      }
+      const inv = 1 - u;
+      s.mesh.position.set(
+        inv * inv * s.start.x + 2 * inv * u * s.control.x + u * u * s.end.x,
+        inv * inv * s.start.y + 2 * inv * u * s.control.y + u * u * s.end.y,
+        inv * inv * s.start.z + 2 * inv * u * s.control.z + u * u * s.end.z,
+      );
+      const sc = s.scale * (0.72 + Math.sin(Math.PI * u) * 0.5);
+      s.mesh.scale.set(sc, sc * 0.9, sc * 1.12);
+      s.mesh.rotation.x = this.phaseT * 13 + s.delay * 20;
+      s.mesh.rotation.z = this.phaseT * 9;
+      s.mesh.visible = true;
+    }
+  }
+
   getCamera() {
     const shift = this.phase === 'result' && this.outcome === 'goal' ? -0.35 : 0;
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    if (aspect < 0.85) {
+      // Portrait phones: pull back a little and look right so both the goal and Zorka fit
+      return {
+        pos: new THREE.Vector3(this.goalX + 0.82, 3.05, 62.0 + shift),
+        target: new THREE.Vector3(this.goalX + 0.62, 1.02, this.goalZ + 1.55),
+        fov: 50,
+      };
+    }
+    if (aspect < 1.35) {
+      return {
+        pos: new THREE.Vector3(this.goalX + 0.62, 2.98, 61.0 + shift),
+        target: new THREE.Vector3(this.goalX + 0.35, 1.04, this.goalZ + 1.55),
+        fov: 48,
+      };
+    }
     return {
       pos: new THREE.Vector3(this.goalX + 0.35, 2.95, 60.35 + shift),
       target: new THREE.Vector3(this.goalX, 1.05, this.goalZ + 1.55),
@@ -1201,10 +1334,14 @@ export class FootballMini extends MiniBase {
     };
   }
 
-  setFeedback(text, kind) {
+  setFeedback(text, kind, sub = '') {
     this.feedback = text;
     this.feedbackKind = kind || '';
-    this.feedbackEl.textContent = text;
+    if (sub) {
+      this.feedbackEl.innerHTML = `<span>${esc(text)}</span><small>${esc(sub)}</small>`;
+    } else {
+      this.feedbackEl.textContent = text;
+    }
     this.feedbackEl.className = `fb-feedback ${text ? 'show' : ''} ${kind || ''}`;
   }
 
@@ -1260,6 +1397,7 @@ export class FootballMini extends MiniBase {
   advance() {
     if (this.phase === 'aim') {
       this.aimX = this.goalX + this.aimNorm * (this.goalW / 2 - 0.55);
+      this.cowWillBlock = this.cowMode !== 'calm';
       this.phase = 'power';
       this.phaseT = 0;
       this.power = 0.1;
@@ -1280,13 +1418,14 @@ export class FootballMini extends MiniBase {
     const aimX = this.aimX;
     this.game.audio.sfx('kickHit');
     this.ball.position.copy(this.ballHome);
-    let outcome;
-    if (power < 0.3) outcome = 'weak';
-    else if (Math.abs(aimX - this.keeperTarget) <= 0.96) outcome = 'save';
-    else outcome = 'goal';
+    let baseOutcome;
+    if (power < 0.3) baseOutcome = 'weak';
+    else if (Math.abs(aimX - this.keeperTarget) <= 0.96) baseOutcome = 'save';
+    else baseOutcome = 'goal';
+    const outcome = this.cowWillBlock && baseOutcome !== 'weak' ? 'poop' : baseOutcome;
     this.outcome = outcome;
     const G = this.gravity;
-    const T = outcome === 'weak' ? 1.05 : 0.75 - 0.21 * power;
+    const T = outcome === 'weak' ? 1.05 : outcome === 'poop' ? 0.68 - 0.15 * power : 0.75 - 0.21 * power;
     const ball = this.ball;
     const targetZ = outcome === 'weak' ? this.goalZ + 3.6 : this.goalZ + 0.1;
     const targetY = outcome === 'weak' ? 0.52 : 1.08 + (power - 0.5) * 0.25;
@@ -1294,8 +1433,16 @@ export class FootballMini extends MiniBase {
     const vx = ((aimX - ball.position.x) / T) * (outcome === 'weak' ? 0.78 : 1);
     const vy = (targetY - ball.position.y + 0.5 * G * T * T) / T;
     this.ballVel.set(vx, vy, vz);
+    this.poopHitT = T * 0.72;
     this.phase = 'flight';
     this.phaseT = 0;
+    if (outcome === 'poop') {
+      this.launchPoop();
+    } else {
+      if (this.cow) this.cow.mode = 'calm';
+      this.cowMode = 'calm';
+      this.updateCowPill();
+    }
     this.aimMarker.visible = false;
     this.setFeedback('', '');
     this.refreshMeters();
@@ -1310,15 +1457,22 @@ export class FootballMini extends MiniBase {
     this.shotResults[this.shots] = outcome;
     this.shots++;
     if (outcome === 'goal') this.goals++;
-    this.game.audio.sfx(outcome === 'goal' ? 'goal' : outcome === 'save' ? 'save' : 'wrong');
+    this.game.audio.sfx(outcome === 'goal' ? 'goal' : outcome === 'save' ? 'save' : outcome === 'poop' ? 'plop' : 'wrong');
     if (outcome === 'goal') {
       this.setFeedback('ГОЛ!', 'goal');
       this.game.characters.forEach((c) => c.celebrate(1.6));
     } else if (outcome === 'save') {
       this.setFeedback('ВРАТАРЬ ВЗЯЛ!', 'save');
+    } else if (outcome === 'poop') {
+      this.cowBlocks++;
+      this.cowMode = 'poop';
+      this.updateCowPill();
+      this.setFeedback('ЗОРЬКА ПОМЕШАЛА!', 'poop', 'Какашки долетели быстрее мяча.');
+      this.ballVel.set(this.ballVel.x * 0.2 + 0.75, 1.7, 1.35);
     } else {
       this.setFeedback('НЕ ХВАТИЛО СИЛЫ', 'weak');
     }
+    this.clearPoopShots();
     this.updateDots();
     this.refreshMeters();
   }
@@ -1329,6 +1483,8 @@ export class FootballMini extends MiniBase {
     this.aimMarker.visible = false;
     this.el.classList.add('done');
     this.setFeedback('', '');
+    this.clearPoopShots();
+    if (this.cow) this.cow.mode = 'idle';
     const firstWin = win && !this.progress.football.done;
     if (win) {
       this.progress.football.done = true;
@@ -1347,7 +1503,7 @@ export class FootballMini extends MiniBase {
       '  <div class="mini-kicker">футбол на Луговой · дом №4</div>',
       `  <h3>${win ? 'ПОБЕДА НА ЛУГОВОЙ!' : 'ПОЧТИ ПОЛУЧИЛОСЬ'}</h3>`,
       `  <p class="fb-summary-score"><b>${this.goals}</b> из ${this.maxShots} ${win ? '— вратарь повержен!' : '— вратарь оказался хитрее.'}</p>`,
-      `  <p class="fb-summary-note">${win ? (firstWin ? 'Дом №4 ликует. Мяч — в сетке, вайб — в кармане.' : 'Ещё одна красивая победа на улице Луговой.') : 'Ничего, на Луговой всегда есть второй тайм. Попробуй ещё раз — цели в угол и бей сильнее.'}</p>`,
+      `  <p class="fb-summary-note">${win ? (firstWin ? 'Дом №4 ликует. Мяч — в сетке, вайб — в кармане.' : 'Ещё одна красивая победа на улице Луговой.') : 'Ничего, на Луговой всегда есть второй тайм. Попробуй ещё раз — цели в угол и бей сильнее.'}${this.cowBlocks > 0 ? ' А Зорька сегодня в ударе: бей, пока она спокойно жуёт траву.' : ''}</p>`,
       '  <div class="fb-summary-actions">',
       '    <button class="btn ghost" type="button" data-fb-again>Сыграть ещё раз <kbd>R</kbd></button>',
       '    <button class="btn primary" type="button" data-fb-done>На Луговую <kbd>Пробел</kbd></button>',
@@ -1371,6 +1527,13 @@ export class FootballMini extends MiniBase {
     this.power = 0.1;
     this.keeperTarget = this.goalX;
     this.keeperSide = 0;
+    this.cowBlocks = 0;
+    this.cowTimer = 0;
+    this.cowMode = 'calm';
+    this.cowWillBlock = false;
+    if (this.cow) this.cow.mode = 'calm';
+    this.clearPoopShots();
+    this.updateCowPill();
     this.summaryEl.hidden = true;
     this.summaryEl.innerHTML = '';
     this.aimMarker.visible = true;
@@ -1393,6 +1556,14 @@ export class FootballMini extends MiniBase {
       this.power = 0.1;
       this.aimPointer.style.left = `${50 + this.aimNorm * 44}%`;
       this.powerPointer.style.left = '2%';
+      this.cowTimer += dt;
+      const cm = this.cowModeAt(this.cowTimer);
+      if (cm !== this.cowMode) {
+        this.cowMode = cm;
+        if (this.cow) this.cow.mode = cm;
+        if (cm === 'warn') this.game.audio.sfx('moo');
+        this.updateCowPill();
+      }
       this.updateKeeperIdle(dt);
     } else if (this.phase === 'power') {
       this.power = 0.1 + 0.9 * (0.5 - 0.5 * Math.cos(this.phaseT * 4.7));
@@ -1401,13 +1572,16 @@ export class FootballMini extends MiniBase {
       this.updateKeeperApproach(dt);
     } else if (this.phase === 'flight') {
       this.updateKeeperDive(dt);
+      this.updatePoopShots();
       const b = this.ball;
       this.ballVel.y -= this.gravity * dt;
       b.position.addScaledVector(this.ballVel, dt);
       b.rotation.x -= Math.abs(this.ballVel.z) * dt / 0.17;
       b.rotation.z += this.ballVel.x * dt / 0.17;
       const landed = b.position.y <= 0.18 && this.ballVel.y < 0;
-      if (this.outcome === 'goal' && b.position.z <= this.goalZ + 0.08) {
+      if (this.outcome === 'poop' && this.phaseT >= this.poopHitT) {
+        this.resolveShot();
+      } else if (this.outcome === 'goal' && b.position.z <= this.goalZ + 0.08) {
         b.position.z = this.goalZ + 0.08;
         this.resolveShot();
       } else if (this.outcome === 'save' && b.position.z <= this.keeperBaseZ + 0.3) {
@@ -1419,6 +1593,17 @@ export class FootballMini extends MiniBase {
       }
     } else if (this.phase === 'result') {
       this.updateKeeperDive(dt);
+      if (this.outcome === 'poop') {
+        // the ball, sprinkled mid-flight, plops down onto the dust
+        const b = this.ball;
+        this.ballVel.y -= this.gravity * dt;
+        b.position.addScaledVector(this.ballVel, dt);
+        b.rotation.x -= dt * 7;
+        if (b.position.y <= 0.18) {
+          b.position.y = 0.18;
+          this.ballVel.set(0, 0, 0);
+        }
+      }
       if (this.phaseT >= 1.65) {
         if (this.goals >= this.needed || this.shots >= this.maxShots) {
           this.finish(this.goals >= this.needed);
@@ -1439,6 +1624,12 @@ export class FootballMini extends MiniBase {
     this.outcome = null;
     this.keeperTarget = this.goalX;
     this.keeperSide = 0;
+    this.cowTimer = 0;
+    this.cowMode = 'calm';
+    this.cowWillBlock = false;
+    if (this.cow) this.cow.mode = 'calm';
+    this.clearPoopShots();
+    this.updateCowPill();
     this.resetBall();
     this.resetKeeper();
     this.aimMarker.visible = true;
@@ -1499,6 +1690,16 @@ export class FootballMini extends MiniBase {
     this.resetKeeper();
     k.rotation.set(0, 0, 0);
     this.resetBall();
+    if (this.cow) {
+      this.cow.mode = 'idle';
+      this.cow.happy = 0;
+    }
+    this.clearPoopShots();
+    if (this.poopGroup) {
+      this.game.scene.remove(this.poopGroup);
+      this.poopGeo?.dispose();
+      this.poopMat?.dispose();
+    }
     if (this._savedVisible) {
       this.game.characters.forEach((c, i) => {
         c.root.visible = this._savedVisible[i] ?? true;

@@ -41,6 +41,7 @@ function defaultProgress() {
     dinos: [],
     bandanas: [],
     hqSeen: false,
+    cowPetted: false,
     finaleSeen: false,
     playTime: 0,
     pos: null,
@@ -184,6 +185,7 @@ export class Game {
       p.dinos = Array.isArray(data.dinos) ? data.dinos.filter((x) => typeof x === 'string') : [];
       p.bandanas = Array.isArray(data.bandanas) ? data.bandanas.filter((x) => typeof x === 'string') : [];
       p.hqSeen = Boolean(data.hqSeen);
+      p.cowPetted = Boolean(data.cowPetted);
       p.finaleSeen = Boolean(data.finaleSeen);
       p.playTime = Number(data.playTime) || 0;
       p.pos = data.pos && Number.isFinite(data.pos.x) && Number.isFinite(data.pos.z) ? data.pos : null;
@@ -251,6 +253,10 @@ export class Game {
       c.root.rotation.y = Math.atan2(TITLE_CAM.x - x, TITLE_CAM.z - z) + off;
       c.setActive(false);
     });
+    if (this.world.cow) {
+      this.world.cow.mode = 'idle';
+      this.world.cow.happy = 0;
+    }
     this.camera.position.set(TITLE_CAM.x, TITLE_CAM.y, TITLE_CAM.z);
     this.cam.look.set(TITLE_LOOK.x, TITLE_LOOK.y, TITLE_LOOK.z);
     this.camera.fov = 46;
@@ -961,6 +967,9 @@ export class Game {
       case 'hq':
         this.startMini(new HQMini(this));
         break;
+      case 'cow':
+        this.petCow();
+        break;
       case 'dino':
       case 'bandana':
         this.collectPickup(item);
@@ -1060,6 +1069,33 @@ export class Game {
     this.save();
   }
 
+  petCow() {
+    const cow = this.world.cow;
+    if (!cow) return;
+    cow.happy = 2.2;
+    this.audio.sfx('moo');
+    const first = !this.progress.cowPetted;
+    this.progress.cowPetted = true;
+    if (first) {
+      this.addVibe(20);
+      this.ui.toast({
+        icon: '🐄',
+        title: 'Зорька довольна!',
+        text: '+20 вайба · только не стой у неё за спиной во время удара.',
+      });
+    } else {
+      this.ui.toast({
+        icon: '🐄',
+        title: 'Зорька снова мычит',
+        text: 'Кажется, она уже придумывает, как помешать следующему голу.',
+      });
+    }
+    this.characters[this.active]?.celebrate(0.7);
+    this.setNearAfterChange();
+    this.progressChanged();
+    this.save();
+  }
+
   openFootball() {
     if (this.biking) return;
     const fb = this.world.football;
@@ -1068,6 +1104,10 @@ export class Game {
     L.yaw = Math.atan2(fb.goalX - L.pos.x, fb.goalZ + 1.5 - L.pos.z);
     L.vx = L.vz = 0;
     L.grounded = true;
+    if (this.world.cow) {
+      this.world.cow.mode = 'calm';
+      this.world.cow.happy = 0;
+    }
     this.resetTrailAt(L.pos.x, L.pos.z, L.yaw);
     this.snapFollowers();
     this.setNearAfterChange();

@@ -35,7 +35,7 @@ console.log('football open:', await page.evaluate(() => ({ mini: game.mini.name,
 
 let shots = 0;
 while (shots < 3) {
-  await page.waitForFunction(() => window.game.mini?.phase === 'aim' || window.game.mini?.phase === 'done', null, { timeout: 10000 });
+  await page.waitForFunction(() => (window.game.mini?.phase === 'aim' && window.game.mini?.cowMode === 'calm') || window.game.mini?.phase === 'done', null, { timeout: 10000 });
   const isDone = await page.evaluate(() => window.game.mini.phase === 'done');
   if (isDone) break;
   await page.keyboard.press('Space');
@@ -53,7 +53,7 @@ while (shots < 3) {
   console.log('shot', shots, await page.evaluate(() => ({ outcome: game.mini.outcome, goals: game.mini.goals, shots: game.mini.shots, feedback: document.getElementById('fb-feedback').textContent, ball: game.world.football.ball.position.toArray() })));
   await page.screenshot({ path: `shots/football-result-${shots}.png` });
   if (shots === 1) {
-    await page.waitForFunction(() => window.game.mini?.phase === 'aim');
+    await page.waitForFunction(() => window.game.mini?.phase === 'aim' && window.game.mini?.cowMode === 'calm');
     await page.waitForTimeout(900);
   }
 }

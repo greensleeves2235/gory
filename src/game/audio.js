@@ -637,6 +637,32 @@ export class AudioEngine {
       case 'pop':
         this._osc('sine', 440, t, 0.08, out, 0.1, { slideTo: 880 });
         break;
+      case 'moo': {
+        const low = ctx.createOscillator();
+        const throat = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        low.type = 'sawtooth';
+        low.frequency.setValueAtTime(138, t);
+        low.frequency.linearRampToValueAtTime(108, t + 0.28);
+        low.frequency.linearRampToValueAtTime(84, t + 0.72);
+        throat.type = 'lowpass';
+        throat.frequency.value = 620;
+        throat.Q.value = 2.6;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.2, t + 0.1);
+        g.gain.setValueAtTime(0.17, t + 0.38);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.86);
+        low.connect(throat).connect(g).connect(out);
+        low.start(t);
+        low.stop(t + 0.9);
+        this._osc('triangle', 69, t, 0.74, out, 0.12, { slideTo: 43, attack: 0.1 });
+        break;
+      }
+      case 'plop':
+        this._osc('sine', 280, t, 0.13, out, 0.2, { slideTo: 68 });
+        this._osc('triangle', 180, t + 0.03, 0.14, out, 0.12, { slideTo: 58 });
+        this._noiseBurst(t, 0.13, 'bandpass', 520, 0.16, out);
+        break;
       default:
         break;
     }
