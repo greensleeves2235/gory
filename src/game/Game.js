@@ -3,7 +3,7 @@ import { buildWorld } from './world.js';
 import { createCharacters, makeBike, CHARACTER_DEFS } from './characters.js';
 import { AudioEngine, TRACKS } from './audio.js';
 import { UI } from './ui.js';
-import { RhythmMini, FootballMini, BoardMini, LegoMini, HQMini, WindowMini, SashaMini } from './minigames.js';
+import { RhythmMini, FootballMini, BoardMini, LegoMini, HQMini, WindowMini, SashaMini, GopnikFightMini } from './minigames.js';
 import { clamp, damp, dampAngle, G } from './utils.js';
 import { softDotTexture as softDot } from './textures.js';
 
@@ -43,6 +43,7 @@ function defaultProgress() {
     hqSeen: false,
     cowPetted: false,
     windowGame: { done: false, wins: 0 },
+    gopnik: { done: false, wins: 0 },
     sashaPeeked: false,
     sashaSoaked: false,
     sashaWashes: 0,
@@ -192,11 +193,13 @@ export class Game {
       p.cowPetted = Boolean(data.cowPetted);
       p.windowGame.done = Boolean(data.windowGame?.done);
       p.windowGame.wins = Number(data.windowGame?.wins) || 0;
+      p.gopnik.done = Boolean(data.gopnik?.done);
+      p.gopnik.wins = Number(data.gopnik?.wins) || 0;
       p.sashaPeeked = Boolean(data.sashaPeeked);
       p.sashaSoaked = Boolean(data.sashaSoaked);
       p.sashaWashes = Number(data.sashaWashes) || 0;
-      // Old saves did not know about the window game: let them celebrate the new 21/21 finale.
-      p.finaleSeen = Boolean(data.finaleSeen) && Boolean(data.windowGame?.done);
+      // Old saves did not know about the newer goals: let them celebrate the updated 22/22 finale.
+      p.finaleSeen = Boolean(data.finaleSeen) && Boolean(data.windowGame?.done) && Boolean(data.gopnik?.done);
       p.playTime = Number(data.playTime) || 0;
       p.pos = data.pos && Number.isFinite(data.pos.x) && Number.isFinite(data.pos.z) ? data.pos : null;
       this.progress = p;
@@ -241,6 +244,7 @@ export class Game {
       sp.healAvailable = true;
     });
     this.world.windowTarget?.setDone(Boolean(this.progress.windowGame?.done));
+    this.world.gopnik?.setDefeated(Boolean(this.progress.gopnik?.done));
     if (this.world.sasha) {
       this.world.sasha.mode = 'idle';
       this.world.sasha.react = 0;
@@ -998,6 +1002,9 @@ export class Game {
       case 'hose':
         this.startMini(new SashaMini(this, { mode: 'hose' }));
         break;
+      case 'gopnik':
+        this.startMini(new GopnikFightMini(this));
+        break;
       case 'dino':
       case 'bandana':
         this.collectPickup(item);
@@ -1198,6 +1205,7 @@ export class Game {
       (p.domino ? 1 : 0) +
       (p.lego ? 1 : 0) +
       (p.windowGame?.done ? 1 : 0) +
+      (p.gopnik?.done ? 1 : 0) +
       Math.min(8, p.dinos.length) +
       Math.min(4, p.bandanas.length)
     );
@@ -1211,7 +1219,7 @@ export class Game {
 
   maybeFinale() {
     if (this.progress.finaleSeen || this.state !== 'playing') return;
-    if (this.totalDone() < 21) return;
+    if (this.totalDone() < 22) return;
     if (this.mini || this.ui.isBlocking()) {
       this.pendingFinale = true;
       return;

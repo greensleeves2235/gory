@@ -262,6 +262,7 @@ export class UI {
       { key: 'board', icon: '♞', label: 'Шахматы и домино', short: 'Настолки', value: (p.chess ? 1 : 0) + (p.domino ? 1 : 0), total: 2, hint: 'Стол под навесом у дома №11: мат в один ход и цепочка домино.' },
       { key: 'lego', icon: '🧱', label: 'Собрать лего-динозаврика', short: 'Лего', value: p.lego ? 1 : 0, total: 1, hint: 'Лего-двор у дома №8: шесть деталей по инструкции.' },
       { key: 'window', icon: '🪟', label: 'Разбить окно камнями', short: 'Окно', value: p.windowGame.done ? 1 : 0, total: 1, hint: 'Окно у дома №7: семь камней, теннисная ракетка и шесть стёкол. Бей, когда прицел зелёный.' },
+      { key: 'gopnik', icon: '🥊', label: 'Навалять гопникам у ДК', short: 'Гопники', value: p.gopnik.done ? 1 : 0, total: 1, hint: 'Компания у Дома культуры: уклоняйся от ударов (A/D), бей в ответ (Пробел) и сбей тапки со всех троих.' },
     ];
   }
 
@@ -377,6 +378,10 @@ export class UI {
         icon = '💦';
         title = 'Шланг у забора';
         hint = p.sashaSoaked ? 'Устроить Саше ещё один освежающий душ' : 'Взять шланг и полить Сашу';
+      } else if (item.kind === 'gopnik') {
+        icon = '🥊';
+        title = 'Гопники у ДК';
+        hint = p.gopnik.done ? 'Тапки уже слетели · можно устроить ещё одну разборку' : 'Навалять компании и сбить с них тапки';
       } else if (item.kind === 'dino') {
         icon = '🦕';
         title = item.def.name;
@@ -450,6 +455,7 @@ export class UI {
     if (item.kind === 'lego') return p.lego;
     if (item.kind === 'hq') return p.hqSeen;
     if (item.kind === 'window') return p.windowGame.done;
+    if (item.kind === 'gopnik') return p.gopnik.done;
     return false;
   }
 
@@ -1054,10 +1060,10 @@ export class UI {
       [
         `<div class="finale-confetti" aria-hidden="true">${confetti}</div>`,
         '<div class="overlay-card finale-card">',
-        '  <div class="finale-stamp">21 / 21</div>',
+        '  <div class="finale-stamp">22 / 22</div>',
         '  <div class="mini-kicker">улица Луговая · лето удалось</div>',
         '  <h2 class="finale-title">ЛЕТО<br><span>УДАЛОСЬ!</span></h2>',
-        '  <p class="finale-lead">Четверо своих прошли Луговую вдоль и поперёк: забили гол, завели три колонки, оседлали велики, поставили мат, сложили домино и лего, собрали всех динозавриков, нашли четыре банданы и разбили окно камнями из теннисной ракетки. Штаб в сборе — каникулы удались.</p>',
+        '  <p class="finale-lead">Четверо своих прошли Луговую вдоль и поперёк: забили гол, завели три колонки, оседлали велики, поставили мат, сложили домино и лего, собрали всех динозавриков, нашли четыре банданы, разбили окно камнями из теннисной ракетки и проучили гопников у Дома культуры. Штаб в сборе — каникулы удались.</p>',
         '  <div class="finale-stats">',
         `    <div><b>${g.progress.vibe}</b><span>вайба</span></div>`,
         `    <div><b>${formatTime(g.playTime)}</b><span>в пути</span></div>`,

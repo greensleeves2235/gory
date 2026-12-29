@@ -15,6 +15,7 @@ import {
   buildHq,
   buildWindowTarget,
   buildSashaScene,
+  buildGopnikCrew,
   buildClubHouse,
 } from './stations.js';
 
@@ -1946,6 +1947,75 @@ export function buildWorld(scene, renderer) {
     hint: 'Устроить Саше освежающий душ',
   });
 
+  // Gopnik company near the House of Culture
+  const gopnikRoot = buildGopnikCrew();
+  gopnikRoot.position.set(0, 0, -84.2);
+  group.add(gopnikRoot);
+  const gopnik = {
+    root: gopnikRoot,
+    members: gopnikRoot.userData.members,
+    mode: 'idle',
+    stage: new THREE.Vector3(0, 0, .58),
+    resetCrew() {
+      for (const m of this.members) {
+        m.defeated = false;
+        m.root.position.set(m.home.x, 0, m.home.z);
+        m.root.rotation.set(0, m.homeRotY, 0);
+        m.rig.rotation.set(0, 0, 0);
+        m.rig.position.y = 0;
+        m.rig.scale.set(1, 1, 1);
+        m.armL.rotation.set(0, 0, -.1);
+        m.armR.rotation.set(0, 0, .1);
+        m.head.rotation.set(0, 0, 0);
+        m.slipperL.visible = true;
+        m.slipperR.visible = true;
+        for (const l of m.loose) {
+          l.visible = false;
+          l.position.copy(l.userData.homePosition);
+          l.rotation.set(0, l.userData.homeRotY, 0);
+        }
+      }
+      this.mode = 'idle';
+    },
+    setDefeated(done) {
+      if (!done) {
+        this.resetCrew();
+        return;
+      }
+      this.members.forEach((m, i) => {
+        m.defeated = true;
+        m.root.position.set(m.defeatedPos.x, 0, m.defeatedPos.z);
+        m.root.rotation.set(0, m.defeatedRotY, 0);
+        m.rig.rotation.set(.14, 0, i === 0 ? -.07 : i === 1 ? .07 : -.03);
+        m.rig.position.y = 0;
+        m.rig.scale.set(1, 1, 1);
+        m.armL.rotation.set(-2.0, 0, -.38);
+        m.armR.rotation.set(-1.82, 0, .42);
+        m.head.rotation.set(.08, 0, 0);
+        m.slipperL.visible = false;
+        m.slipperR.visible = false;
+        for (const l of m.loose) {
+          l.visible = true;
+          l.position.copy(l.userData.homePosition);
+          l.rotation.set(0, l.userData.homeRotY, 0);
+        }
+      });
+      this.mode = 'defeated';
+    },
+  };
+  world.gopnik = gopnik;
+  world.colliders.push({ type: 'circle', x: 0, z: -84.2, r: 1.6 });
+  world.interactables.push({
+    id: 'gopnik',
+    kind: 'gopnik',
+    pos: new THREE.Vector3(0, 0, -82.15),
+    markerPos: new THREE.Vector3(0, 2.65, -84.0),
+    radius: 2.8,
+    icon: '🥊',
+    title: 'Гопники у ДК',
+    hint: 'Навалять компании так, чтобы слетели тапки',
+  });
+
   // LEGO yard
   const legoRoot = new THREE.Group();
   legoRoot.name = 'lego-station';
@@ -2315,6 +2385,16 @@ export function buildWorld(scene, renderer) {
       s.mag.rotation.z = wetShiver ? Math.sin(time * 20) * 0.1 : Math.sin(time * 0.65) * 0.025;
       s.parasol.rotation.z = Math.sin(time * 0.55) * 0.008;
       if (!wetShiver && s.mode === 'soaked' && s.react <= 0) s.mode = 'idle';
+    }
+
+    // Gopnik crew idles by the club (the brawl controller animates them while fighting)
+    if (world.gopnik && world.gopnik.mode !== 'fight') {
+      const g = world.gopnik;
+      g.members.forEach((m, i) => {
+        m.rig.position.y = Math.abs(Math.sin(time * 1.3 + i * 1.7)) * 0.008;
+        m.head.rotation.y = Math.sin(time * 0.5 + i * 2.1) * (g.mode === 'defeated' ? 0.14 : 0.06);
+        if (g.mode === 'idle') m.head.rotation.x = Math.sin(time * 0.75 + i) * 0.015;
+      });
     }
 
     // pickups

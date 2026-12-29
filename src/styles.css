@@ -4752,6 +4752,388 @@ body.overlay-open #controls-hint {
 }
 
 /* ==========================================================================
+   Гопники у Дома культуры — the comic slipper brawl
+   ========================================================================== */
+.gopnik-layer {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  pointer-events: none !important;
+  background: linear-gradient(180deg, rgba(8, 20, 15, 0.4), transparent 27%, transparent 68%, rgba(8, 20, 15, 0.55));
+}
+
+.gp-hud {
+  position: absolute;
+  inset: 0;
+}
+
+.gp-top {
+  position: absolute;
+  top: clamp(14px, 1.8vw, 24px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(860px, calc(100vw - 28px));
+  padding: 10px 12px 10px 14px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(20, 40, 30, 0.93), rgba(13, 30, 22, 0.92));
+  color: #f5edda;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.33);
+  backdrop-filter: blur(9px);
+  pointer-events: none;
+}
+
+.gp-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.gp-icon {
+  font-family: 'Segoe UI Emoji', Arial, sans-serif;
+  font-size: 25px;
+  line-height: 1;
+}
+
+.gp-kicker {
+  color: #f0d17b;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.gp-brand b {
+  display: block;
+  margin-top: 1px;
+  color: #fbf2de;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 13.5px;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.gp-fighter {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.gp-fighter small {
+  color: rgba(245, 237, 218, 0.45);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.gp-fighter b {
+  color: #f5cc77;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 12px;
+}
+
+.gp-pips {
+  display: flex;
+  gap: 4px;
+  margin-left: 2px;
+}
+
+.gp-pips i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #f5cc77;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.15);
+  transition: background 0.2s, transform 0.2s;
+}
+
+.gp-pips i.spent {
+  background: rgba(255, 255, 255, 0.16);
+  transform: scale(0.82);
+}
+
+.gp-hearts {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+}
+
+.gp-hearts span {
+  color: #ff8f78;
+  font-size: 22px;
+  line-height: 1;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.gp-hearts span.off {
+  color: rgba(255, 255, 255, 0.18);
+}
+
+.gp-hearts small {
+  margin-left: 4px;
+  color: rgba(245, 237, 218, 0.42);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.gp-close {
+  flex-shrink: 0;
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(245, 237, 218, 0.78);
+  font: 700 10px var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.gp-close kbd {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: transparent;
+  color: inherit;
+}
+
+.gp-callout {
+  position: absolute;
+  top: clamp(94px, 11.5vh, 112px);
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: 92vw;
+  padding: 9px 24px 11px;
+  transform: translateX(-50%);
+  border: 2px solid rgba(250, 196, 97, 0.72);
+  border-radius: 18px;
+  background: rgba(70, 45, 20, 0.9);
+  color: #fbf2dd;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.gp-callout span {
+  color: #ffd891;
+  font-size: clamp(10px, 1.1vw, 13px);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.gp-callout b {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(20px, 2.7vw, 34px);
+  line-height: 1.07;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+
+.gp-callout b kbd {
+  padding: 2px 7px 1px;
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.18);
+  color: inherit;
+  font-size: 0.62em;
+}
+
+.gp-callout.open {
+  border-color: rgba(134, 222, 146, 0.85);
+  background: rgba(22, 62, 38, 0.93);
+}
+
+.gp-callout.open span {
+  color: #b5f2b7;
+}
+
+.gp-callout.hit {
+  border-color: rgba(255, 183, 110, 0.8);
+  background: rgba(81, 45, 23, 0.9);
+}
+
+.gp-callout.hurt {
+  border-color: rgba(255, 116, 95, 0.8);
+  background: rgba(80, 28, 23, 0.92);
+}
+
+.gp-callout.hurt span {
+  color: #ffb3a0;
+}
+
+.gp-callout.win {
+  border-color: #ffe08a;
+  background: rgba(83, 53, 20, 0.94);
+}
+
+.gp-callout.win span {
+  color: #ffe08a;
+}
+
+.gp-timer {
+  width: min(290px, 62vw);
+  height: 6px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.gp-timer i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffd789, #ff9a66);
+  transition: width 0.05s linear;
+}
+
+.gp-callout.open .gp-timer i {
+  background: linear-gradient(90deg, #a5edaa, #62c986);
+}
+
+.gp-feedback {
+  position: absolute;
+  left: 50%;
+  bottom: calc(clamp(16px, 3vh, 34px) + 90px);
+  z-index: 2;
+  max-width: min(600px, 92vw);
+  padding: 6px 13px;
+  transform: translateX(-50%);
+  border-radius: 99px;
+  background: rgba(16, 33, 25, 0.62);
+  color: rgba(245, 237, 218, 0.88);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  backdrop-filter: blur(5px);
+  transition: opacity 0.15s ease;
+}
+
+.gp-feedback.show {
+  opacity: 1;
+}
+
+.gp-feedback.good {
+  color: #d5f3bb;
+}
+
+.gp-feedback.hurt {
+  color: #ffc1b0;
+}
+
+.gp-bottom {
+  position: absolute;
+  bottom: clamp(16px, 3vh, 34px);
+  left: 50%;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.35fr;
+  gap: 10px;
+  width: min(780px, calc(100vw - 28px));
+  padding: 11px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 17px;
+  background: linear-gradient(160deg, rgba(20, 40, 30, 0.93), rgba(13, 30, 22, 0.92));
+  color: #f5edda;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.33);
+  backdrop-filter: blur(9px);
+  pointer-events: auto !important;
+}
+
+.gp-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #f6edda;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  user-select: none;
+  transition:
+    background 0.15s ease,
+    opacity 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.gp-btn kbd {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.14);
+  color: inherit;
+  font-size: 9.5px;
+}
+
+.gp-btn:disabled {
+  opacity: 0.34;
+  cursor: default;
+}
+
+.gp-btn.active {
+  background: rgba(255, 255, 255, 0.15);
+  box-shadow: 0 0 0 2px rgba(255, 219, 139, 0.5);
+}
+
+.gp-btn.primary {
+  border-color: rgba(255, 213, 166, 0.35);
+  background: linear-gradient(180deg, #e56f46, #c65332);
+  box-shadow: 0 5px 0 rgba(95, 35, 15, 0.35);
+}
+
+.gp-btn.primary:disabled {
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+}
+
+.gp-btn.primary.active {
+  background: linear-gradient(180deg, #f08855, #d7653b);
+  box-shadow:
+    0 0 0 3px rgba(255, 219, 139, 0.42),
+    0 5px 0 rgba(95, 35, 15, 0.35);
+}
+
+.gopnik-layer.done .gp-top,
+.gopnik-layer.done .gp-callout,
+.gopnik-layer.done .gp-feedback,
+.gopnik-layer.done .gp-bottom {
+  opacity: 0 !important;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+/* ==========================================================================
    Overlays — pause, album, diary, KO, finale
    ========================================================================== */
 .overlay-layer {
@@ -5395,16 +5777,17 @@ body.overlay-open #controls-hint {
   right: 20px;
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
+  width: 68px;
+  height: 68px;
   border: 2px solid var(--brick);
   border-radius: 50%;
   background: rgba(194, 74, 53, 0.06);
   color: var(--brick);
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: 16px;
-  letter-spacing: -0.03em;
+  font-size: 14px;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
   transform: rotate(7deg);
   box-shadow: inset 0 0 0 4px rgba(194, 74, 53, 0.12);
 }
@@ -6537,6 +6920,89 @@ body.overlay-open #controls-hint {
   }
   .peek-leave {
     bottom: 4vh;
+  }
+  .gp-top {
+    top: 8px;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: calc(100vw - 16px);
+    padding: 8px 9px;
+    border-radius: 13px;
+  }
+  .gp-icon {
+    font-size: 20px;
+  }
+  .gp-kicker {
+    display: none;
+  }
+  .gp-brand b {
+    margin-top: 0;
+    font-size: 11px;
+  }
+  .gp-fighter {
+    gap: 5px;
+  }
+  .gp-fighter small {
+    display: none;
+  }
+  .gp-fighter b {
+    font-size: 11px;
+  }
+  .gp-hearts span {
+    font-size: 18px;
+  }
+  .gp-hearts small {
+    display: none;
+  }
+  .gp-close {
+    padding: 6px 8px;
+    font-size: 9px;
+  }
+  .gp-close kbd {
+    display: none;
+  }
+  .gp-callout {
+    top: 98px;
+    max-width: 94vw;
+    padding: 8px 14px 10px;
+    border-radius: 15px;
+  }
+  .gp-callout span {
+    font-size: 10px;
+  }
+  .gp-callout b {
+    font-size: 24px;
+    white-space: normal;
+  }
+  .gp-timer {
+    width: min(240px, 56vw);
+    height: 5px;
+    margin-top: 4px;
+  }
+  .gp-feedback {
+    bottom: calc(10px + 110px);
+    max-width: 92vw;
+    font-size: 10px;
+  }
+  .gp-bottom {
+    bottom: 10px;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: calc(100vw - 16px);
+    padding: 9px;
+    border-radius: 15px;
+  }
+  .gp-btn {
+    min-height: 46px;
+    padding: 9px 8px;
+    font-size: 11px;
+    gap: 5px;
+  }
+  .gp-btn kbd {
+    display: none;
+  }
+  .gp-btn.gp-punch {
+    grid-column: 1 / -1;
   }
   .fb-summary-note {
     font-size: 11.5px;

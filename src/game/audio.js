@@ -686,6 +686,18 @@ export class AudioEngine {
         this._noiseBurst(t + 0.025, 0.3, 'highpass', 2700, 0.11, out);
         this._osc('sine', 920, t, 0.14, out, 0.055, { slideTo: 330 });
         break;
+      case 'whoosh':
+        this._noiseBurst(t, 0.16, 'bandpass', 760, 0.13, out);
+        this._osc('sine', 300, t, 0.18, out, 0.04, { slideTo: 120 });
+        break;
+      case 'punch':
+        this._osc('sine', 170, t, 0.12, out, 0.22, { slideTo: 48 });
+        this._noiseBurst(t, 0.07, 'lowpass', 330, 0.14, out);
+        break;
+      case 'slap':
+        this._noiseBurst(t, 0.09, 'bandpass', 1200, 0.18, out);
+        this._osc('triangle', 260, t, 0.1, out, 0.1, { slideTo: 110 });
+        break;
       default:
         break;
     }

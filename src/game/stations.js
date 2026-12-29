@@ -1019,6 +1019,196 @@ export function buildSashaScene() {
   return g;
 }
 
+// ---------------------------------------------------------------------------
+// Гопники у Дома культуры — a tracksuit crew with removable slippers
+// ---------------------------------------------------------------------------
+function makeGopnikSlipper(def) {
+  const g = new THREE.Group();
+  const base = stdMat(def.slipper, { rough: 0.62 });
+  const soleMat = stdMat('#262421', { rough: 0.8 });
+  const strap = stdMat(def.slipperStrap || '#f3e7cd', { rough: 0.7 });
+  add(g, RB(.265, .065, .43, .05, 2), base, 0, .062, .075);
+  add(g, RB(.272, .025, .44, .02, 2), soleMat, 0, .026, .075);
+  add(g, RB(.055, .046, .2, .024, 2), strap, .07, .112, .01, { ry: -.42 });
+  add(g, RB(.055, .046, .2, .024, 2), strap, -.07, .112, .01, { ry: .42 });
+  add(g, G.sphere(.035, 8, 6), strap, 0, .12, .115, { scale: [1, .6, 1.4] });
+  return g;
+}
+
+function makeGopnikModel(def) {
+  const g = new THREE.Group();
+  g.name = `gopnik-${def.id}`;
+  const rig = new THREE.Group();
+  g.add(rig);
+  const suit = stdMat(def.suit, { rough: 0.86 });
+  const suitDark = stdMat(def.suitDark, { rough: 0.9 });
+  const stripe = stdMat('#f0e9d8', { rough: 0.8 });
+  const skin = stdMat(def.skin || '#d3a17c', { rough: 0.78 });
+  const skinDark = stdMat('#b68563', { rough: 0.82 });
+  const hair = stdMat(def.hair || '#30241d', { rough: 0.92 });
+  const dark = stdMat('#1e2021', { rough: 0.68 });
+  const white = stdMat('#f4eedf', { rough: 0.66 });
+  const gold = stdMat('#dfb64e', { rough: 0.32, metal: 0.5 });
+  const capMat = stdMat(def.cap || '#2b2c2d', { rough: 0.86 });
+
+  // trousers with the obligatory white side stripes
+  add(rig, RB(.5, .25, .31, .1), suit, 0, .89, 0);
+  for (const s of [-1, 1]) {
+    add(rig, RB(.215, .7, .245, .08), suit, s * .135, .53, 0);
+    add(rig, RB(.026, .64, .025, .01), stripe, s * .247, .53, .01);
+    add(rig, RB(.22, .075, .25, .03), suitDark, s * .135, .2, 0);
+    add(rig, RB(.18, .14, .25, .055), white, s * .135, .095, .025);
+  }
+
+  // torso, jacket details and arms
+  const torso = new THREE.Group();
+  torso.position.y = .9;
+  rig.add(torso);
+  add(torso, RB(.53, .64, .32, .13, 3), suit, 0, .32, 0);
+  add(torso, RB(.54, .075, .335, .035, 2), suitDark, 0, .035, 0);
+  add(torso, RB(.3, .085, .29, .04), suitDark, 0, .655, 0);
+  add(torso, G.box(.028, .58, .016), stripe, 0, .32, .168);
+  add(torso, RB(.028, .58, .03, .01), stripe, -.25, .32, .02);
+  add(torso, RB(.028, .58, .03, .01), stripe, .25, .32, .02);
+  if (def.chain) add(torso, G.torus(.155, .016, 6, 22), gold, 0, .565, .135, { scale: [1, .72, 1] });
+  const armGroup = (s) => {
+    const grp = new THREE.Group();
+    grp.position.set(s * .335, .585, 0);
+    torso.add(grp);
+    add(grp, RB(.17, .56, .21, .08), suit, 0, -.26, 0);
+    add(grp, RB(.026, .45, .035, .01), stripe, s * .09, -.26, .055);
+    add(grp, RB(.175, .075, .22, .03), suitDark, 0, -.55, 0);
+    add(grp, G.sphere(.09, 12, 9), skin, 0, -.62, 0, { scale: [.92, 1.05, 1.0] });
+    return grp;
+  };
+  const armL = armGroup(-1);
+  const armR = armGroup(1);
+  armL.rotation.z = -.1;
+  armR.rotation.z = .1;
+
+  // head, face and headwear
+  const head = new THREE.Group();
+  head.position.set(0, .68, 0);
+  torso.add(head);
+  add(head, G.cyl(.08, .09, .14, 12), skin, 0, .07, 0);
+  add(head, G.sphere(.195, 20, 14), skin, 0, .28, 0, { scale: [.95, 1.08, 1] });
+  for (const s of [-1, 1]) {
+    add(head, G.sphere(.055, 10, 8), skin, s * .185, .275, 0, { scale: [.55, 1, .8] });
+    add(head, G.sphere(.022, 8, 6), dark, s * .073, .315, .178, { scale: [1, 1.15, .6] });
+    add(head, RB(.09, .022, .03, .01), hair, s * .075, .36, .178, { rz: -s * .13 });
+    add(head, G.sphere(.07, 10, 8), hair, s * .177, .335, -.03, { scale: [.42, 1.2, .9] });
+  }
+  add(head, G.sphere(.05, 10, 8), skinDark, 0, .245, .185, { scale: [.85, .95, 1] });
+  add(head, RB(.11, .018, .028, .008), stdMat('#673c31', { rough: 0.8 }), 0, .188, .18);
+  if (def.mustache) add(head, RB(.165, .036, .036, .012), hair, 0, .225, .188);
+  if (def.goldTooth) add(head, RB(.028, .028, .02, .008), gold, .03, .188, .201);
+  if (def.hat === 'flat') {
+    add(head, RB(.43, .15, .42, .1, 3), capMat, 0, .435, -.01);
+    add(head, RB(.41, .04, .34, .03, 2), capMat, 0, .458, .145, { rx: .09 });
+    add(head, G.sphere(.032, 8, 6), dark, 0, .513, -.01);
+  } else if (def.hat === 'cap') {
+    add(head, G.sphere(.21, 18, 10), capMat, 0, .36, -.01, { scale: [1, .74, 1.04] });
+    add(head, RB(.36, .035, .26, .03, 2), capMat, 0, .385, .19, { rx: .1 });
+    add(head, G.sphere(.028, 8, 6), dark, 0, .49, -.01);
+  } else {
+    add(head, G.sphere(.212, 18, 12), hair, 0, .355, -.02, { scale: [.98, .8, 1.0] });
+  }
+
+  g.scale.set(def.width || 1, def.height || 1, def.width || 1);
+  g.userData = { rig, torso, head, armL, armR };
+  return g;
+}
+
+export function buildGopnikCrew() {
+  const crew = new THREE.Group();
+  crew.name = 'gopnik-crew';
+  const defs = [
+    {
+      id: 'vitek', name: 'Витёк', suit: '#28576a', suitDark: '#1c3f4e', cap: '#1c252b', hat: 'cap',
+      hair: '#3a2a21', slipper: '#2d5b75', slipperStrap: '#e7dbbf', height: 1.06, width: .92,
+      home: new THREE.Vector3(-1.22, 0, .08), homeRotY: .08, defeated: new THREE.Vector3(-1.72, 0, -.6), defeatedRotY: .38,
+    },
+    {
+      id: 'lyokha', name: 'Лёха', suit: '#2c2e33', suitDark: '#1f2024', cap: '#2a3c35', hat: 'flat',
+      hair: '#593a25', slipper: '#333538', slipperStrap: '#f0e4cc', height: .94, width: 1.08,
+      home: new THREE.Vector3(1.22, 0, .04), homeRotY: -.07, defeated: new THREE.Vector3(1.68, 0, -.52), defeatedRotY: -.34,
+    },
+    {
+      id: 'tolyan', name: 'Толян', suit: '#7c2d3f', suitDark: '#5a1f2c', cap: '#282627', hat: 'flat',
+      hair: '#2f221b', slipper: '#b33f34', slipperStrap: '#f1e2c8', height: 1.0, width: 1.03,
+      mustache: true, goldTooth: true, chain: true,
+      home: new THREE.Vector3(.08, 0, -.38), homeRotY: 0, defeated: new THREE.Vector3(.06, 0, -.72), defeatedRotY: 0,
+    },
+  ];
+  const members = [];
+  const slipperRest = [
+    [[-1.13, .07, .95], .62], [[-.73, .07, 1.18], -.3],
+    [[.97, .07, 1.02], .4], [[1.35, .07, .84], 1.0],
+    [[-.24, .07, 1.28], -.2], [[.38, .07, 1.02], .5],
+  ];
+  defs.forEach((def, i) => {
+    const root = makeGopnikModel(def);
+    root.position.copy(def.home);
+    root.rotation.y = def.homeRotY;
+    crew.add(root);
+    const slipperL = makeGopnikSlipper(def);
+    slipperL.position.set(-.135, 0, .045);
+    root.add(slipperL);
+    const slipperR = makeGopnikSlipper(def);
+    slipperR.position.set(.135, 0, .045);
+    root.add(slipperR);
+    const loose = [];
+    for (let s = 0; s < 2; s++) {
+      const l = makeGopnikSlipper(def);
+      l.scale.copy(root.scale);
+      l.position.set(slipperRest[i * 2 + s][0][0], slipperRest[i * 2 + s][0][1], slipperRest[i * 2 + s][0][2]);
+      l.rotation.y = slipperRest[i * 2 + s][1];
+      l.visible = false;
+      crew.add(l);
+      loose.push(l);
+    }
+    const member = {
+      def, name: def.name, index: i, root, rig: root.userData.rig, head: root.userData.head,
+      armL: root.userData.armL, armR: root.userData.armR, slipperL, slipperR, loose,
+      home: def.home.clone(), homeRotY: def.homeRotY,
+      defeatedPos: def.defeated.clone(), defeatedRotY: def.defeatedRotY, defeated: false,
+    };
+    loose.forEach((l, s) => {
+      l.userData.homePosition = l.position.clone();
+      l.userData.homeRotY = l.rotation.y;
+    });
+    members.push(member);
+  });
+
+  // sunflower-seed shells and a portable radio complete the picture
+  const seedParts = [];
+  const seedRng = mulberry32(9292);
+  for (let i = 0; i < 30; i++) {
+    seedParts.push(piece(G.sphere(.032, 6, 4), range(seedRng, -1.5, 1.5), .029, range(seedRng, .55, 1.55), 0, range(seedRng, 0, 3.1), 0, 1.35, .25, .55));
+  }
+  crew.add(mergedMesh(seedParts, stdMat('#4e4135', { rough: 0.95 }), { cast: false, receive: false }));
+  const radio = new THREE.Group();
+  radio.position.set(1.95, 0, -1.05);
+  radio.rotation.y = -.35;
+  crew.add(radio);
+  add(radio, RB(.48, .22, .24, .045, 2), stdMat('#31383a', { rough: 0.58 }), 0, .19, 0);
+  add(radio, G.cyl(.085, .085, .035, 16), stdMat('#161a1b', { rough: 0.5 }), -.12, .19, .13, { rx: Math.PI / 2 });
+  add(radio, G.cyl(.05, .05, .035, 14), stdMat('#b9b9ab', { rough: 0.45 }), .12, .19, .13, { rx: Math.PI / 2 });
+  add(radio, RB(.06, .035, .03, .01, 2), stdMat('#d3b256', { rough: 0.5 }), .11, .26, .13);
+  add(radio, G.box(.35, .025, .045), stdMat('#3b3e40', { rough: 0.5, metal: 0.4 }), 0, .32, 0);
+  add(radio, G.cyl(.014, .014, .38, 6), stdMat('#a9b0a9', { rough: 0.42, metal: 0.5 }), .17, .45, -.04, { rz: -.45 });
+  radio.add(add(radio, G.cyl(.016, .016, .032, 8), stdMat('#302e2b', { rough: 0.8 }), 0, .33, .05));
+  radio.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+
+  crew.userData = { members };
+  return crew;
+}
+
 export function buildHq() {
   const g = new THREE.Group();
   g.name = 'turtle-hq';

@@ -2734,3 +2734,587 @@ export class SashaMini extends MiniBase {
     super.dispose();
   }
 }
+
+// ---------------------------------------------------------------------------
+// Гопники у ДК — a timing brawl where every defeated gopnik loses his slippers
+// ---------------------------------------------------------------------------
+export class GopnikFightMini extends MiniBase {
+  constructor(game) {
+    super(game, 'gopnik');
+    this.game = game;
+    this.progress = game.progress;
+    this.crew = game.world.gopnik;
+    this.members = this.crew.members;
+    this.maxHearts = 3;
+    this.maxPunches = 2;
+    this.attackWindow = 1.15;
+    this.openingWindow = 1.25;
+    this.punchTime = 0.78;
+    this.hurtTime = 0.95;
+    this.defeatBeatTime = 1.9;
+    this.active = 0;
+    this.hearts = this.maxHearts;
+    this.punchesLeft = this.maxPunches;
+    this.phase = 'attack';
+    this.phaseT = 0;
+    this.dodgeDir = -1;
+    this.playerDodgeDir = 0;
+    this.won = false;
+    this.finished = false;
+    this.flights = [];
+    this.ownedMats = [];
+    this.ownedGeos = [];
+    this._v = new THREE.Vector3();
+    this._q = new THREE.Quaternion();
+    this._e = new THREE.Euler();
+    this._pipsKey = '';
+    this._calloutKey = '';
+    this._savedVisible = game.characters.map((c) => c.root.visible);
+    game.characters.forEach((c) => {
+      c.root.visible = false;
+    });
+    this.crew.resetCrew();
+    this.crew.mode = 'fight';
+
+    this.el.innerHTML = [
+      '<div class="gp-hud">',
+      '  <div class="gp-top">',
+      '    <div class="gp-brand"><span class="gp-icon">🥊</span><div><div class="gp-kicker">Дом культуры · разборка</div><b>ГОПНИКИ У ДК</b></div></div>',
+      '    <div class="gp-fighter"><small>сейчас против</small><b id="gp-name">Витёк</b><div class="gp-pips" id="gp-pips"></div></div>',
+      '    <div class="gp-hearts" id="gp-hearts"><span>♥</span><span>♥</span><span>♥</span><small>запал</small></div>',
+      '    <button class="gp-close" type="button" data-gp-close>уйти <kbd>Esc</kbd></button>',
+      '  </div>',
+      '  <div class="gp-callout attack" id="gp-callout"><span id="gp-warning">УКЛОНЯЙСЯ ВЛЕВО</span><b id="gp-prompt">Жми A</b><div class="gp-timer"><i id="gp-timer-fill"></i></div></div>',
+      '  <div class="gp-feedback" id="gp-feedback" aria-live="polite"></div>',
+      '  <div class="gp-bottom">',
+      '    <button class="gp-btn gp-dodge" id="gp-left" type="button" data-gp-dodge="-1">← ВЛЕВО <kbd>A</kbd></button>',
+      '    <button class="gp-btn gp-dodge" id="gp-right" type="button" data-gp-dodge="1">ВПРАВО → <kbd>D</kbd></button>',
+      '    <button class="gp-btn primary gp-punch" id="gp-punch" type="button">ДАТЬ СДАЧИ <kbd>Пробел</kbd></button>',
+      '  </div>',
+      '  <div class="fb-summary gp-summary" id="gp-summary" hidden></div>',
+      '</div>',
+    ].join('\n');
+    this.nameEl = this.el.querySelector('#gp-name');
+    this.pipsEl = this.el.querySelector('#gp-pips');
+    this.heartEls = [...this.el.querySelectorAll('#gp-hearts span')];
+    this.calloutEl = this.el.querySelector('#gp-callout');
+    this.warningEl = this.el.querySelector('#gp-warning');
+    this.promptEl = this.el.querySelector('#gp-prompt');
+    this.timerFill = this.el.querySelector('#gp-timer-fill');
+    this.feedbackEl = this.el.querySelector('#gp-feedback');
+    this.summaryEl = this.el.querySelector('#gp-summary');
+    this.leftBtn = this.el.querySelector('#gp-left');
+    this.rightBtn = this.el.querySelector('#gp-right');
+    this.punchBtn = this.el.querySelector('#gp-punch');
+    this.leftBtn.addEventListener('click', () => this.tryDodge(-1));
+    this.rightBtn.addEventListener('click', () => this.tryDodge(1));
+    this.punchBtn.addEventListener('click', () => this.tryPunch());
+    this.el.querySelector('[data-gp-close]')?.addEventListener('click', () => this.close());
+    this.summaryEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-gp-again]')) this.restart();
+      else if (e.target.closest('[data-gp-done]')) this.close();
+    });
+    this.buildFists();
+    this.startAttack();
+    this.game.audio.sfx('whistle');
+  }
+
+  buildFists() {
+    const scene = this.game.scene;
+    const skin = new THREE.MeshStandardMaterial({ color: '#d5a17f', roughness: 0.75 });
+    const sleeve = new THREE.MeshStandardMaterial({ color: '#2d5a72', roughness: 0.82 });
+    const cuff = new THREE.MeshStandardMaterial({ color: '#efe4cc', roughness: 0.8 });
+    this.ownedMats.push(skin, sleeve, cuff);
+    const make = (mirror) => {
+      const grp = new THREE.Group();
+      grp.name = 'player-fist';
+      const fist = new THREE.Mesh(G.sphere(0.155, 16, 12), skin);
+      fist.scale.set(0.95, 0.9, 1.08);
+      grp.add(fist);
+      for (let i = 0; i < 4; i++) {
+        const k = new THREE.Mesh(G.sphere(0.042, 8, 6), skin);
+        k.position.set(-0.09 + i * 0.06, 0.085 - Math.abs(i - 1.5) * 0.008, 0.09);
+        grp.add(k);
+      }
+      const thumb = new THREE.Mesh(G.sphere(0.061, 10, 8), skin);
+      thumb.position.set(mirror ? -0.13 : 0.13, -0.015, 0.045);
+      thumb.scale.set(0.8, 1.15, 0.9);
+      grp.add(thumb);
+      const sl = new THREE.Mesh(G.cyl(0.14, 0.17, 0.36, 12), sleeve);
+      sl.rotation.x = Math.PI / 2;
+      sl.position.set(0, -0.02, 0.27);
+      grp.add(sl);
+      const c = new THREE.Mesh(G.cyl(0.168, 0.168, 0.055, 14), cuff);
+      c.rotation.x = Math.PI / 2;
+      c.position.set(0, -0.02, 0.11);
+      grp.add(c);
+      grp.traverse((o) => {
+        if (o.isMesh) {
+          o.frustumCulled = false;
+          o.castShadow = false;
+          o.receiveShadow = false;
+        }
+      });
+      scene.add(grp);
+      return grp;
+    };
+    this.fistL = make(true);
+    this.fistR = make(false);
+  }
+
+  poseFist(grp, x, y, z, rx, ry, rz, scale, cam) {
+    this._v.set(x, y, z).applyQuaternion(cam.quaternion).add(cam.position);
+    grp.position.copy(this._v);
+    this._e.set(rx, ry, rz, 'XYZ');
+    this._q.setFromEuler(this._e);
+    grp.quaternion.copy(cam.quaternion).multiply(this._q);
+    grp.scale.setScalar(scale);
+  }
+
+  afterCamera() {
+    if (!this.fistL || !this.fistR || this.phase === 'done') return;
+    const cam = this.game.camera;
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const b = aspect < 0.85 ? { x: 0.115, y: -0.2, z: -0.9, s: 0.29 } : aspect < 1.35 ? { x: 0.24, y: -0.25, z: -0.88, s: 0.62 } : { x: 0.37, y: -0.34, z: -0.86, s: 0.78 };
+    const pulse = this.phase === 'punch' ? Math.sin(Math.min(1, this.phaseT / 0.3) * Math.PI) : 0;
+    const ready = this.phase === 'opening' ? 0.04 : 0;
+    const bob = this.phase === 'attack' ? Math.sin(this.phaseT * 6) * 0.012 : 0;
+    const hurt = this.phase === 'hurt' && this.phaseT < 0.32 ? 1 - this.phaseT / 0.32 : 0;
+    const rPulse = pulse;
+    this.poseFist(
+      this.fistR,
+      b.x - rPulse * 0.06 + hurt * 0.04,
+      b.y + rPulse * 0.1 + ready + bob - hurt * 0.1,
+      b.z - rPulse * 0.22,
+      0.06 - rPulse * 0.28,
+      -0.22 + rPulse * 0.04,
+      -0.08,
+      b.s * (1 - rPulse * 0.12),
+      cam,
+    );
+    this.poseFist(
+      this.fistL,
+      -b.x + pulse * 0.04 - hurt * 0.04,
+      b.y + ready * 0.7 - bob - hurt * 0.1 + pulse * 0.03,
+      b.z - pulse * 0.08,
+      0.06 - pulse * 0.08,
+      0.22 - pulse * 0.05,
+      0.08,
+      b.s,
+      cam,
+    );
+  }
+
+  getCamera() {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const base = aspect < 0.85 ? { y: 1.96, z: -76.2, fov: 50 } : aspect < 1.35 ? { y: 2.02, z: -77.95, fov: 46 } : { y: 2.07, z: -79.35, fov: 44 };
+    let lean = 0;
+    if (this.phase === 'opening') lean = this.playerDodgeDir * Math.sin(Math.min(1, this.phaseT / 0.48) * Math.PI) * 0.2;
+    let shake = 0;
+    if (this.phase === 'hurt' && this.phaseT < 0.4) shake = 1 - this.phaseT / 0.4;
+    if (this.phase === 'punch') shake = 0.35 * Math.sin(Math.min(1, this.phaseT / 0.25) * Math.PI);
+    return {
+      pos: new THREE.Vector3(
+        lean + Math.sin(this.phaseT * 80) * 0.026 * shake,
+        base.y + Math.sin(this.phaseT * 67) * 0.02 * shake,
+        base.z,
+      ),
+      target: new THREE.Vector3(lean * 0.3 + Math.sin(this.phaseT * 73) * 0.015 * shake, 1.15, -84.03),
+      fov: base.fov,
+    };
+  }
+
+  setFeedback(text, kind = '') {
+    this.feedbackEl.textContent = text;
+    this.feedbackEl.className = `gp-feedback ${text ? 'show' : ''} ${kind}`;
+  }
+
+  startAttack() {
+    this.phase = 'attack';
+    this.phaseT = 0;
+    this.dodgeDir = Math.random() < 0.5 ? -1 : 1;
+    this.playerDodgeDir = 0;
+    this.setFeedback('');
+    this._calloutKey = '';
+    this.updateUi();
+  }
+
+  onMissDodge() {
+    this.getHit('Проморгал удар!');
+  }
+
+  getHit(reason) {
+    if (this.phase !== 'attack') return;
+    this.hearts = Math.max(0, this.hearts - 1);
+    this.phase = 'hurt';
+    this.phaseT = 0;
+    this.setFeedback(`${reason} −1 запал.`, 'hurt');
+    this.game.audio.sfx('thunk');
+    this.updateUi();
+  }
+
+  tryDodge(dir) {
+    if (this.phase !== 'attack') return;
+    if (dir === this.dodgeDir) {
+      this.phase = 'opening';
+      this.phaseT = 0;
+      this.playerDodgeDir = dir;
+      this.game.audio.sfx('whoosh');
+      this.setFeedback('Уклонился! Теперь он открыт.', 'good');
+      this.updateUi();
+    } else {
+      this.getHit('Не в ту сторону — он попал!');
+    }
+  }
+
+  tryPunch() {
+    if (this.phase !== 'opening') return;
+    this.punchesLeft = Math.max(0, this.punchesLeft - 1);
+    this.game.audio.sfx('punch');
+    this.playerDodgeDir = 0;
+    if (this.punchesLeft <= 0) {
+      this.defeatActive();
+    } else {
+      this.phase = 'punch';
+      this.phaseT = 0;
+      this.setFeedback('ХУК! Есть! Минус наглость.', 'good');
+      this.updateUi();
+    }
+  }
+
+  defeatActive() {
+    const m = this.members[this.active];
+    m.defeated = true;
+    this.phase = 'defeatBeat';
+    this.phaseT = 0;
+    this.setFeedback('');
+    this.game.audio.sfx('slap');
+    this.launchSlippers(m);
+    this.updateUi();
+  }
+
+  launchSlippers(m) {
+    const root = this.crew.root;
+    root.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    [[m.slipperL, 0], [m.slipperR, 1]].forEach(([slipper, i]) => {
+      slipper.getWorldPosition(v);
+      root.worldToLocal(v);
+      const loose = m.loose[i];
+      loose.visible = true;
+      loose.position.copy(v);
+      loose.rotation.set(0, 0, 0);
+      slipper.visible = false;
+      const side = i === 0 ? -1 : 1;
+      this.flights.push({
+        mesh: loose,
+        vx: side * (0.35 + Math.random() * 0.65) + (Math.random() - 0.5) * 0.4,
+        vy: 2.9 + Math.random() * 0.8,
+        vz: 1.5 + Math.random() * 0.9,
+        rx: (Math.random() - 0.5) * 12,
+        rz: (Math.random() - 0.5) * 12,
+        landed: false,
+        restRotY: loose.userData.homeRotY,
+        restY: loose.userData.homePosition.y,
+      });
+    });
+  }
+
+  updateFlights(dt) {
+    for (const f of this.flights) {
+      if (f.landed) continue;
+      f.vy -= 9.5 * dt;
+      f.mesh.position.x += f.vx * dt;
+      f.mesh.position.y += f.vy * dt;
+      f.mesh.position.z += f.vz * dt;
+      f.mesh.rotation.x += f.rx * dt;
+      f.mesh.rotation.z += f.rz * dt;
+      const floor = f.restY;
+      if (f.mesh.position.y <= floor && f.vy < 0) {
+        f.mesh.position.y = floor;
+        f.mesh.rotation.x = 0;
+        f.mesh.rotation.z = 0;
+        f.mesh.rotation.y = f.restRotY;
+        f.landed = true;
+      }
+    }
+  }
+
+  animateMembers(dt, time) {
+    const kk = 1 - Math.exp(-12 * dt);
+    this.members.forEach((m, j) => {
+      let tx;
+      let tz;
+      let tryaw;
+      if (m.defeated) {
+        tx = m.defeatedPos.x;
+        tz = m.defeatedPos.z;
+        tryaw = m.defeatedRotY;
+      } else if (j === this.active) {
+        tx = this.crew.stage.x;
+        tz = this.crew.stage.z;
+        tryaw = 0;
+      } else {
+        tx = m.home.x;
+        tz = m.home.z;
+        tryaw = m.homeRotY;
+      }
+      const kr = 1 - Math.exp(-7 * dt);
+      m.root.position.x += (tx - m.root.position.x) * kr;
+      m.root.position.z += (tz - m.root.position.z) * kr;
+      m.root.rotation.y += (tryaw - m.root.rotation.y) * kr;
+      let rx = 0;
+      let aLx = -0.06 + Math.sin(time * 1.1 + j) * 0.03;
+      let aLz = -0.1;
+      let aRx = 0.06 - Math.sin(time * 1.1 + j) * 0.03;
+      let aRz = 0.1;
+      let hx = Math.sin(time * 0.8 + j) * 0.02;
+      if (m.defeated) {
+        rx = 0.14;
+        aLx = -2.0;
+        aLz = -0.38;
+        aRx = -1.82;
+        aRz = 0.42;
+        hx = 0.08;
+      } else if (j === this.active) {
+        if (this.phase === 'attack') {
+          const p = clamp(this.phaseT / this.attackWindow, 0, 1);
+          aRx = -1.75 - Math.sin(p * Math.PI) * 0.25;
+          aRz = 0.5;
+          aLx = -0.28;
+          aLz = -0.36;
+          rx = 0.03 * Math.sin(p * Math.PI);
+          hx = -0.04;
+        } else if (this.phase === 'opening') {
+          const p = Math.min(1, (this.phaseT / this.openingWindow) * 4);
+          aRx = -0.35;
+          aRz = -0.68;
+          aLx = -0.18;
+          aLz = -0.25;
+          rx = 0.13 * p;
+          hx = 0.04;
+        } else if (this.phase === 'punch') {
+          const p = Math.sin(Math.min(1, this.phaseT / 0.32) * Math.PI);
+          rx = -0.16 * p;
+          aRx = -0.85;
+          aRz = 0.18;
+          aLx = -0.7;
+          aLz = -0.25;
+          hx = -0.16 * p;
+        } else if (this.phase === 'hurt') {
+          const p = Math.sin(clamp(this.phaseT / this.hurtTime, 0, 1) * Math.PI);
+          aRx = -1.35 - 0.2 * p;
+          aRz = -0.2;
+          aLx = -0.3;
+          aLz = -0.2;
+          rx = 0.07 * p;
+          hx = 0;
+        } else if (this.phase === 'defeatBeat') {
+          rx = 0.14;
+          aLx = -2.0;
+          aLz = -0.38;
+          aRx = -1.82;
+          aRz = 0.42;
+          hx = 0.08;
+        }
+      }
+      m.armL.rotation.x += (aLx - m.armL.rotation.x) * kk;
+      m.armL.rotation.z += (aLz - m.armL.rotation.z) * kk;
+      m.armR.rotation.x += (aRx - m.armR.rotation.x) * kk;
+      m.armR.rotation.z += (aRz - m.armR.rotation.z) * kk;
+      m.rig.rotation.x += (rx - m.rig.rotation.x) * kk;
+      m.rig.rotation.z += ((m.defeated ? (j === 0 ? -0.07 : j === 1 ? 0.07 : -0.03) : 0) - m.rig.rotation.z) * kk;
+      m.head.rotation.x += (hx - m.head.rotation.x) * kk;
+      m.rig.position.y = m.defeated ? 0 : 0.006 + Math.sin(time * 1.5 + j) * 0.006;
+    });
+  }
+
+  updateUi() {
+    if (!this.nameEl) return;
+    const m = this.members[this.active];
+    this.nameEl.textContent = m ? m.name : '';
+    this.heartEls.forEach((el, i) => el.classList.toggle('off', i >= this.hearts));
+    const pk = `${this.active}|${this.punchesLeft}`;
+    if (this._pipsKey !== pk) {
+      this._pipsKey = pk;
+      this.pipsEl.innerHTML = Array.from({ length: this.maxPunches }, (_, i) => `<i class="${i < this.punchesLeft ? '' : 'spent'}"></i>`).join('');
+    }
+    const phase = this.phase;
+    let cls = 'gp-callout attack';
+    let warning = '';
+    let prompt = '';
+    let pct = 0;
+    if (phase === 'attack') {
+      warning = this.dodgeDir < 0 ? '← УКЛОНЯЙСЯ ВЛЕВО' : 'УКЛОНЯЙСЯ ВПРАВО →';
+      prompt = `Жми <kbd>${this.dodgeDir < 0 ? 'A' : 'D'}</kbd> или кнопку`;
+      pct = Math.max(0, 1 - this.phaseT / this.attackWindow) * 100;
+    } else if (phase === 'opening') {
+      cls = 'gp-callout open';
+      warning = 'ОН ОТКРЫЛСЯ!';
+      prompt = 'Жми <kbd>Пробел</kbd> — дать сдачи';
+      pct = Math.max(0, 1 - this.phaseT / this.openingWindow) * 100;
+    } else if (phase === 'punch') {
+      cls = 'gp-callout hit';
+      warning = 'ХУК!';
+      prompt = 'Есть! Готовься к следующему замаху…';
+    } else if (phase === 'hurt') {
+      cls = 'gp-callout hurt';
+      warning = 'ОЙ!';
+      prompt = 'Он тебя зацепил. Соберись!';
+    } else if (phase === 'defeatBeat') {
+      cls = 'gp-callout win';
+      warning = 'ТАПКИ СЛЕТЕЛИ!';
+      prompt = `${m ? m.name : 'Гопник'} остался в носках${this.active < this.members.length - 1 ? '. Следующий!' : '!'}`;
+    }
+    const ck = `${cls}|${warning}|${prompt}`;
+    if (ck !== this._calloutKey) {
+      this._calloutKey = ck;
+      this.calloutEl.className = cls;
+      this.warningEl.textContent = warning;
+      this.promptEl.innerHTML = prompt;
+    }
+    this.timerFill.style.width = `${pct}%`;
+    if (this.leftBtn) {
+      this.leftBtn.disabled = phase !== 'attack';
+      this.rightBtn.disabled = phase !== 'attack';
+      this.punchBtn.disabled = phase !== 'opening';
+      this.leftBtn.classList.toggle('active', phase === 'attack' && this.dodgeDir === -1);
+      this.rightBtn.classList.toggle('active', phase === 'attack' && this.dodgeDir === 1);
+      this.punchBtn.classList.toggle('active', phase === 'opening');
+    }
+  }
+
+  update(dt) {
+    if (this.phase === 'done') return;
+    this.phaseT += dt;
+    this.updateFlights(dt);
+    if (this.phase === 'attack') {
+      if (this.phaseT >= this.attackWindow) this.onMissDodge();
+    } else if (this.phase === 'opening') {
+      if (this.phaseT >= this.openingWindow) {
+        this.setFeedback('Он уже очухался — жди следующий замах.', 'hurt');
+        this.startAttack();
+      }
+    } else if (this.phase === 'punch') {
+      if (this.phaseT >= this.punchTime) this.startAttack();
+    } else if (this.phase === 'hurt') {
+      if (this.phaseT >= this.hurtTime) {
+        if (this.hearts <= 0) this.finish(false);
+        else this.startAttack();
+      }
+    } else if (this.phase === 'defeatBeat') {
+      if (this.phaseT >= this.defeatBeatTime) {
+        if (this.active < this.members.length - 1) {
+          this.active++;
+          this.punchesLeft = this.maxPunches;
+          this.startAttack();
+        } else {
+          this.finish(true);
+        }
+      }
+    }
+    if (this.phase !== 'done') this.animateMembers(dt, this.game.time);
+    this.updateUi();
+  }
+
+  onKeyDown(e) {
+    if (this.phase === 'done') {
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
+        e.preventDefault();
+        this.close();
+      } else if (e.code === 'KeyR') {
+        e.preventDefault();
+        this.restart();
+      }
+      return;
+    }
+    if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+      e.preventDefault();
+      this.tryDodge(-1);
+    } else if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+      e.preventDefault();
+      this.tryDodge(1);
+    } else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
+      e.preventDefault();
+      this.tryPunch();
+    }
+  }
+
+  finish(win) {
+    this.phase = 'done';
+    this.finished = true;
+    this.won = win;
+    this.el.classList.add('done');
+    this.setFeedback('');
+    this.fistL.visible = false;
+    this.fistR.visible = false;
+    const cleared = this.members.filter((m) => m.defeated).length;
+    if (win) {
+      this.crew.setDefeated(true);
+      const first = !this.progress.gopnik.done;
+      this.progress.gopnik.done = true;
+      this.progress.gopnik.wins = (Number(this.progress.gopnik.wins) || 0) + 1;
+      this.game.addVibe(first ? 220 : 50);
+      this.game.audio.sfx('win');
+      if (first) {
+        this.game.ui.toast({ icon: '🥊', title: 'Гопники у ДК повержены!', text: '+220 вайба · все тапки слетели, авторитет — твой.' });
+      }
+    } else {
+      this.crew.resetCrew();
+      this.game.audio.sfx('lose');
+    }
+    this.updateUi();
+    this.summaryEl.hidden = false;
+    this.summaryEl.innerHTML = [
+      '<div class="fb-summary-card">',
+      `  <div class="fb-summary-icon">${win ? '🥊' : '😵'}</div>`,
+      '  <div class="mini-kicker">гопники у дома культуры · честная драка</div>',
+      `  <h3>${win ? 'ТАПКИ СЛЕТЕЛИ!' : 'ПОЧТИ НАВАЛЯЛ'}</h3>`,
+      `  <p class="fb-summary-score">${win ? '<b>3</b> из 3 гопников — все остались в носках.' : `<b>${cleared}</b> из 3 гопников — а тапки пока на месте.`}</p>`,
+      `  <p class="fb-summary-note">${win ? 'Витёк, Лёха и Толян признали, что ты крут. Тапки разлетелись по асфальту, а компания теперь машет тебе рукой. Говорят, у ДК появился новый авторитет.' : 'Компания оказалась крепче. Но повадки ты уже понял: уклоняйся в нужную сторону, а когда гопник откроется — бей. Попробуй ещё раз.'}</p>`,
+      '  <div class="fb-summary-actions">',
+      '    <button class="btn ghost" type="button" data-gp-again>Сыграть ещё раз <kbd>R</kbd></button>',
+      '    <button class="btn primary" type="button" data-gp-done>На Луговую <kbd>Пробел</kbd></button>',
+      '  </div>',
+      '</div>',
+    ].join('\n');
+    this.game.progressChanged();
+  }
+
+  restart() {
+    this.crew.resetCrew();
+    this.crew.mode = 'fight';
+    this.active = 0;
+    this.hearts = this.maxHearts;
+    this.punchesLeft = this.maxPunches;
+    this.won = false;
+    this.finished = false;
+    this.flights = [];
+    this.phaseT = 0;
+    this._pipsKey = '';
+    this._calloutKey = '';
+    this.el.classList.remove('done');
+    this.summaryEl.hidden = true;
+    this.summaryEl.innerHTML = '';
+    this.fistL.visible = true;
+    this.fistR.visible = true;
+    this.startAttack();
+    this.game.audio.sfx('whistle');
+  }
+
+  dispose() {
+    if (this.won || this.progress.gopnik?.done) this.crew.setDefeated(true);
+    else this.crew.resetCrew();
+    if (this.fistL) this.game.scene.remove(this.fistL);
+    if (this.fistR) this.game.scene.remove(this.fistR);
+    for (const g of this.ownedGeos) g.dispose?.();
+    for (const m of this.ownedMats) m.dispose?.();
+    if (this._savedVisible) {
+      this.game.characters.forEach((c, i) => {
+        c.root.visible = this._savedVisible[i] ?? true;
+      });
+      this._savedVisible = null;
+    }
+    super.dispose();
+  }
+}
