@@ -3,7 +3,7 @@ import { buildWorld } from './world.js';
 import { createCharacters, makeBike, CHARACTER_DEFS } from './characters.js';
 import { AudioEngine, TRACKS } from './audio.js';
 import { UI } from './ui.js';
-import { RhythmMini, FootballMini, BoardMini, LegoMini, HQMini, WindowMini, SashaMini, GopnikFightMini } from './minigames.js';
+import { RhythmMini, FootballMini, BoardMini, LegoMini, HQMini, WindowMini, SashaMini, GopnikFightMini, VasyaMini } from './minigames.js';
 import { clamp, damp, dampAngle, G } from './utils.js';
 import { softDotTexture as softDot } from './textures.js';
 
@@ -44,6 +44,7 @@ function defaultProgress() {
     cowPetted: false,
     windowGame: { done: false, wins: 0 },
     gopnik: { done: false, wins: 0 },
+    bottles: { collected: [], delivered: 0, gum: 0 },
     sashaPeeked: false,
     sashaSoaked: false,
     sashaWashes: 0,
@@ -195,11 +196,14 @@ export class Game {
       p.windowGame.wins = Number(data.windowGame?.wins) || 0;
       p.gopnik.done = Boolean(data.gopnik?.done);
       p.gopnik.wins = Number(data.gopnik?.wins) || 0;
+      p.bottles.collected = Array.isArray(data.bottles?.collected) ? [...new Set(data.bottles.collected.filter((x) => typeof x === 'string' && /^bottle-[0-5]$/.test(x)))] : [];
+      p.bottles.delivered = clamp(Number(data.bottles?.delivered) || 0, 0, p.bottles.collected.length);
+      p.bottles.gum = Math.max(0, Number(data.bottles?.gum) || 0);
       p.sashaPeeked = Boolean(data.sashaPeeked);
       p.sashaSoaked = Boolean(data.sashaSoaked);
       p.sashaWashes = Number(data.sashaWashes) || 0;
       // Old saves did not know about the newer goals: let them celebrate the updated 22/22 finale.
-      p.finaleSeen = Boolean(data.finaleSeen) && Boolean(data.windowGame?.done) && Boolean(data.gopnik?.done);
+      p.finaleSeen = Boolean(data.finaleSeen) && Boolean(data.windowGame?.done) && Boolean(data.gopnik?.done) && p.bottles.delivered >= 6;
       p.playTime = Number(data.playTime) || 0;
       p.pos = data.pos && Number.isFinite(data.pos.x) && Number.isFinite(data.pos.z) ? data.pos : null;
       this.progress = p;
@@ -245,6 +249,11 @@ export class Game {
     });
     this.world.windowTarget?.setDone(Boolean(this.progress.windowGame?.done));
     this.world.gopnik?.setDefeated(Boolean(this.progress.gopnik?.done));
+    for (const b of this.world.bottles || []) this.world.setBottleCollected(b.id, this.progress.bottles.collected.includes(b.id));
+    if (this.world.vasya) {
+      this.world.vasya.mode = 'idle';
+      this.world.vasya.handT = 0;
+    }
     if (this.world.sasha) {
       this.world.sasha.mode = 'idle';
       this.world.sasha.react = 0;
@@ -828,7 +837,7 @@ export class Game {
     });
 
     // selection ring
-    this.selectRing.visible = this.state === 'playing' && this.mini?.name !== 'football';
+    this.selectRing.visible = this.state === 'playing' && this.mini?.name !== 'football' && this.mini?.name !== 'vasya';
     if (this.selectRing.visible) {
       this.selectRing.position.set(L.pos.x, L.pos.y + 0.045, L.pos.z);
       this.selectRing.rotation.z = this.time * 0.35;
@@ -1005,6 +1014,12 @@ export class Game {
       case 'gopnik':
         this.startMini(new GopnikFightMini(this));
         break;
+      case 'bottle':
+        this.collectBottle(item);
+        break;
+      case 'vasya':
+        this.talkToVasya();
+        break;
       case 'dino':
       case 'bandana':
         this.collectPickup(item);
@@ -1102,6 +1117,39 @@ export class Game {
     this.setNearAfterChange();
     this.progressChanged();
     this.save();
+  }
+
+  collectBottle(item) {
+    if (!item || item.collected) return;
+    const b = this.progress.bottles;
+    if (b.collected.includes(item.id)) return;
+    b.collected.push(item.id);
+    this.world.setBottleCollected(item.id, true);
+    this.addVibe(8);
+    this.audio.sfx('clink');
+    const found = b.collected.length;
+    this.ui.toast({
+      icon: '🍾',
+      title: 'Пустая бутылка!',
+      text: found >= 6 ? 'Все 6 бутылок собраны! Неси их дяде Васе к дому №14.' : `Собрано ${found} из 6. Дядя Вася ждёт у дома №14.`,
+    });
+    this.setNearAfterChange();
+    this.progressChanged();
+  }
+
+  talkToVasya() {
+    const b = this.progress.bottles;
+    const held = b.collected.length - b.delivered;
+    if (held > 0) {
+      this.startMini(new VasyaMini(this));
+      return;
+    }
+    this.audio.sfx('tick');
+    if (b.delivered >= 6) {
+      this.ui.toast({ icon: '🍬', title: 'Дядя Вася: «Спасибо, внучок!»', text: 'Вся тара уже сдана, жвачки Dunkin — у тебя.' });
+    } else {
+      this.ui.toast({ icon: '♻️', title: 'Дядя Вася разводит руками', text: '«Бутылок нет — нет и жвачек Dunkin. Поищи по Луговой!»' });
+    }
   }
 
   petCow() {
@@ -1206,6 +1254,7 @@ export class Game {
       (p.lego ? 1 : 0) +
       (p.windowGame?.done ? 1 : 0) +
       (p.gopnik?.done ? 1 : 0) +
+      Math.min(6, p.bottles?.delivered || 0) +
       Math.min(8, p.dinos.length) +
       Math.min(4, p.bandanas.length)
     );
@@ -1219,7 +1268,7 @@ export class Game {
 
   maybeFinale() {
     if (this.progress.finaleSeen || this.state !== 'playing') return;
-    if (this.totalDone() < 22) return;
+    if (this.totalDone() < 28) return;
     if (this.mini || this.ui.isBlocking()) {
       this.pendingFinale = true;
       return;

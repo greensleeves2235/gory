@@ -5134,6 +5134,394 @@ body.overlay-open #controls-hint {
 }
 
 /* ==========================================================================
+   Дядя Вася — glass recycling and Dunkin chewing gum
+   ========================================================================== */
+.gum-pocket {
+  position: absolute;
+  right: clamp(12px, 1.8vw, 28px);
+  bottom: calc(clamp(12px, 1.5vw, 22px) + 114px);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px 6px 8px;
+  transform: rotate(-2deg);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  background: linear-gradient(160deg, #f6d6d8, #eba0b0);
+  color: #3d2030;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.23);
+  pointer-events: none;
+}
+
+.gum-pocket.hidden {
+  display: none !important;
+}
+
+.gum-pocket-icon {
+  font-family: 'Segoe UI Emoji', Arial, sans-serif;
+  font-size: 19px;
+  line-height: 1;
+}
+
+.gum-pocket-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.gum-pocket-copy b {
+  color: #6d1d3b;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+
+.gum-pocket-copy small {
+  color: rgba(61, 32, 48, 0.8);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.gum-pocket-copy em {
+  font-style: normal;
+  font-weight: 900;
+}
+
+.vasya-layer {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  pointer-events: none !important;
+  background: linear-gradient(180deg, rgba(8, 20, 15, 0.32), transparent 25%, transparent 65%, rgba(8, 20, 15, 0.55));
+}
+
+.vx-hud {
+  position: absolute;
+  inset: 0;
+}
+
+.vx-top {
+  position: absolute;
+  top: clamp(14px, 1.8vw, 24px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(760px, calc(100vw - 28px));
+  padding: 10px 12px 10px 14px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(20, 40, 30, 0.93), rgba(13, 30, 22, 0.92));
+  color: #f5edda;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.33);
+  backdrop-filter: blur(9px);
+  pointer-events: none;
+}
+
+.vx-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.vx-icon {
+  font-family: 'Segoe UI Emoji', Arial, sans-serif;
+  font-size: 25px;
+  line-height: 1;
+}
+
+.vx-kicker {
+  color: #f0d17b;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.vx-brand b {
+  display: block;
+  margin-top: 1px;
+  color: #fbf2de;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 14px;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.vx-gum-badge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  padding: 5px 11px 5px 8px;
+  transform: rotate(-2deg);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  background: linear-gradient(160deg, #f5bdc7, #e894a8);
+  color: #5e1d35;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.vx-gum-badge span {
+  font-size: 19px;
+  line-height: 1;
+}
+
+.vx-gum-badge small {
+  font-size: 8px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.vx-gum-badge b {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 10px;
+  letter-spacing: 0.01em;
+}
+
+.vx-speech {
+  position: absolute;
+  top: clamp(98px, 12vh, 122px);
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: min(620px, 90vw);
+  padding: 9px 22px 11px;
+  transform: translateX(-50%);
+  border-radius: 22px 22px 22px 6px;
+  background: #f7eedc;
+  color: #21372b;
+  text-align: center;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
+
+.vx-speech span {
+  color: #b45a38;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.vx-speech b {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: clamp(13px, 1.45vw, 17px);
+  line-height: 1.35;
+}
+
+.vx-speech.speak b {
+  animation: vxSpeak 0.25s ease;
+}
+
+@keyframes vxSpeak {
+  from {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.vx-count {
+  position: absolute;
+  top: auto;
+  bottom: calc(clamp(16px, 3vh, 34px) + 82px);
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px;
+  transform: translateX(-50%);
+  border-radius: 99px;
+  background: rgba(16, 33, 25, 0.62);
+  color: #f7eedc;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  backdrop-filter: blur(5px);
+}
+
+.vx-count b {
+  color: #ffe090;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.vx-count i {
+  color: #f0b4c2;
+  font-size: 15px;
+  font-style: normal;
+}
+
+.vx-feedback {
+  position: absolute;
+  bottom: calc(clamp(16px, 3vh, 34px) + 124px);
+  left: 50%;
+  z-index: 2;
+  max-width: min(600px, 92vw);
+  padding: 5px 13px;
+  transform: translateX(-50%);
+  border-radius: 99px;
+  background: rgba(16, 33, 25, 0.62);
+  color: #d7f1b8;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.vx-feedback.show {
+  opacity: 1;
+}
+
+.vx-bottom {
+  position: absolute;
+  bottom: clamp(16px, 3vh, 34px);
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(760px, calc(100vw - 28px));
+  padding: 12px 14px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 17px;
+  background: linear-gradient(160deg, rgba(20, 40, 30, 0.93), rgba(13, 30, 22, 0.92));
+  color: #f5edda;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.33);
+  backdrop-filter: blur(9px);
+  pointer-events: auto !important;
+}
+
+.vx-crate-hint {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  color: rgba(245, 237, 218, 0.64);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.vx-mini-bottle {
+  flex-shrink: 0;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.vx-crate-hint b {
+  color: #ffb3c4;
+  font-weight: 800;
+}
+
+.vx-crate-hint kbd {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: transparent;
+  color: inherit;
+  font-size: 9px;
+}
+
+.vx-action {
+  flex: 0 0 auto;
+  min-width: 250px;
+  padding: 11px 16px !important;
+  font-size: 12px !important;
+  white-space: nowrap;
+}
+
+.vx-action:disabled {
+  opacity: 0.55;
+  cursor: default;
+  transform: none !important;
+}
+
+.gum-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  margin: 8px 0 13px;
+}
+
+.gum-pack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 66px;
+  height: 78px;
+  padding: 6px 4px 4px;
+  transform: rotate(var(--tilt, 0deg));
+  border: 2px solid #fdf0e2;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #f7bac6, #e8839e);
+  color: #5d1832;
+  box-shadow:
+    0 6px 0 rgba(120, 35, 60, 0.22),
+    0 9px 16px rgba(0, 0, 0, 0.15);
+}
+
+.gum-pack i {
+  font-size: 18px;
+  font-style: normal;
+  line-height: 1;
+}
+
+.gum-pack b {
+  margin-top: 3px;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 8.5px;
+  letter-spacing: 0.01em;
+}
+
+.gum-pack small {
+  font-size: 7.5px;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+.vx-summary-card .fb-summary-score strong {
+  color: #b23a62;
+  font-family: var(--font-display);
+  font-weight: 900;
+}
+
+.vasya-layer.done .vx-top,
+.vasya-layer.done .vx-speech,
+.vasya-layer.done .vx-count,
+.vasya-layer.done .vx-feedback,
+.vasya-layer.done .vx-bottom {
+  opacity: 0 !important;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+/* ==========================================================================
    Overlays — pause, album, diary, KO, finale
    ========================================================================== */
 .overlay-layer {
@@ -7003,6 +7391,124 @@ body.overlay-open #controls-hint {
   }
   .gp-btn.gp-punch {
     grid-column: 1 / -1;
+  }
+  .gum-pocket {
+    right: 10px;
+    bottom: 73px;
+    gap: 5px;
+    padding: 4px 9px 4px 6px;
+  }
+  .gum-pocket-icon {
+    font-size: 15px;
+  }
+  .gum-pocket-copy b {
+    font-size: 8.5px;
+  }
+  .gum-pocket-copy small {
+    font-size: 8px;
+  }
+  .vx-top {
+    top: 8px;
+    gap: 6px;
+    width: calc(100vw - 16px);
+    padding: 8px 9px;
+    border-radius: 13px;
+  }
+  .vx-icon {
+    font-size: 20px;
+  }
+  .vx-kicker {
+    display: none;
+  }
+  .vx-brand b {
+    margin-top: 0;
+    font-size: 11px;
+  }
+  .vx-gum-badge {
+    gap: 4px;
+    padding: 4px 8px 4px 6px;
+    transform: none;
+  }
+  .vx-gum-badge span {
+    font-size: 15px;
+  }
+  .vx-gum-badge small {
+    font-size: 6.5px;
+  }
+  .vx-gum-badge b {
+    font-size: 8px;
+  }
+  .vasya-layer .fb-esc {
+    display: block;
+    padding: 6px 8px;
+    font-size: 9px;
+  }
+  .vasya-layer .fb-esc kbd {
+    display: none;
+  }
+  .vx-speech {
+    top: 92px;
+    width: auto;
+    max-width: 92vw;
+    padding: 8px 14px 9px;
+    border-radius: 18px;
+  }
+  .vx-speech b {
+    font-size: 13px;
+  }
+  .vx-count {
+    top: auto;
+    bottom: calc(10px + 122px);
+    gap: 7px;
+    padding: 5px 10px;
+    font-size: 10px;
+  }
+  .vx-count b {
+    font-size: 11px;
+  }
+  .vx-bottom {
+    bottom: 10px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: calc(100vw - 16px);
+    padding: 10px;
+    border-radius: 15px;
+  }
+  .vx-crate-hint {
+    justify-content: center;
+    font-size: 10px;
+    line-height: 1.35;
+    text-align: center;
+  }
+  .vx-crate-hint br {
+    display: none;
+  }
+  .vx-mini-bottle {
+    font-size: 20px;
+  }
+  .vx-action {
+    width: 100%;
+    min-width: 0;
+    padding: 11px 8px !important;
+    font-size: 12px !important;
+  }
+  .vx-action kbd {
+    display: none;
+  }
+  .vx-feedback {
+    bottom: calc(10px + 158px);
+    font-size: 10px;
+  }
+  .gum-row {
+    gap: 5px;
+  }
+  .gum-pack {
+    width: 56px;
+    height: 68px;
+  }
+  .gum-pack b {
+    font-size: 7.5px;
   }
   .fb-summary-note {
     font-size: 11.5px;

@@ -150,6 +150,34 @@ await page.keyboard.press('Space');
 await page.waitForFunction(() => !game.mini);
 await sleep(250);
 
+// empty bottles: find all six, then hand them to Uncle Vasya for Dunkin gum
+for (let i = 0; i < 6; i++) {
+  await page.evaluate((idx) => { const g = game; const b = g.world.bottles[idx]; g.leader.pos.set(b.x + (b.x > 0 ? -1.05 : 1.05), 0, b.z); g.leader.vx = g.leader.vz = 0; }, i);
+  await page.waitForFunction((idx) => game.near?.id === `bottle-${idx}`, i, { timeout: 3000 });
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction((idx) => game.world.bottles[idx].collected === true, i, { timeout: 3000 });
+  await sleep(80);
+}
+winState = await page.evaluate(() => ({ collected: game.progress.bottles.collected.length, delivered: game.progress.bottles.delivered, hidden: game.world.bottles.every((b) => !b.root.visible), vibe: game.progress.vibe, done: game.totalDone() }));
+check('all six empty bottles found, none delivered yet', winState.collected === 6 && winState.delivered === 0 && winState.hidden && winState.done === 17, JSON.stringify(winState));
+await page.evaluate(() => { const g = game; g.leader.pos.set(6.9, 0, -68.3); g.leader.vx = g.leader.vz = 0; });
+await page.waitForFunction(() => game.near?.id === 'vasya', null, { timeout: 3000 });
+await page.keyboard.press('KeyE');
+await page.waitForFunction(() => game.mini?.name === 'vasya');
+check('Vasya counts six bottles in hand', await page.evaluate(() => game.mini.toDeliver === 6 && game.mini.left === 6 && document.getElementById('vx-total').textContent === '6'));
+for (let i = 0; i < 6; i++) {
+  await page.keyboard.press('Space');
+  await sleep(230);
+}
+await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 5000 });
+await sleep(250);
+winState = await page.evaluate(() => ({ delivered: game.progress.bottles.delivered, gum: game.progress.bottles.gum, done: game.totalDone(), totalText: document.getElementById('vx-summary').innerText, gumPocket: document.getElementById('gum-pocket').innerText.replace(/\n/g, ' '), modal: game.mini ? true : false }));
+check('bottles handed over: six Dunkin gums received, six daily goals closed', winState.delivered === 6 && winState.gum === 6 && winState.done === 23 && winState.totalText.includes('DUNKIN') && winState.totalText.includes('6 бутылок'), JSON.stringify({ ...winState, totalText: winState.totalText.slice(0, 80) }));
+await page.keyboard.press('Space');
+await page.waitForFunction(() => !game.mini);
+await sleep(250);
+check('Dunkin gum counter appears in HUD after the exchange', await page.evaluate(() => !document.getElementById('gum-pocket').classList.contains('hidden') && document.getElementById('gum-count').textContent === '6'));
+
 // football via direct calls to the mini controller after entering normally
 await page.evaluate(() => { const g = game; g.leader.pos.set(7.15, 0, 56.8); g.leader.vx = g.leader.vz = 0; });
 await page.waitForFunction(() => game.near?.id === 'football', null, { timeout: 3000 });
@@ -216,7 +244,7 @@ for (let s = 0; s < 2; s++) {
   await sleep(250);
 }
 state = await page.evaluate(() => ({ done: game.totalDone(), speakers: game.progress.speakers, finale: Boolean(document.querySelector('.finale-layer')) }));
-check('21 of 22 before final speaker, no premature finale', state.done === 21 && state.speakers.every(Boolean) === false && state.finale === false, JSON.stringify(state));
+check('27 of 28 before final speaker, no premature finale', state.done === 27 && state.speakers.every(Boolean) === false && state.finale === false, JSON.stringify(state));
 
 // final speaker triggers pending finale after the rhythm card closes
 await page.evaluate(() => { const g = game; g.leader.pos.set(-5.3, 0, -58.5); g.leader.vx = g.leader.vz = 0; });
@@ -227,7 +255,7 @@ await sleep(250);
 await page.click('#rhythm-skip');
 await page.waitForFunction(() => game.mini?.finished === true);
 state = await page.evaluate(() => ({ done: game.totalDone(), pending: game.pendingFinale, finale: Boolean(document.querySelector('.finale-layer')), mini: game.mini?.name }));
-check('22 of 22 reached, finale deferred while mini is open', state.done === 22 && state.finale === false && state.pending === true, JSON.stringify(state));
+check('28 of 28 reached, finale deferred while mini is open', state.done === 28 && state.finale === false && state.pending === true, JSON.stringify(state));
 await page.keyboard.press('Space');
 await page.waitForFunction(() => !game.mini);
 await page.waitForFunction(() => Boolean(document.querySelector('.finale-layer')), null, { timeout: 4000 });
@@ -246,7 +274,7 @@ await page.reload({ waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => !!window.game);
 await sleep(700);
 state = await page.evaluate(() => ({ startLabel: document.getElementById('start-btn-label').textContent, hasSave: game.hasSave, done: game.totalDone(), vibe: game.progress.vibe }));
-check('save persisted across reload', state.done === 22 && state.hasSave === true && state.startLabel.includes('Продолжить'), JSON.stringify(state));
+check('save persisted across reload', state.done === 28 && state.hasSave === true && state.startLabel.includes('Продолжить'), JSON.stringify(state));
 await page.screenshot({ path: 'shots/title-return.png' });
 await page.click('#title-album-btn');
 await page.waitForFunction(() => document.querySelector('.album-layer'));
@@ -256,8 +284,8 @@ await page.keyboard.press('Escape');
 await sleep(250);
 await page.click('#start-btn');
 await sleep(900);
-state = await page.evaluate(() => ({ state: game.state, active: game.active, done: game.totalDone(), dinos: game.progress.dinos.length, bandanas: game.progress.bandanas.length, pickupsVisible: game.world.pickups.filter((p) => !p.collected).length, windowDone: game.progress.windowGame.done, windowPanesHidden: game.world.windowTarget.panes.every((p) => !p.mesh.visible), gopnikDone: game.progress.gopnik.done, mini: game.mini?.name || null, vibe: game.progress.vibe }));
-check('continued game restored progress', state.state === 'playing' && state.done === 22 && state.pickupsVisible === 0 && state.windowDone === true && state.gopnikDone === true, JSON.stringify(state));
+state = await page.evaluate(() => ({ state: game.state, active: game.active, done: game.totalDone(), dinos: game.progress.dinos.length, bandanas: game.progress.bandanas.length, pickupsVisible: game.world.pickups.filter((p) => !p.collected).length, windowDone: game.progress.windowGame.done, windowPanesHidden: game.world.windowTarget.panes.every((p) => !p.mesh.visible), gopnikDone: game.progress.gopnik.done, bottlesDelivered: game.progress.bottles.delivered, gum: game.progress.bottles.gum, bottlesHidden: game.world.bottles.every((b) => !b.root.visible), gumPocket: document.getElementById('gum-count').textContent, mini: game.mini?.name || null, vibe: game.progress.vibe }));
+check('continued game restored progress', state.state === 'playing' && state.done === 28 && state.pickupsVisible === 0 && state.windowDone === true && state.gopnikDone === true && state.bottlesDelivered === 6 && state.gum === 6 && state.bottlesHidden && state.gumPocket === '6', JSON.stringify(state));
 await page.screenshot({ path: 'shots/continue.png' });
 console.log('VIBE', vibeBefore, '->', state.vibe);
 console.log('LOGS', JSON.stringify(logs));

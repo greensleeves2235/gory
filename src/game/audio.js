@@ -698,6 +698,11 @@ export class AudioEngine {
         this._noiseBurst(t, 0.09, 'bandpass', 1200, 0.18, out);
         this._osc('triangle', 260, t, 0.1, out, 0.1, { slideTo: 110 });
         break;
+      case 'clink':
+        this._osc('sine', 1850, t, 0.14, out, 0.06, { slideTo: 1500 });
+        this._osc('sine', 2460, t + 0.02, 0.12, out, 0.035, { slideTo: 2100 });
+        this._noiseBurst(t, 0.025, 'highpass', 5200, 0.045, out);
+        break;
       default:
         break;
     }

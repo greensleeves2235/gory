@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { G, mesh, mergedMesh, piece, mergeParts, mulberry32, range, pick, clamp, damp, bakeStatic } from './utils.js';
 import * as TX from './textures.js';
 import { stdMat } from './characters.js';
-import { DINO_DEFS, BANDANA_DEFS, makeDino, makeBandana } from './items.js';
+import { DINO_DEFS, BANDANA_DEFS, makeDino, makeBandana, makeEmptyBottle } from './items.js';
 import {
   buildSpeakerStation,
   buildFootballGoal,
@@ -16,6 +16,8 @@ import {
   buildWindowTarget,
   buildSashaScene,
   buildGopnikCrew,
+  buildUncleVasya,
+  buildBottleCart,
   buildClubHouse,
 } from './stations.js';
 
@@ -2016,6 +2018,102 @@ export function buildWorld(scene, renderer) {
     hint: 'Навалять компании так, чтобы слетели тапки',
   });
 
+  // ---- Uncle Vasya's bottle-recycling point at house #14 ---------------------
+  const vasya = buildUncleVasya();
+  vasya.position.set(8.55, 0, -68.35);
+  vasya.rotation.y = -Math.PI / 2;
+  group.add(vasya);
+  const vasyaCart = buildBottleCart();
+  vasyaCart.position.set(9.45, 0, -69.55);
+  vasyaCart.rotation.y = -Math.PI / 2 + 0.04;
+  group.add(vasyaCart);
+  world.vasya = {
+    root: vasya,
+    cart: vasyaCart,
+    rig: vasya.userData.rig,
+    head: vasya.userData.head,
+    armL: vasya.userData.armL,
+    armR: vasya.userData.armR,
+    mode: 'idle',
+    handT: 0,
+  };
+  world.colliders.push({ type: 'circle', x: 8.55, z: -68.35, r: 0.62 });
+  world.colliders.push({ type: 'circle', x: 9.08, z: -69.55, r: 0.86 });
+  world.interactables.push({
+    id: 'vasya',
+    kind: 'vasya',
+    pos: new THREE.Vector3(7.65, 0, -68.3),
+    markerPos: new THREE.Vector3(8.55, 2.68, -68.45),
+    radius: 2.75,
+    icon: '♻️',
+    title: 'Дядя Вася',
+    hint: 'Сдать пустые бутылки и получить жвачки Dunkin',
+  });
+
+  // ---- empty bottles hidden around the street -------------------------------
+  world.bottles = [];
+  const bottleSpecs = [
+    [7.7, 69.0, '#4f8b55', '#f1d79a', '#b94b39'],
+    [-7.6, 30.0, '#8b5a2d', '#e9d5a4', '#3f6b5a'],
+    [6.9, 11.8, '#6c9ca0', '#f2e6c8', '#c05c48'],
+    [-8.4, -5.0, '#4f8b55', '#f1d79a', '#b94b39'],
+    [8.3, -36.2, '#8b5a2d', '#e9d5a4', '#3f6b5a'],
+    [-7.9, -77.2, '#6c9ca0', '#f2e6c8', '#c05c48'],
+  ];
+  bottleSpecs.forEach(([x, z, color, label, stripe], index) => {
+    const root = new THREE.Group();
+    const baseY = 0.035;
+    root.position.set(x, baseY, z);
+    group.add(root);
+    const model = makeEmptyBottle(color, label, stripe);
+    model.scale.setScalar(0.95);
+    root.add(model);
+    const glow = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: TX.softDotTexture(), color: '#ffe6a1', transparent: true, opacity: 0.5, depthWrite: false }),
+    );
+    glow.scale.set(1.3, 1.3, 1);
+    glow.position.set(0, 0.34, 0);
+    root.add(glow);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.25, 0.31, 26),
+      new THREE.MeshBasicMaterial({ color: '#ffe3a0', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, 0.03, z);
+    group.add(ring);
+    const bottle = {
+      id: `bottle-${index}`,
+      index,
+      kind: 'bottle',
+      isPickup: true,
+      isBottle: true,
+      def: { name: 'Пустая бутылка', accent: '#ffe6a1' },
+      x,
+      z,
+      root,
+      ring,
+      glow,
+      baseY,
+      phase: index * 1.3,
+      collected: false,
+      pos: new THREE.Vector3(x, 0, z),
+      markerPos: new THREE.Vector3(x, 0.78, z),
+      radius: 1.85,
+      icon: '🍾',
+      title: 'Пустая бутылка',
+      hint: 'Сдать дяде Васе',
+    };
+    world.bottles.push(bottle);
+    world.interactables.push(bottle);
+  });
+  world.setBottleCollected = (id, value = true) => {
+    const b = world.bottles.find((q) => q.id === id);
+    if (!b) return;
+    b.collected = value;
+    b.root.visible = !value;
+    b.ring.visible = !value;
+  };
+
   // LEGO yard
   const legoRoot = new THREE.Group();
   legoRoot.name = 'lego-station';
@@ -2395,6 +2493,34 @@ export function buildWorld(scene, renderer) {
         m.head.rotation.y = Math.sin(time * 0.5 + i * 2.1) * (g.mode === 'defeated' ? 0.14 : 0.06);
         if (g.mode === 'idle') m.head.rotation.x = Math.sin(time * 0.75 + i) * 0.015;
       });
+    }
+
+    // hidden empty bottles glinting in the grass
+    if (world.bottles) {
+      for (const b of world.bottles) {
+        if (b.collected) continue;
+        b.root.rotation.y += dt * 0.9;
+        b.root.position.y = b.baseY + Math.sin(time * 2.1 + b.phase) * 0.04;
+        b.ring.material.opacity = 0.38 + Math.sin(time * 2.3 + b.phase) * 0.15;
+        b.glow.material.opacity = 0.36 + Math.sin(time * 2.7 + b.phase) * 0.13;
+      }
+    }
+
+    // Uncle Vasya at his glass-recycling cart
+    if (world.vasya) {
+      const v = world.vasya;
+      v.rig.position.y = Math.sin(time * 1.1) * 0.006;
+      v.head.rotation.y = Math.sin(time * 0.55) * (v.mode === 'trade' ? 0.05 : 0.11);
+      v.head.rotation.x = v.mode === 'trade' ? 0.02 : Math.sin(time * 0.7) * 0.02;
+      if (v.handT > 0) {
+        v.handT = Math.max(0, v.handT - dt);
+        const p = 1 - clamp(v.handT / 0.55, 0, 1);
+        v.armR.rotation.x = -0.12 - Math.sin(p * Math.PI) * 1.45;
+        v.armR.rotation.z = 0.2;
+      } else {
+        v.armR.rotation.x = Math.sin(time * 0.9) * 0.04;
+        v.armR.rotation.z = 0.12;
+      }
     }
 
     // pickups

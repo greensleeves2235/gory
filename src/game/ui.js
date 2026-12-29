@@ -71,6 +71,8 @@ export class UI {
       squad: $('squad'),
       prompt: $('interact-prompt'),
       controlsHint: $('controls-hint'),
+      gumPocket: $('gum-pocket'),
+      gumCount: $('gum-count'),
       cassette: $('cassette'),
       cassetteTitle: $('cassette-title'),
       cassetteSub: $('cassette-sub'),
@@ -246,6 +248,9 @@ export class UI {
     this.el.healthTrack.setAttribute('aria-valuenow', String(Math.round(p.health)));
     this.el.healthFill.classList.toggle('low', p.health < 35);
     this.el.vibeCount.textContent = String(p.vibe);
+    const gums = p.bottles?.gum || 0;
+    this.el.gumPocket?.classList.toggle('hidden', gums <= 0);
+    if (this.el.gumCount) this.el.gumCount.textContent = String(gums);
     this.renderGoals();
     this.updateAudioState();
     this.updatePrompt(g.near || null);
@@ -263,6 +268,7 @@ export class UI {
       { key: 'lego', icon: '🧱', label: 'Собрать лего-динозаврика', short: 'Лего', value: p.lego ? 1 : 0, total: 1, hint: 'Лего-двор у дома №8: шесть деталей по инструкции.' },
       { key: 'window', icon: '🪟', label: 'Разбить окно камнями', short: 'Окно', value: p.windowGame.done ? 1 : 0, total: 1, hint: 'Окно у дома №7: семь камней, теннисная ракетка и шесть стёкол. Бей, когда прицел зелёный.' },
       { key: 'gopnik', icon: '🥊', label: 'Навалять гопникам у ДК', short: 'Гопники', value: p.gopnik.done ? 1 : 0, total: 1, hint: 'Компания у Дома культуры: уклоняйся от ударов (A/D), бей в ответ (Пробел) и сбей тапки со всех троих.' },
+      { key: 'bottles', icon: '🍾', label: 'Собрать бутылки дяде Васе', short: 'Бутылки', value: Math.min(6, p.bottles?.delivered || 0), total: 6, hint: 'Шесть пустых бутылок спрятаны по Луговой. Сдай их дяде Васе у дома №14 и получишь жвачки Dunkin.' },
     ];
   }
 
@@ -382,6 +388,21 @@ export class UI {
         icon = '🥊';
         title = 'Гопники у ДК';
         hint = p.gopnik.done ? 'Тапки уже слетели · можно устроить ещё одну разборку' : 'Навалять компании и сбить с них тапки';
+      } else if (item.kind === 'bottle') {
+        icon = '🍾';
+        title = 'Пустая бутылка';
+        const held = p.bottles.collected.length - p.bottles.delivered;
+        hint = `Подобрать · найдено ${p.bottles.collected.length}/6 · в руках ${held}`;
+      } else if (item.kind === 'vasya') {
+        icon = '♻️';
+        title = 'Дядя Вася';
+        const held = p.bottles.collected.length - p.bottles.delivered;
+        hint =
+          held > 0
+            ? `Сдать бутылки (${held} шт.) и получить жвачки Dunkin`
+            : p.bottles.delivered >= 6
+              ? 'Тара сдана, жвачки Dunkin у тебя'
+              : 'Приноси пустые бутылки — обменяю на жвачки Dunkin';
       } else if (item.kind === 'dino') {
         icon = '🦕';
         title = item.def.name;
@@ -437,6 +458,7 @@ export class UI {
   }
 
   markerThreshold(item) {
+    if (item.kind === 'bottle') return 11;
     if (item.kind === 'cow') return 14;
     if (item.kind === 'dino') return 15;
     if (item.kind === 'bandana') return 16;
@@ -456,6 +478,7 @@ export class UI {
     if (item.kind === 'hq') return p.hqSeen;
     if (item.kind === 'window') return p.windowGame.done;
     if (item.kind === 'gopnik') return p.gopnik.done;
+    if (item.kind === 'vasya') return p.bottles.delivered >= 6;
     return false;
   }
 
@@ -1060,10 +1083,10 @@ export class UI {
       [
         `<div class="finale-confetti" aria-hidden="true">${confetti}</div>`,
         '<div class="overlay-card finale-card">',
-        '  <div class="finale-stamp">22 / 22</div>',
+        '  <div class="finale-stamp">28 / 28</div>',
         '  <div class="mini-kicker">улица Луговая · лето удалось</div>',
         '  <h2 class="finale-title">ЛЕТО<br><span>УДАЛОСЬ!</span></h2>',
-        '  <p class="finale-lead">Четверо своих прошли Луговую вдоль и поперёк: забили гол, завели три колонки, оседлали велики, поставили мат, сложили домино и лего, собрали всех динозавриков, нашли четыре банданы, разбили окно камнями из теннисной ракетки и проучили гопников у Дома культуры. Штаб в сборе — каникулы удались.</p>',
+        '  <p class="finale-lead">Четверо своих прошли Луговую вдоль и поперёк: забили гол, завели три колонки, оседлали велики, поставили мат, сложили домино и лего, собрали всех динозавриков, нашли четыре банданы, разбили окно камнями из теннисной ракетки, проучили гопников у ДК, а пустые бутылки сдали дяде Васе за жвачки Dunkin. Штаб в сборе — каникулы удались.</p>',
         '  <div class="finale-stats">',
         `    <div><b>${g.progress.vibe}</b><span>вайба</span></div>`,
         `    <div><b>${formatTime(g.playTime)}</b><span>в пути</span></div>`,

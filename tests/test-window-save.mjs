@@ -14,6 +14,7 @@ const oldSave = {
   chess: true, domino: true, lego: true, dinos: ['dino-rex', 'dino-trike', 'dino-stego', 'dino-diplo', 'dino-ptero', 'dino-ankylo', 'dino-raptor', 'dino-spino'],
   bandanas: ['bandana-leo', 'bandana-raph', 'bandana-don', 'bandana-mikey'], hqSeen: true, cowPetted: true,
   gopnik: { done: true, wins: 1 },
+  bottles: { collected: ['bottle-0', 'bottle-1', 'bottle-2', 'bottle-3', 'bottle-4', 'bottle-5'], delivered: 6, gum: 6 },
   finaleSeen: true, playTime: 720, pos: { x: 0, z: 78.7, yaw: Math.PI },
 };
 await page.addInitScript((save) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('lugovaya-save-v3', JSON.stringify(save)); sessionStorage.setItem('seeded', '1'); } }, oldSave);
@@ -22,13 +23,13 @@ await page.waitForFunction(() => !!window.game);
 await page.waitForTimeout(600);
 let s = await page.evaluate(() => ({ hasSave: game.hasSave, startLabel: document.getElementById('start-btn-label').textContent.trim(), total: game.totalDone(), windowDone: game.progress.windowGame.done, finaleSeen: game.progress.finaleSeen, quest: document.getElementById('quest-count').textContent.trim(), lastRow: document.querySelector('#quest-list .quest:last-child').innerText.replace(/\n/g, ' | ') }));
 console.log('old save loaded:', s);
-console.log('PASS old 20/21 save (before the window) is migrated to 21/22 and final is re-armed', s.hasSave && s.total === 21 && s.windowDone === false && s.finaleSeen === false && s.quest === '21 / 22' && s.startLabel.includes('Продолжить'));
+console.log('PASS previous save without the window loads as 27/28 and final is re-armed', s.hasSave && s.total === 27 && s.windowDone === false && s.finaleSeen === false && s.quest === '27 / 28' && s.startLabel.includes('Продолжить'));
 await page.click('#start-btn');
 await page.waitForTimeout(900);
 s = await page.evaluate(() => ({ state: game.state, count: document.getElementById('quest-count').textContent.trim(), windowRow: document.querySelector('#quest-list .quest[data-quest="window"]').innerText.replace(/\n/g, ' | '), finale: !!document.querySelector('.finale-layer') }));
 console.log('playing old save:', s);
-console.log('PASS no premature finale before the new goal', s.state === 'playing' && s.count === '21 / 22' && s.finale === false && s.windowRow.includes('0/1'));
-// actually play the new mini-game as the 22nd goal
+console.log('PASS no premature finale before the new goal', s.state === 'playing' && s.count === '27 / 28' && s.finale === false && s.windowRow.includes('0/1'));
+// actually play the missing window mini-game
 await page.evaluate(() => { game.leader.pos.set(-6.9, 0, 9.6); game.leader.vx = game.leader.vz = 0; });
 await page.waitForFunction(() => game.near?.id === 'window', null, { timeout: 3000 });
 await page.keyboard.press('KeyE');
@@ -48,15 +49,15 @@ for (let i = 0; i < 6; i++) {
 await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 5000 });
 await page.waitForTimeout(300);
 s = await page.evaluate(() => ({ total: game.totalDone(), pending: game.pendingFinale, finaleOpen: !!document.querySelector('.finale-layer'), mini: game.mini?.name, feedback: document.getElementById('wn-summary').innerText.includes('ВДРЕБЕЗГИ') }));
-console.log('22nd goal just finished:', s);
-console.log('PASS finale waits until the window summary is closed', s.total === 22 && s.pending === true && s.finaleOpen === false && s.mini === 'window' && s.feedback);
+console.log('28th goal unit just finished:', s);
+console.log('PASS finale waits until the window summary is closed', s.total === 28 && s.pending === true && s.finaleOpen === false && s.mini === 'window' && s.feedback);
 await page.keyboard.press('Space');
 await page.waitForFunction(() => !game.mini);
 await page.waitForFunction(() => Boolean(document.querySelector('.finale-layer')), null, { timeout: 4000 });
 await page.waitForTimeout(700);
 s = await page.evaluate(() => ({ total: game.totalDone(), stamp: document.querySelector('.finale-stamp').innerText, lead: document.querySelector('.finale-lead').innerText, finaleSeen: game.progress.finaleSeen, saved: JSON.parse(localStorage.getItem('lugovaya-save-v3')).windowGame }));
 console.log('new finale:', { total: s.total, stamp: s.stamp, finaleSeen: s.finaleSeen, saved: s.saved, mentionsWindow: s.lead.includes('окно') });
-console.log('PASS completing the new goal opens the updated 22/22 finale', s.total === 22 && s.stamp.replace(/\s/g, '') === '22/22' && s.finaleSeen === true && s.saved?.done === true && s.lead.includes('окно') && s.lead.includes('гопник'));
+console.log('PASS completing the new goal opens the updated 28/28 finale', s.total === 28 && s.stamp.replace(/\s/g, '') === '28/28' && s.finaleSeen === true && s.saved?.done === true && s.lead.includes('окно') && s.lead.includes('гопник') && s.lead.includes('бутылк'));
 await page.screenshot({ path: 'shots/finale-21.png' });
 console.log('logs:', logs);
 await browser.close();

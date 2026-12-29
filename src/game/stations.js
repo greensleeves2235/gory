@@ -1209,6 +1209,168 @@ export function buildGopnikCrew() {
   return crew;
 }
 
+// ---------------------------------------------------------------------------
+// Дядя Вася — the neighbourhood glass-recycling man and his cart
+// ---------------------------------------------------------------------------
+export function buildUncleVasya() {
+  const g = new THREE.Group();
+  g.name = 'uncle-vasya';
+  const rig = new THREE.Group();
+  g.add(rig);
+  const shirt = stdMat('#6e865b', { rough: 0.88 });
+  const shirtDark = stdMat('#506643', { rough: 0.9 });
+  const vest = stdMat('#4d4a41', { rough: 0.9 });
+  const vestDark = stdMat('#39372f', { rough: 0.92 });
+  const pants = stdMat('#4c5356', { rough: 0.9 });
+  const boot = stdMat('#2c2b28', { rough: 0.82 });
+  const skin = stdMat('#d3a07c', { rough: 0.8 });
+  const skinDark = stdMat('#b78361', { rough: 0.84 });
+  const hair = stdMat('#b9b4a7', { rough: 0.94 });
+  const cap = stdMat('#6c6b62', { rough: 0.9 });
+  const white = stdMat('#f1e8d3', { rough: 0.72 });
+  const brass = stdMat('#d2ae58', { rough: 0.4, metal: 0.45 });
+  const ink = stdMat('#272320', { rough: 0.68 });
+
+  add(rig, RB(.56, .27, .36, .12), pants, 0, .86, 0);
+  for (const s of [-1, 1]) {
+    add(rig, RB(.245, .61, .27, .09), pants, s * .15, .5, 0);
+    add(rig, RB(.27, .22, .38, .08, 3), boot, s * .15, .115, .045);
+    add(rig, RB(.275, .055, .39, .025, 2), stdMat('#1f1e1c', { rough: 0.86 }), s * .15, .025, .045);
+  }
+
+  // plaid shirt, waistcoat and a comfortable belly
+  const torso = new THREE.Group();
+  torso.position.y = .87;
+  rig.add(torso);
+  add(torso, G.sphere(.27, 16, 11), shirt, 0, .27, .035, { scale: [1.06, .92, .62] });
+  add(torso, RB(.64, .67, .4, .16, 3), shirt, 0, .31, 0);
+  for (const x of [-.2, 0, .2]) add(torso, RB(.028, .6, .02, .01), shirtDark, x, .32, .201);
+  for (const y of [.15, .36, .57]) add(torso, G.box(.6, .025, .018), shirtDark, 0, y, .202);
+  add(torso, RB(.235, .61, .065, .045, 2), vest, -.19, .32, .197);
+  add(torso, RB(.235, .61, .065, .045, 2), vest, .19, .32, .197);
+  add(torso, RB(.65, .09, .41, .04, 2), vestDark, 0, .035, 0);
+  add(torso, RB(.3, .09, .31, .04, 2), shirtDark, 0, .66, 0);
+  for (const y of [.16, .28, .4, .52]) add(torso, G.sphere(.025, 8, 6), brass, .045, y, .233);
+  add(torso, RB(.17, .11, .035, .02, 2), vestDark, .16, .23, .233);
+  add(torso, RB(.17, .11, .035, .02, 2), vestDark, -.18, .44, .233);
+
+  const armGroup = (s) => {
+    const grp = new THREE.Group();
+    grp.position.set(s * .385, .58, 0);
+    torso.add(grp);
+    add(grp, RB(.21, .56, .25, .09), shirt, 0, -.26, 0);
+    add(grp, RB(.215, .07, .255, .03), shirtDark, 0, -.53, 0);
+    add(grp, G.sphere(.095, 12, 9), skin, 0, -.615, 0, { scale: [.92, 1.04, 1.0] });
+    return grp;
+  };
+  const armL = armGroup(-1);
+  const armR = armGroup(1);
+  armL.rotation.z = -.12;
+  armR.rotation.z = .12;
+
+  const head = new THREE.Group();
+  head.position.set(0, .68, 0);
+  torso.add(head);
+  add(head, G.cyl(.09, .105, .15, 12), skin, 0, .06, 0);
+  add(head, G.sphere(.205, 20, 14), skin, 0, .295, 0, { scale: [1, 1.05, 1] });
+  for (const s of [-1, 1]) {
+    add(head, G.sphere(.06, 10, 8), skin, s * .196, .29, 0, { scale: [.5, 1, .8] });
+    add(head, G.sphere(.07, 12, 9), hair, s * .175, .37, -.03, { scale: [.6, .9, 1.05] });
+    add(head, G.sphere(.025, 8, 6), ink, s * .078, .325, .186, { scale: [1, 1.15, .6] });
+    add(head, RB(.11, .03, .035, .012), hair, s * .083, .38, .185, { rz: -s * .18 });
+  }
+  add(head, G.sphere(.058, 12, 9), skinDark, 0, .275, .195, { scale: [.9, 1, 1.0] });
+  // the famous grey moustache
+  add(head, RB(.19, .055, .065, .025, 2), hair, -.065, .222, .19, { rz: .16 });
+  add(head, RB(.19, .055, .065, .025, 2), hair, .065, .222, .19, { rz: -.16 });
+  add(head, RB(.12, .02, .03, .009), stdMat('#7d4d41', { rough: 0.8 }), 0, .165, .188);
+  add(head, G.sphere(.035, 8, 6), white, .05, .168, .2);
+  // grey flat cap
+  add(head, RB(.455, .155, .44, .105, 3), cap, 0, .45, -.01);
+  add(head, RB(.43, .04, .35, .03, 2), cap, 0, .476, .15, { rx: .09 });
+  add(head, G.sphere(.032, 8, 6), ink, 0, .532, -.01);
+  for (const y of [.495, .515]) add(head, RB(.34, .012, .012, .005), stdMat('#4e4d46', { rough: .9 }), 0, y, .175);
+
+  g.scale.set(1.02, .97, 1.02);
+  g.userData = { rig, torso, head, armL, armR };
+  return g;
+}
+
+export function buildBottleCart() {
+  const g = new THREE.Group();
+  g.name = 'bottle-cart';
+  const wood = stdMat('#8e633e', { rough: 0.88 });
+  const woodDark = stdMat('#65452d', { rough: 0.9 });
+  const iron = stdMat('#3c4242', { rough: 0.55, metal: 0.45 });
+  const tire = stdMat('#242728', { rough: 0.9 });
+  const brass = stdMat('#d3ad58', { rough: 0.36, metal: 0.5 });
+  const burlap = stdMat('#c4ae83', { rough: 0.95 });
+  const glassGreen = stdMat('#4d8a54', { rough: 0.17, transparent: true, opacity: 0.86 });
+  const glassBrown = stdMat('#8b5a2d', { rough: 0.17, transparent: true, opacity: 0.86 });
+  const glassBlue = stdMat('#7ba6a8', { rough: 0.15, transparent: true, opacity: 0.78 });
+  const pink = stdMat('#efa5b5', { rough: 0.65 });
+  const dark = stdMat('#2b2723', { rough: 0.8 });
+
+  // cart body on two big wheels
+  add(g, RB(1.08, .37, .68, .055, 3), wood, 0, .62, 0);
+  for (const y of [.58, .66]) add(g, G.box(1.04, .025, .69), woodDark, 0, y, .002);
+  for (const s of [-1, 1]) {
+    const wheel = new THREE.Group();
+    wheel.position.set(s * .6, .36, .04);
+    g.add(wheel);
+    add(wheel, G.cyl(.36, .36, .095, 22), tire, 0, 0, 0, { rz: Math.PI / 2 });
+    add(wheel, G.cyl(.26, .26, .105, 18), woodDark, 0, 0, 0, { rz: Math.PI / 2 });
+    add(wheel, G.cyl(.07, .07, .12, 12), brass, 0, 0, 0, { rz: Math.PI / 2 });
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI;
+      add(wheel, G.box(.02, .5, .025), woodDark, -s * .06, 0, 0, { rx: a });
+    }
+  }
+  add(g, RB(.06, .5, .06, .025), woodDark, -.5, .32, -.26, { rx: -.15 });
+  add(g, RB(.06, .5, .06, .025), woodDark, .5, .32, -.26, { rx: -.15 });
+  add(g, RB(.95, .05, .06, .025), iron, 0, .16, 0);
+  // handle at the rear (away from the street)
+  for (const x of [-.4, .4]) add(g, RB(.055, .7, .055, .02), woodDark, x, 1.0, -.37, { rx: -.35 });
+  add(g, RB(.88, .055, .055, .02), woodDark, 0, 1.33, -.48);
+
+  // crates full of empty bottles on the cart
+  const crate = (cx, cy, cz, w, d) => {
+    add(g, RB(w, .045, d, .02, 2), wood, cx, cy, cz);
+    for (const s of [-1, 1]) {
+      add(g, RB(w, .22, .035, .015, 2), woodDark, cx, cy + .11, cz + s * (d / 2));
+      add(g, RB(.035, .22, d, .015, 2), woodDark, cx + s * (w / 2), cy + .11, cz);
+    }
+    for (let i = 0; i < 4; i++) {
+      const bx = cx + (i - 1.5) * (w / 5.2);
+      const mat = [glassGreen, glassBrown, glassGreen, glassBlue][i % 4];
+      add(g, G.cyl(.045, .05, .27, 8), mat, bx, cy + .24, cz + (i % 2 ? .055 : -.045), { rz: (i - 1.5) * .045 });
+      add(g, G.cyl(.025, .045, .09, 8), mat, bx + (i - 1.5) * .006, cy + .415, cz + (i % 2 ? .055 : -.045), { rz: (i - 1.5) * .045 });
+    }
+  };
+  crate(-.25, .84, .08, .5, .42);
+  crate(.31, .84, -.04, .47, .4);
+  // big burlap sack behind the crates
+  add(g, G.sphere(.36, 16, 11), burlap, -.16, 1.2, -.25, { scale: [.82, 1.15, .86] });
+  add(g, G.cone(.14, .25, 10), burlap, -.16, 1.58, -.25, { rz: .08 });
+  add(g, G.torus(.11, .025, 6, 14), dark, -.16, 1.48, -.25, { rx: Math.PI / 2 });
+  // box of chewing gum waiting for good bottle hunters
+  add(g, RB(.42, .21, .3, .045, 2), pink, .1, .92, -.4);
+  add(g, RB(.44, .045, .3, .02, 2), stdMat('#f7e6df', { rough: .7 }), .1, 1.04, -.4);
+  add(g, G.box(.27, .055, .02), stdMat('#7b2540', { rough: .7 }), .1, .985, -.252);
+  add(g, G.box(.16, .022, .02), stdMat('#7b2540', { rough: .7 }), .1, .945, -.252);
+  // sign with the two main attractions
+  for (const x of [-.7, .7]) add(g, RB(.065, 1.0, .065, .025), woodDark, x, 1.55, -.05);
+  add(g, RB(1.68, .64, .075, .035, 2), woodDark, 0, 1.99, -.03);
+  const t1 = labelPlane('ПРИЁМ СТЕКЛОТАРЫ', { w: 1.52, h: .25, bg: '#f4e9cc', fg: '#713a26', size: [760, 120], weight: 900 });
+  t1.position.set(0, 2.115, .012);
+  g.add(t1);
+  const t2 = labelPlane('ЖВАЧКИ DUNKIN', { w: 1.38, h: .22, bg: '#ef9eb3', fg: '#641d35', size: [720, 120], weight: 900 });
+  t2.position.set(0, 1.845, .012);
+  g.add(t2);
+  add(g, RB(1.7, .05, .07, .02), wood, 0, 2.34, -.03);
+  return g;
+}
+
 export function buildHq() {
   const g = new THREE.Group();
   g.name = 'turtle-hq';

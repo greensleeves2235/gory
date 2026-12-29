@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TRACKS } from './audio.js';
-import { BANDANA_DEFS, DINO_DEFS } from './items.js';
+import { BANDANA_DEFS, DINO_DEFS, makeEmptyBottle } from './items.js';
 import { formatTime, clamp, G, piece, mergeParts } from './utils.js';
 import { softDotTexture } from './textures.js';
 
@@ -3309,6 +3309,241 @@ export class GopnikFightMini extends MiniBase {
     if (this.fistR) this.game.scene.remove(this.fistR);
     for (const g of this.ownedGeos) g.dispose?.();
     for (const m of this.ownedMats) m.dispose?.();
+    if (this._savedVisible) {
+      this.game.characters.forEach((c, i) => {
+        c.root.visible = this._savedVisible[i] ?? true;
+      });
+      this._savedVisible = null;
+    }
+    super.dispose();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Дядя Вася — hand in empty bottles, collect Dunkin chewing gum
+// ---------------------------------------------------------------------------
+export class VasyaMini extends MiniBase {
+  constructor(game) {
+    super(game, 'vasya');
+    this.game = game;
+    this.progress = game.progress;
+    this.b = this.progress.bottles;
+    this.vasya = game.world.vasya;
+    this.toDeliver = Math.max(0, this.b.collected.length - this.b.delivered);
+    this.left = this.toDeliver;
+    this.handed = 0;
+    this.phase = 'hand';
+    this.phaseT = 0;
+    this.cooldown = 0;
+    this.finished = false;
+    this.flyers = [];
+    this._v = new THREE.Vector3();
+    this._v2 = new THREE.Vector3();
+    this._savedVisible = game.characters.map((c) => c.root.visible);
+    game.characters.forEach((c) => {
+      c.root.visible = false;
+    });
+    this.vasya.mode = 'trade';
+    this.vasya.handT = 0;
+    this.vasya.cart.updateMatrixWorld(true);
+    this.flyTarget = this.vasya.cart.localToWorld(new THREE.Vector3(-0.2, 1.02, 0.1));
+
+    this.el.innerHTML = [
+      '<div class="vx-hud">',
+      '  <div class="vx-top">',
+      '    <div class="vx-brand"><span class="vx-icon">♻️</span><div><div class="vx-kicker">приём стеклотары · дом №14</div><b>ДЯДЯ ВАСЯ</b></div></div>',
+      '    <div class="vx-gum-badge"><span>🍬</span><small>жвачки<br><b>DUNKIN</b></small></div>',
+      '    <button class="fb-esc" type="button" data-vx-close>уйти <kbd>Esc</kbd></button>',
+      '  </div>',
+      '  <div class="vx-speech" aria-live="polite"><span>Дядя Вася</span><b id="vx-speech-text">О! Бутылочки принёс? Давай сюда — посчитаем.</b></div>',
+      '  <div class="vx-count"><span>Бутылок в ящике: <b id="vx-inbox">0</b> / <b id="vx-total">0</b></span><i>→</i><span>Жвачки Dunkin: <b id="vx-gum">0</b></span></div>',
+      '  <div class="vx-feedback" id="vx-feedback" aria-live="polite"></div>',
+      '  <div class="vx-bottom">',
+      '    <div class="vx-crate-hint"><span class="vx-mini-bottle">🍾</span><span>Каждая бутылка — одна жвачка <b>Dunkin</b>.<br> Жми кнопку или <kbd>Пробел</kbd>, чтобы поставить бутылку в ящик.</span></div>',
+      '    <button class="btn primary vx-action" id="vx-action" type="button">ПОСТАВИТЬ БУТЫЛКУ <kbd>Пробел</kbd></button>',
+      '  </div>',
+      '  <div class="fb-summary vx-summary" id="vx-summary" hidden></div>',
+      '</div>',
+    ].join('\n');
+    this.speechEl = this.el.querySelector('#vx-speech-text');
+    this.inboxEl = this.el.querySelector('#vx-inbox');
+    this.totalEl = this.el.querySelector('#vx-total');
+    this.gumEl = this.el.querySelector('#vx-gum');
+    this.feedbackEl = this.el.querySelector('#vx-feedback');
+    this.actionBtn = this.el.querySelector('#vx-action');
+    this.summaryEl = this.el.querySelector('#vx-summary');
+    this.actionBtn.addEventListener('click', () => this.handOver());
+    this.el.querySelector('[data-vx-close]')?.addEventListener('click', () => this.close());
+    this.summaryEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-vx-done]')) this.close();
+    });
+    this.updateHud();
+    this.game.audio.sfx('tick');
+  }
+
+  setSpeech(text) {
+    this.speechEl.textContent = text;
+    this.speechEl.parentElement?.classList.remove('speak');
+    // restart the tiny pop animation without forcing a layout on every call
+    void this.speechEl.offsetWidth;
+    this.speechEl.parentElement?.classList.add('speak');
+  }
+
+  setFeedback(text) {
+    this.feedbackEl.textContent = text;
+    this.feedbackEl.classList.toggle('show', Boolean(text));
+  }
+
+  updateHud() {
+    this.inboxEl.textContent = String(this.handed);
+    this.totalEl.textContent = String(this.toDeliver);
+    this.gumEl.textContent = String(this.handed);
+  }
+
+  handOver() {
+    if (this.phase !== 'hand' || this.left <= 0 || this.cooldown > 0) return;
+    this.left--;
+    this.handed++;
+    this.cooldown = 0.16;
+    this.vasya.handT = 0.55;
+    this.game.audio.sfx('clink');
+    this.spawnFlyer();
+    this.updateHud();
+    this.setFeedback(this.left === 0 ? 'Буль-буль — последняя!' : `Бутылка №${this.handed} — в ящик!`);
+    if (this.left === 0) {
+      this.phase = 'closing';
+      this.phaseT = 0;
+      this.actionBtn.disabled = true;
+      this.actionBtn.innerHTML = 'СЧИТАЕМ…';
+      this.setSpeech('Последняя! Сейчас расплачусь…');
+    } else {
+      this.setSpeech(this.handed === 1 ? 'Хорошая тара! Давай ещё.' : this.left === 1 ? 'И ещё одну — и всё.' : 'Так, ещё давай…');
+    }
+  }
+
+  spawnFlyer() {
+    const bottle = makeEmptyBottle('#4f8b55', '#f1d79a', '#b94b39');
+    bottle.scale.setScalar(0.78);
+    this.game.scene.add(bottle);
+    const cam = this.game.camera;
+    const start = new THREE.Vector3(-0.3, -0.34, -0.9).applyQuaternion(cam.quaternion).add(cam.position);
+    const control = start.clone().lerp(this.flyTarget, 0.5).add(new THREE.Vector3(0, 0.55, 0));
+    this.flyers.push({ mesh: bottle, start, control, end: this.flyTarget.clone(), t: 0, dur: 0.46, spin: (Math.random() - 0.5) * 7 });
+  }
+
+  updateFlyers(dt) {
+    for (let i = this.flyers.length - 1; i >= 0; i--) {
+      const f = this.flyers[i];
+      f.t += dt;
+      const u = clamp(f.t / f.dur, 0, 1);
+      const inv = 1 - u;
+      f.mesh.position.set(
+        inv * inv * f.start.x + 2 * inv * u * f.control.x + u * u * f.end.x,
+        inv * inv * f.start.y + 2 * inv * u * f.control.y + u * u * f.end.y,
+        inv * inv * f.start.z + 2 * inv * u * f.control.z + u * u * f.end.z,
+      );
+      f.mesh.rotation.x += dt * 9;
+      f.mesh.rotation.z += dt * f.spin;
+      f.mesh.rotation.y += dt * 4;
+      if (u >= 1) {
+        this.game.scene.remove(f.mesh);
+        f.mesh.traverse((o) => {
+          if (o.isMesh) o.material?.dispose?.();
+        });
+        this.flyers.splice(i, 1);
+      }
+    }
+  }
+
+  finish() {
+    this.phase = 'done';
+    this.finished = true;
+    this.el.classList.add('done');
+    this.setFeedback('');
+    this.actionBtn.disabled = true;
+    const before = this.b.delivered;
+    const handed = this.handed;
+    this.b.delivered = Math.min(6, before + handed);
+    this.b.gum += handed;
+    const completedNow = before < 6 && this.b.delivered >= 6;
+    const gain = handed * 15 + (completedNow ? 90 : 0);
+    this.game.addVibe(gain);
+    this.game.audio.sfx('win');
+    const gumWord = handed === 1 ? 'жвачка' : handed < 5 ? 'жвачки' : 'жвачек';
+    const bWord = handed === 1 ? 'бутылку' : handed < 5 ? 'бутылки' : 'бутылок';
+    this.game.ui.toast({
+      icon: '🍬',
+      title: `${handed} ${gumWord} Dunkin получено!`,
+      text: `+${gain} вайба · дядя Вася принял ${handed} ${bWord}${completedNow ? ' · задание выполнено!' : `. Осталось найти ещё ${6 - this.b.delivered}.`}`,
+    });
+    const packs = Array.from({ length: handed }, (_, i) => `<span class="gum-pack" style="--tilt:${i % 2 ? 4 : -5}deg"><i>🍬</i><b>DUNKIN</b><small>жвачка</small></span>`).join('');
+    this.summaryEl.hidden = false;
+    this.summaryEl.innerHTML = [
+      '<div class="fb-summary-card vx-summary-card">',
+      '  <div class="fb-summary-icon">🍬</div>',
+      '  <div class="mini-kicker">дядя Вася · приём стеклотары</div>',
+      `  <h3>${completedNow ? 'ВСЯ ТАРА СДАНА!' : 'ТАРА СДАНА!'}</h3>`,
+      `  <p class="fb-summary-score"><b>${handed}</b> ${bWord} → <b>${handed}</b> ${gumWord} <strong>Dunkin</strong></p>`,
+      `  <p class="fb-summary-note">${completedNow ? 'Дядя Вася: «Вот это по-нашему! Все бутылки в ящике, жвачки — твои. Теперь вся Луговая знает, кто здесь лучший сборщик тары!»' : `Дядя Вася: «Спасибо! Осталось найти ещё ${6 - this.b.delivered} ${6 - this.b.delivered === 1 ? 'бутылку' : 'бутылок'} — и вся тара будет сдана».`}</p>`,
+      `  <div class="gum-row">${packs}</div>`,
+      '  <div class="fb-summary-actions">',
+      '    <button class="btn primary" type="button" data-vx-done>Забрать жвачки <kbd>Пробел</kbd></button>',
+      '  </div>',
+      '</div>',
+    ].join('\n');
+    this.game.progressChanged();
+  }
+
+  onKeyDown(e) {
+    if (e.code !== 'Space' && e.code !== 'Enter' && e.code !== 'NumpadEnter') return;
+    e.preventDefault();
+    if (this.phase === 'done') this.close();
+    else if (this.phase === 'hand') this.handOver();
+  }
+
+  getCamera() {
+    const t = this.phaseT;
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    if (aspect < 0.85) {
+      return {
+        pos: new THREE.Vector3(1.65 + Math.sin(t * 0.6) * 0.02, 2.05 + Math.sin(t * 0.8) * 0.012, -68.1),
+        target: new THREE.Vector3(8.3, 1.15, -68.9),
+        fov: 50,
+      };
+    }
+    if (aspect < 1.35) {
+      return {
+        pos: new THREE.Vector3(3.4 + Math.sin(t * 0.6) * 0.02, 2.02 + Math.sin(t * 0.8) * 0.012, -67.42),
+        target: new THREE.Vector3(8.55, 1.2, -68.76),
+        fov: 45,
+      };
+    }
+    return {
+      pos: new THREE.Vector3(4.7 + Math.sin(t * 0.6) * 0.02, 2.0 + Math.sin(t * 0.8) * 0.012, -66.77),
+      target: new THREE.Vector3(8.72, 1.2, -68.7),
+      fov: 43,
+    };
+  }
+
+  update(dt) {
+    this.phaseT += dt;
+    this.cooldown = Math.max(0, this.cooldown - dt);
+    this.updateFlyers(dt);
+    if (this.phase === 'closing' && this.phaseT >= 1.05) this.finish();
+  }
+
+  dispose() {
+    for (const f of this.flyers) {
+      this.game.scene.remove(f.mesh);
+      f.mesh.traverse((o) => {
+        if (o.isMesh) o.material?.dispose?.();
+      });
+    }
+    this.flyers = [];
+    if (this.vasya) {
+      this.vasya.mode = 'idle';
+      this.vasya.handT = 0;
+    }
     if (this._savedVisible) {
       this.game.characters.forEach((c, i) => {
         c.root.visible = this._savedVisible[i] ?? true;

@@ -342,3 +342,29 @@ export function makeBandana(color = '#2f75c8') {
   });
   return g;
 }
+
+// ---------------------------------------------------------------------------
+// Пустая бутылка — a little glass bottle to collect for Uncle Vasya
+// ---------------------------------------------------------------------------
+export function makeEmptyBottle(color = '#4d8a54', label = '#efd79e', stripe = '#b94b39') {
+  const g = new THREE.Group();
+  g.name = 'empty-bottle';
+  const glass = stdMat(color, { rough: 0.16, metal: 0.06, transparent: true, opacity: 0.82 });
+  const glassDark = stdMat(new THREE.Color(color).multiplyScalar(0.72), { rough: 0.22, transparent: true, opacity: 0.86 });
+  const paper = stdMat(label, { rough: 0.86 });
+  const stripeMat = stdMat(stripe, { rough: 0.82 });
+  g.add(mesh(G.cyl(.078, .088, .3, 12), glass, 0, .15, 0));
+  g.add(mesh(G.cyl(.045, .078, .115, 12), glassDark, 0, .357, 0));
+  g.add(mesh(G.cyl(.038, .045, .15, 10), glass, 0, .49, 0));
+  g.add(mesh(G.torus(.044, .011, 6, 14), glassDark, 0, .57, 0, { rx: Math.PI / 2 }));
+  g.add(mesh(G.cyl(.0885, .0915, .115, 12), paper, 0, .165, 0));
+  g.add(mesh(G.cyl(.0895, .091, .026, 12), stripeMat, 0, .2, 0));
+  g.add(mesh(G.cyl(.0875, .0885, .019, 12), paper, 0, .125, 0));
+  g.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = false;
+    }
+  });
+  return g;
+}
