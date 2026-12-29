@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#1d382b" />
+    <meta name="description" content="ЛУГОВАЯ — браузерная 3D-игра о четверых друзьях на русской деревенской улице: футбол, колонки, велики, черепашки, динозаврики, лего и настолки." />
+    <title>ЛУГОВАЯ — лето на одной улице</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="Трёхмерная улица Луговая"></canvas>
+      <div id="scene-vignette"></div>
+      <div id="scene-dim"></div>
+
+      <!-- Загрузка -->
+      <div id="loading-screen">
+        <div class="loading-inner">
+          <div class="loading-sign">ул. Луговая</div>
+          <div class="loading-logo">ЛУГОВАЯ</div>
+          <div class="loading-bar"><i></i></div>
+          <div class="loading-text">Заводим лето на Луговой…</div>
+        </div>
+      </div>
+
+      <!-- Титульный экран -->
+      <section id="title-screen" class="screen" aria-label="Главный экран">
+        <div class="title-content">
+          <div class="title-eyebrow">
+            <span class="live-dot"></span>
+            браузерная 3D-прогулка · 4 друга · 1 улица
+          </div>
+          <h1 class="title-logo">
+            ЛУГОВАЯ<span class="logo-stamp">лето</span>
+          </h1>
+          <p class="title-tagline">Четверо своих. Одна улица.<br />Целое лето.</p>
+          <p class="title-lead">
+            Проведи Вантея, Юрца, Тоху и Коляна по Луговой: забей гол, заведи колонки, оседлай велики, разложи домино,
+            собери лего и отыщи всех динозавриков. А колонка ещё и подлечит — если что.
+          </p>
+          <div class="title-actions">
+            <button id="start-btn" class="btn btn-hero primary" type="button">
+              <span id="start-btn-label">Выйти на Луговую</span>
+              <span class="btn-arrow" aria-hidden="true">→</span>
+            </button>
+            <button id="title-album-btn" class="btn btn-hero ghost" type="button">
+              <span>Фотоархив</span>
+              <span class="btn-small">4 кадра</span>
+            </button>
+          </div>
+          <div id="title-save-note" class="title-save-note"></div>
+          <div class="title-features" aria-label="Что есть на Луговой">
+            <div><b>4</b><span>героя</span></div>
+            <div><b>3</b><span>колонки</span></div>
+            <div><b>8</b><span>динозавриков</span></div>
+            <div><b>1</b><span>улица</span></div>
+          </div>
+          <div class="title-controls">
+            <span><kbd>WASD</kbd> идти</span>
+            <span><kbd>Shift</kbd> бег</span>
+            <span><kbd>E</kbd> действие</span>
+            <span><kbd>1–4</kbd> герой</span>
+            <span><kbd>мышь</kbd> камера</span>
+          </div>
+        </div>
+
+        <div class="title-art" aria-label="Фотографии из архива Луговой">
+          <figure class="polaroid pol-1">
+            <span class="tape"></span>
+            <img src="./photos/lugovaya-1.jpg" alt="Парень в красной поло с наушниками на деревенской улице" draggable="false" />
+            <figcaption>лето на Луговой</figcaption>
+          </figure>
+          <figure class="polaroid pol-2">
+            <span class="tape"></span>
+            <img src="./photos/lugovaya-2.jpg" alt="Деревянный дом с зелёным забором и высокими деревьями" draggable="false" />
+            <figcaption>дом с зелёным забором</figcaption>
+          </figure>
+          <figure class="polaroid pol-3">
+            <span class="tape"></span>
+            <img src="./photos/lugovaya-3.jpg" alt="Двое мальчиков в кепках во дворе" draggable="false" />
+            <figcaption>свои во дворе</figcaption>
+          </figure>
+          <div class="tape-sticker">
+            <span>кассета в кармане</span>
+            <b>Blink-182<br />×<br />The Offspring</b>
+            <small>в духе · оригинальный саунд</small>
+          </div>
+          <div class="title-sign-sticker">ул. Луговая<br /><span>добро пожаловать во двор</span></div>
+        </div>
+
+        <div class="title-footer">
+          <span>ул. Луговая · лето</span>
+          <span>листай вперёд · играй мышью и клавиатурой</span>
+        </div>
+      </section>
+
+      <!-- Игровой HUD -->
+      <section id="hud" class="hidden" aria-label="Игровой интерфейс">
+        <div id="hud-left" class="hud-col">
+          <div class="hud-brand">
+            <span class="hud-street">ул. Луговая</span>
+            <span class="hud-season">лето · 3D</span>
+          </div>
+          <div class="status-card">
+            <div class="status-main">
+              <div id="active-avatar" class="active-avatar">Р</div>
+              <div class="active-meta">
+                <span class="micro">во главе отряда</span>
+                <b id="active-name">Вантей</b>
+                <small id="active-role">Леонардо · лидер, придумщик и меломан</small>
+              </div>
+              <div class="vibe-box">
+                <span class="micro">вайб</span>
+                <b id="vibe-count">0</b>
+              </div>
+            </div>
+            <div class="health-row">
+              <span class="health-label"><span class="heart">♥</span> здоровье</span>
+              <div id="health-track" class="health-track" role="progressbar" aria-label="Здоровье" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                <div id="health-fill"></div>
+              </div>
+              <span id="health-text" class="health-num">100</span>
+            </div>
+          </div>
+          <div class="quest-card">
+            <div class="quest-head">
+              <div>
+                <span class="micro">план на день</span>
+                <b>Летний дневник</b>
+              </div>
+              <span id="quest-count" class="quest-count">0 / 20</span>
+            </div>
+            <ul id="quest-list"></ul>
+            <div class="quest-foot"><kbd>J</kbd> открыть дневник целиком</div>
+          </div>
+        </div>
+
+        <div id="hud-right" class="hud-col">
+          <div class="map-card">
+            <div class="map-head">
+              <div>
+                <span class="micro">карта</span>
+                <b>ул. Луговая</b>
+              </div>
+              <span class="map-compass">старт ↑</span>
+            </div>
+            <canvas id="minimap" width="376" height="488" aria-label="Карта улицы Луговая"></canvas>
+            <div class="map-legend">
+              <span><i class="lg lg-you"></i>ты</span>
+              <span><i class="lg lg-find"></i>находки</span>
+              <span><i class="lg lg-heal"></i>лечит</span>
+            </div>
+          </div>
+          <div class="top-actions">
+            <button id="diary-btn" class="chip-btn" type="button"><span>Дневник</span><kbd>J</kbd></button>
+            <button id="pause-btn" class="chip-btn" type="button"><span>Пауза</span><kbd>Esc</kbd></button>
+          </div>
+        </div>
+
+        <div id="hud-bottom">
+          <div id="squad" class="squad" aria-label="Отряд"></div>
+          <div class="bottom-center">
+            <div id="interact-prompt" class="interact-prompt hidden"></div>
+            <div id="controls-hint" class="controls-hint"></div>
+          </div>
+          <div id="cassette" class="cassette" aria-label="Кассетный плеер">
+            <div class="cassette-tape" aria-hidden="true">
+              <div class="cassette-window">
+                <span class="reel r1"></span>
+                <span class="reel r2"></span>
+                <span class="tape-line"></span>
+              </div>
+              <div class="cassette-label">LUGOVAYA · MIXTAPE</div>
+            </div>
+            <div class="cassette-info">
+              <span class="micro">сейчас играет</span>
+              <b id="cassette-title">ЛЕТО НА МАКСИМУМ</b>
+              <small id="cassette-sub">сторона A · в духе Blink-182</small>
+              <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="cassette-btns">
+              <button id="next-track-btn" class="cass-round" type="button" aria-label="Следующая кассета" title="Следующая кассета (N)">⇄</button>
+              <button id="audio-btn" class="cass-round" type="button" aria-label="Выключить звук" aria-pressed="true" title="Выключить звук (M)">
+                <span id="audio-icon">🔊</span>
+              </button>
+            </div>
+            <div class="cassette-caption">
+              <span id="audio-btn-label">звук вкл</span>
+              <span class="cass-dot"></span>
+              <span>M · N</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="race-banner" class="race-banner hidden">
+          <div class="race-title">
+            <span class="race-icon">🚲</span>
+            <div>
+              <span class="micro">велозаезд по Луговой</span>
+              <b>Лети сквозь золотые ворота!</b>
+            </div>
+          </div>
+          <div class="race-stats">
+            <div>
+              <span class="micro">осталось</span>
+              <b id="race-time">0:45</b>
+            </div>
+            <div>
+              <span class="micro">ворота</span>
+              <b id="race-gates">1 / 6</b>
+            </div>
+          </div>
+          <div id="race-dots" class="race-dots"></div>
+        </div>
+      </section>
+
+      <!-- Сенсорное управление -->
+      <div id="touch-ui">
+        <div id="joystick" class="joystick">
+          <div id="joystick-knob" class="joystick-knob"></div>
+          <span>идти</span>
+        </div>
+        <div class="touch-buttons">
+          <button id="touch-sprint" class="touch-btn round" type="button">»<small>бег</small></button>
+          <button id="touch-jump" class="touch-btn round" type="button">↥<small>прыжок</small></button>
+          <button id="touch-e" class="touch-btn round primary" type="button">E<small>действие</small></button>
+        </div>
+      </div>
+
+      <div id="world-markers"></div>
+      <div id="toast-root"></div>
+      <div id="overlay-root"></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

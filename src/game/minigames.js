@@ -1,0 +1,1519 @@
+import * as THREE from 'three';
+import { TRACKS } from './audio.js';
+import { BANDANA_DEFS, DINO_DEFS } from './items.js';
+import { formatTime, clamp } from './utils.js';
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function ease(t) {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+// ---------------------------------------------------------------------------
+// Base overlay controller
+// ---------------------------------------------------------------------------
+export class MiniBase {
+  constructor(game, name) {
+    this.game = game;
+    this.name = name;
+    this.el = document.createElement('div');
+    this.el.className = `mini-layer ${name}-layer`;
+    this.el.dataset.mini = name;
+  }
+  dispose() {
+    this.el.remove();
+  }
+  update() {}
+  onKeyDown() {}
+  getCamera() {
+    return null;
+  }
+  close() {
+    this.game.closeMini(this);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Rhythm mini-game at a speaker
+// ---------------------------------------------------------------------------
+export class RhythmMini extends MiniBase {
+  constructor(game, { speakerIndex, trackIndex, healed = 0 }) {
+    super(game, 'rhythm');
+    this.track = TRACKS[trackIndex];
+    this.speakerIndex = speakerIndex;
+    this.trackIndex = trackIndex;
+    this.healedBase = healed;
+    this.noteCount = 8;
+    this.interval = 0.44;
+    this.firstHit = 1.85;
+    this.approach = 1.55;
+    this.elapsed = 0;
+    this.hits = 0;
+    this.perfects = 0;
+    this.bonusHealth = 0;
+    this.notes = Array.from({ length: this.noteCount }, (_, i) => ({
+      i,
+      t: this.firstHit + i * this.interval,
+      judged: false,
+      result: null,
+      el: null,
+    }));
+    this.finished = false;
+    this.feedbackTimer = 0;
+    this.colors = ['#f2c154', '#ef7c4d', '#5bb5ad', '#f2c154', '#ef7c4d', '#e9dfc8', '#5bb5ad', '#f2c154'];
+    this.el.innerHTML = [
+      '<div class="mini-card rhythm-card">',
+      '  <div class="rhythm-head">',
+      '    <div>',
+      `      <div class="mini-kicker">кассета · ${esc(this.track.subtitle)}</div>`,
+      `      <h2 class="mini-title">${esc(this.track.title)}</h2>`,
+      '    </div>',
+      '    <div class="rhythm-cassette" aria-hidden="true"><span class="rhythm-reel"></span><span class="rhythm-reel"></span></div>',
+      '  </div>',
+      '  <div class="rhythm-stage">',
+      '    <div class="rhythm-lane" id="rhythm-lane">',
+      '      <div class="rhythm-target-line"></div>',
+      '      <div class="rhythm-hitzone"></div>',
+      '      <div id="rhythm-notes"></div>',
+      '      <div class="rhythm-feedback" id="rhythm-feedback"></div>',
+      '    </div>',
+      '    <div class="rhythm-side">',
+      `      <p class="rhythm-base-heal">${healed > 0 ? `Колонка уже подлечила: <b>+${healed} здоровья</b>.` : 'Здоровье на максимуме — зато можно качнуть вайб.'}</p>`,
+      '      <div class="rhythm-scorewrap"><span class="rhythm-score" id="rhythm-hits">0</span><small>в такт</small></div>',
+      '      <div class="rhythm-dots" id="rhythm-dots"></div>',
+      '      <p class="rhythm-help">Жми <kbd>Пробел</kbd>, <kbd>Enter</kbd> или тапай по дорожке, когда нота пересекает линию. Каждое попадание: <b>+4 здоровья</b> и <b>+10 вайба</b>.</p>',
+      '      <button class="btn ghost compact" id="rhythm-skip" type="button">Закончить</button>',
+      '    </div>',
+      '  </div>',
+      '  <div class="rhythm-result" id="rhythm-result" hidden></div>',
+      '</div>',
+    ].join('\n');
+    this.lane = this.el.querySelector('#rhythm-lane');
+    this.notesRoot = this.el.querySelector('#rhythm-notes');
+    this.feedback = this.el.querySelector('#rhythm-feedback');
+    this.dotsRoot = this.el.querySelector('#rhythm-dots');
+    this.hitsEl = this.el.querySelector('#rhythm-hits');
+    this.resultEl = this.el.querySelector('#rhythm-result');
+    this.skipBtn = this.el.querySelector('#rhythm-skip');
+    this.notes.forEach((n, i) => {
+      const el = document.createElement('span');
+      el.className = 'rhythm-note';
+      el.style.setProperty('--note-color', this.colors[i]);
+      el.textContent = i % 2 ? '♫' : '♪';
+      this.notesRoot.appendChild(el);
+      n.el = el;
+      const dot = document.createElement('i');
+      dot.className = 'rhythm-dot';
+      this.dotsRoot.appendChild(dot);
+      n.dot = dot;
+    });
+    this.lane.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.strike();
+    });
+    this.skipBtn.addEventListener('click', () => this.finish());
+    this.resultEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-rhythm-done]')) this.close();
+    });
+    this.game.audio.sfx('modal');
+  }
+
+  onKeyDown(e) {
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
+      e.preventDefault();
+      if (this.finished) this.close();
+      else this.strike();
+    }
+  }
+
+  strike() {
+    if (this.finished) return;
+    let best = null;
+    let bestAbs = Infinity;
+    for (const n of this.notes) {
+      if (n.judged) continue;
+      const d = n.t - this.elapsed;
+      if (Math.abs(d) <= 0.19 && Math.abs(d) < bestAbs) {
+        best = n;
+        bestAbs = Math.abs(d);
+      }
+    }
+    if (!best) {
+      this.showFeedback('чуть позже', 'meh');
+      return;
+    }
+    const perfect = bestAbs <= 0.085;
+    best.judged = true;
+    best.result = perfect ? 'perfect' : 'good';
+    best.el.classList.add(perfect ? 'perfect' : 'hit');
+    best.dot.classList.add(perfect ? 'perfect' : 'hit');
+    this.hits++;
+    if (perfect) this.perfects++;
+    this.hitsEl.textContent = String(this.hits);
+    this.game.heal(4);
+    this.game.addVibe(10 + (perfect ? 5 : 0));
+    this.game.audio.sfx('tick');
+    this.showFeedback(perfect ? 'ИДЕАЛЬНО!' : 'В ТАКТ!', perfect ? 'perfect' : 'hit');
+  }
+
+  showFeedback(text, cls) {
+    this.feedback.textContent = text;
+    this.feedback.className = `rhythm-feedback show ${cls || ''}`;
+    this.feedbackTimer = 0.45;
+  }
+
+  update(dt) {
+    this.elapsed += dt;
+    if (this.feedbackTimer > 0) {
+      this.feedbackTimer -= dt;
+      if (this.feedbackTimer <= 0) this.feedback.classList.remove('show');
+    }
+    if (this.finished) return;
+    for (const n of this.notes) {
+      const toHit = n.t - this.elapsed;
+      if (!n.judged) {
+        if (toHit < -0.2) {
+          n.judged = true;
+          n.result = 'miss';
+          n.el.classList.add('miss');
+          n.dot.classList.add('miss');
+        } else if (toHit > this.approach) {
+          n.el.style.top = '0%';
+          n.el.style.opacity = '0';
+        } else {
+          const y = 82 - (Math.max(0, toHit) / this.approach) * 78;
+          n.el.style.top = `${y}%`;
+          n.el.style.opacity = String(Math.min(0.98, 0.35 + (1 - Math.max(0, toHit) / this.approach) * 0.75));
+        }
+      } else if (n.result === 'miss') {
+        n.el.style.top = '92%';
+        n.el.style.opacity = '0.25';
+      }
+    }
+    const last = this.notes[this.notes.length - 1];
+    if (last.judged && this.elapsed > last.t + 0.65) this.finish();
+  }
+
+  finish() {
+    if (this.finished) return;
+    this.finished = true;
+    // mark anything unfelt as missed
+    for (const n of this.notes) {
+      if (!n.judged) {
+        n.judged = true;
+        n.result = 'miss';
+        n.el.classList.add('miss');
+        n.dot.classList.add('miss');
+      }
+    }
+    let bonusVibe = 0;
+    if (this.hits === this.noteCount) {
+      const bonus = this.game.heal(15);
+      this.bonusHealth = bonus;
+      bonusVibe += 25;
+    }
+    if (this.hits >= 5) bonusVibe += 10;
+    if (bonusVibe > 0) this.game.addVibe(bonusVibe);
+    this.game.audio.sfx(this.hits >= 5 ? 'win' : 'click');
+    const totalHeal = this.healedBase + this.hits * 4 + this.bonusHealth;
+    this.el.querySelector('.rhythm-stage').classList.add('finished');
+    this.resultEl.hidden = false;
+    this.resultEl.innerHTML = [
+      '<div class="rhythm-result-row">',
+      `  <div><b>${this.hits}</b><span>из ${this.noteCount} в такт</span></div>`,
+      `  <div><b>+${totalHeal}</b><span>здоровья всего</span></div>`,
+      `  <div><b>+${this.hits * 10 + this.perfects * 5}${bonusVibe ? ' + ' + bonusVibe : ''}</b><span>вайба за бит</span></div>`,
+      '</div>',
+      `<p class="rhythm-result-quote">${this.hits === this.noteCount ? '— Идеально! Соседи уже подпевают.' : this.hits >= 5 ? '— Кассета зашла. Держи ритм!' : '— Ещё разок? Главное — не стесняйся.'}</p>`,
+      '<button class="btn primary" data-rhythm-done type="button">Продолжить прогулку <kbd>Пробел</kbd></button>',
+    ].join('\n');
+    this.game.progressChanged();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Turtle HQ — bandana checklist
+// ---------------------------------------------------------------------------
+export class HQMini extends MiniBase {
+  constructor(game) {
+    super(game, 'hq');
+    const p = game.progress;
+    const first = !p.hqSeen;
+    if (first) {
+      p.hqSeen = true;
+      game.addVibe(25);
+    }
+    const found = p.bandanas;
+    const cards = BANDANA_DEFS.map((b) => {
+      const ok = found.includes(b.id);
+      return [
+        `<div class="hq-card ${ok ? 'found' : ''}" style="--mask:${b.color}">`,
+        `  <div class="mask-chip" style="--mask:${b.color}" aria-hidden="true"><i></i><i></i></div>`,
+        `  <div class="hq-card-text"><b>${esc(b.name)}</b><span>${ok ? `как у ${esc(b.hero)} · в коллекции` : `подсказка: ${esc(b.hint)}`}</span></div>`,
+        `  <span class="hq-check">${ok ? '✓' : '?'}</span>`,
+        '</div>',
+      ].join('');
+    }).join('');
+    const all = found.length === BANDANA_DEFS.length;
+    this.el.innerHTML = [
+      '<div class="mini-backdrop">',
+      '  <div class="mini-card hq-card-main">',
+      '    <div class="mini-kicker">дом №6 · штаб у зелёного забора</div>',
+      '    <h2 class="mini-title">Штаб черепашек</h2>',
+      '    <p class="mini-lead">Здесь пахнет пиццей, пахнет летом и немного — приключениями. Вантей-Лео, Юрец-Раф, Тоха-Майки и Колян-Донни уже нашли штаб — осталось собрать четыре банданы.</p>',
+      `    <div class="hq-grid">${cards}</div>`,
+      `    <div class="hq-note">${all ? '🐢 <b>Отряд в сборе!</b> Все четыре банданы на месте.' : '🐢 <b>Зацепка:</b> банданы видно издалека — они светятся и кружатся. Смотри по сторонам и на карту.'}</div>`,
+      '    <div class="mini-actions"><button class="btn primary" data-close-mini type="button">Понял, идём искать <kbd>Esc</kbd></button></div>',
+      '  </div>',
+      '</div>',
+    ].join('\n');
+    this.el.querySelector('[data-close-mini]')?.addEventListener('click', () => this.close());
+    if (first) game.progressChanged();
+    game.audio.sfx('modal');
+  }
+  onKeyDown(e) {
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      this.close();
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// LEGO building mini-game
+// ---------------------------------------------------------------------------
+const LEGO_STEPS = [
+  {
+    part: 'body',
+    ask: 'Возьми красный кирпич 2×4 — это туловище.',
+    correct: { c: '#c94335', name: 'красный', shape: '2×4', cols: 4, rows: 2 },
+    wrong: [
+      { c: '#e2b232', name: 'жёлтый', shape: '2×4', cols: 4, rows: 2 },
+      { c: '#c94335', name: 'красный', shape: '2×2', cols: 2, rows: 2 },
+    ],
+  },
+  {
+    part: 'belly',
+    ask: 'Теперь жёлтый кирпич 2×2 — это животик.',
+    correct: { c: '#e6b632', name: 'жёлтый', shape: '2×2', cols: 2, rows: 2 },
+    wrong: [
+      { c: '#3d77a9', name: 'синий', shape: '2×2', cols: 2, rows: 2 },
+      { c: '#e6b632', name: 'жёлтый', shape: '2×4', cols: 4, rows: 2 },
+    ],
+  },
+  {
+    part: 'head',
+    ask: 'Красный кирпич 2×2 — для головы динозаврика.',
+    correct: { c: '#c94335', name: 'красный', shape: '2×2', cols: 2, rows: 2 },
+    wrong: [
+      { c: '#4c9655', name: 'зелёный', shape: '2×2', cols: 2, rows: 2 },
+      { c: '#c94335', name: 'красный', shape: '1×3', cols: 3, rows: 1 },
+    ],
+  },
+  {
+    part: 'legs',
+    ask: 'Зелёный кирпич 2×2 — лапки. Крепко стоят!',
+    correct: { c: '#4c9655', name: 'зелёный', shape: '2×2', cols: 2, rows: 2 },
+    wrong: [
+      { c: '#df7e35', name: 'оранжевый', shape: '2×2', cols: 2, rows: 2 },
+      { c: '#4c9655', name: 'зелёный', shape: '2×4', cols: 4, rows: 2 },
+    ],
+  },
+  {
+    part: 'tail',
+    ask: 'Оранжевый кирпич 1×3 — длинный хвост.',
+    correct: { c: '#df7e35', name: 'оранжевый', shape: '1×3', cols: 3, rows: 1 },
+    wrong: [
+      { c: '#3d77a9', name: 'синий', shape: '1×3', cols: 3, rows: 1 },
+      { c: '#df7e35', name: 'оранжевый', shape: '2×2', cols: 2, rows: 2 },
+    ],
+  },
+  {
+    part: 'spikes',
+    ask: 'Последняя деталь — синий кирпич 1×1. Это гребень!',
+    correct: { c: '#3d77a9', name: 'синий', shape: '1×1', cols: 1, rows: 1 },
+    wrong: [
+      { c: '#e6b632', name: 'жёлтый', shape: '1×1', cols: 1, rows: 1 },
+      { c: '#3d77a9', name: 'синий', shape: '2×2', cols: 2, rows: 2 },
+    ],
+  },
+];
+
+function legoBrickHTML(o, index) {
+  const studs = Array.from({ length: o.cols * o.rows }, () => '<i></i>').join('');
+  return [
+    `<button class="lego-option" type="button" data-lego-option="${index}" aria-label="${esc(o.name)} ${esc(o.shape)}">`,
+    `  <span class="lego-brick" style="--c:${o.c};--cols:${o.cols};--rows:${o.rows}"><span class="lego-studs">${studs}</span></span>`,
+    `  <span class="lego-option-label">${esc(o.name)} · ${esc(o.shape)}</span>`,
+    '</button>',
+  ].join('');
+}
+
+export class LegoMini extends MiniBase {
+  constructor(game) {
+    super(game, 'lego');
+    this.game = game;
+    this.progress = game.progress;
+    this.step = 0;
+    this.completed = Boolean(this.progress.lego);
+    this.order = [];
+    this.el.innerHTML = [
+      '<div class="mini-backdrop">',
+      '  <div class="mini-card lego-card">',
+      '    <button class="mini-close" type="button" data-close-mini aria-label="Закрыть">×</button>',
+      '    <div class="mini-kicker">лего-двор · дом №8</div>',
+      '    <h2 class="mini-title">Собери лего-динозаврика</h2>',
+      '    <p class="mini-lead">Шесть деталей — и карманный динозавр готов. Выбирай нужный цвет и размер по инструкции.</p>',
+      '    <div class="lego-stage">',
+      '      <div class="lego-blueprint" aria-label="Чертеж лего-динозавра">',
+      '        <div class="lego-model" id="lego-model">',
+      '          <div class="lm-shadow"></div>',
+      '          <div class="lm-part lm-tail" data-part="tail"><span></span></div>',
+      '          <div class="lm-part lm-legs" data-part="legs"><span></span><span></span></div>',
+      '          <div class="lm-part lm-spikes" data-part="spikes"><span></span><span></span><span></span></div>',
+      '          <div class="lm-part lm-body" data-part="body"><span class="lm-belly" data-part="belly"></span></div>',
+      '          <div class="lm-part lm-head" data-part="head"><span class="lm-eye"></span><span class="lm-mouth"></span></div>',
+      '        </div>',
+      '        <div class="lego-preview-caption">твой лего-динозаврик</div>',
+      '      </div>',
+      '      <div class="lego-panel">',
+      '        <div class="lego-progress"><span id="lego-step-label">Шаг 1 из 6</span><div class="lego-dots" id="lego-dots"></div></div>',
+      '        <h3 class="lego-ask" id="lego-ask"></h3>',
+      '        <div class="lego-options" id="lego-options"></div>',
+      '        <div class="lego-feedback" id="lego-feedback" aria-live="polite"></div>',
+      '        <div class="lego-done" id="lego-done" hidden></div>',
+      '      </div>',
+      '    </div>',
+      '  </div>',
+      '</div>',
+    ].join('\n');
+    this.model = this.el.querySelector('#lego-model');
+    this.optionsEl = this.el.querySelector('#lego-options');
+    this.askEl = this.el.querySelector('#lego-ask');
+    this.labelEl = this.el.querySelector('#lego-step-label');
+    this.dotsEl = this.el.querySelector('#lego-dots');
+    this.feedbackEl = this.el.querySelector('#lego-feedback');
+    this.doneEl = this.el.querySelector('#lego-done');
+    this.el.querySelector('[data-close-mini]')?.addEventListener('click', () => this.close());
+    this.optionsEl.addEventListener('click', (e) => this.onOptionClick(e));
+    this.doneEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-lego-close]')) this.close();
+      if (e.target.closest('[data-lego-restart]')) this.restart();
+    });
+    game.audio.sfx('modal');
+    this.render();
+  }
+
+  setBuiltFromCompleted() {
+    this.model.querySelectorAll('.lm-part').forEach((p) => p.classList.toggle('built', this.completed));
+  }
+
+  render() {
+    // deterministic shuffle: the right brick sits in a different slot each step
+    const place = [0, 1, 2, 1, 2, 0][this.step];
+    this.setBuiltFromCompleted();
+    this.dotsEl.innerHTML = LEGO_STEPS.map((_, i) => `<i class="${i < (this.completed ? 6 : this.step) ? 'done' : ''}"></i>`).join('');
+    if (this.completed) {
+      this.labelEl.textContent = 'Готово! 6 из 6';
+      this.askEl.textContent = 'Динозаврик собран!';
+      this.optionsEl.innerHTML = '';
+      this.optionsEl.hidden = true;
+      this.feedbackEl.textContent = '';
+      this.doneEl.hidden = false;
+      this.doneEl.innerHTML = [
+        '<div class="lego-badge">✓</div>',
+        `<p><b>${this.progress.lego ? 'Фигурка уже в твоей коллекции.' : 'Класс! Фигурка собрана.'}</b><br>Можно оставить как есть или пересобрать ради удовольствия.</p>`,
+        '<div class="mini-actions">',
+        '  <button class="btn ghost" type="button" data-lego-restart>Пересобрать</button>',
+        '  <button class="btn primary" type="button" data-lego-close>Готово <kbd>Esc</kbd></button>',
+        '</div>',
+      ].join('');
+      return;
+    }
+    this.optionsEl.hidden = false;
+    this.doneEl.hidden = true;
+    const step = LEGO_STEPS[this.step];
+    this.labelEl.textContent = `Шаг ${this.step + 1} из ${LEGO_STEPS.length}`;
+    this.askEl.textContent = step.ask;
+    const arranged = [...step.wrong];
+    arranged.splice(place, 0, step.correct);
+    this.optionsEl.innerHTML = arranged.map((o, i) => legoBrickHTML(o, i)).join('');
+    this.correctIndex = place;
+    this.feedbackEl.textContent = '';
+    this.feedbackEl.className = 'lego-feedback';
+  }
+
+  restart() {
+    this.completed = false;
+    this.step = 0;
+    this.model.querySelectorAll('.lm-part').forEach((p) => p.classList.remove('built'));
+    this.render();
+    this.game.audio.sfx('click');
+  }
+
+  onOptionClick(e) {
+    const btn = e.target.closest('[data-lego-option]');
+    if (!btn || this.completed) return;
+    const options = [...this.optionsEl.children];
+    const idx = options.indexOf(btn);
+    if (idx === this.correctIndex) {
+      const step = LEGO_STEPS[this.step];
+      this.model.querySelectorAll(`[data-part="${step.part}"]`).forEach((p) => p.classList.add('built'));
+      if (step.part === 'body') this.model.querySelector('[data-part="belly"]')?.classList.add('built');
+      this.game.audio.sfx('pop');
+      this.step++;
+      if (this.step >= LEGO_STEPS.length) {
+        this.completed = true;
+        if (!this.progress.lego) {
+          this.progress.lego = true;
+          this.game.addVibe(150);
+          this.game.audio.sfx('win');
+          this.game.progressChanged();
+          this.game.ui.toast({ icon: '🧱', title: 'Лего-динозаврик собран!', text: '+150 вайба · дом №8 на высоте' });
+        }
+      } else {
+        this.game.audio.sfx('tick');
+      }
+      this.render();
+    } else {
+      btn.classList.remove('wrong');
+      void btn.offsetWidth;
+      btn.classList.add('wrong');
+      this.feedbackEl.textContent = 'Не та деталь. Посмотри на цвет и размер.';
+      this.feedbackEl.className = 'lego-feedback show wrong';
+      this.game.audio.sfx('wrong');
+      setTimeout(() => {
+        if (this.el.isConnected) {
+          btn.classList.remove('wrong');
+          this.feedbackEl.classList.remove('show');
+        }
+      }, 600);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Board games: mate-in-one chess puzzle + domino chain
+// ---------------------------------------------------------------------------
+const CHESS_FILES = 'abcdefgh';
+const CHESS_GLYPHS = { k: '♚', q: '♛', p: '♟' };
+
+function rcOf(sq) {
+  return { r: 8 - Number(sq[1]), c: CHESS_FILES.indexOf(sq[0]) };
+}
+function sqOf(r, c) {
+  if (r < 0 || r > 7 || c < 0 || c > 7) return null;
+  return `${CHESS_FILES[c]}${8 - r}`;
+}
+function pieceAt(pieces, sq) {
+  return pieces.find((p) => p.sq === sq);
+}
+function clonePieces(pieces) {
+  return pieces.map((p) => ({ ...p }));
+}
+function isSquareAttacked(pieces, sq, byColor) {
+  const target = rcOf(sq);
+  for (const p of pieces) {
+    if (!p || p.color !== byColor) continue;
+    const { r, c } = rcOf(p.sq);
+    const dr = target.r - r;
+    const dc = target.c - c;
+    const adr = Math.abs(dr);
+    const adc = Math.abs(dc);
+    if (p.type === 'k') {
+      if (Math.max(adr, adc) === 1) return true;
+    } else if (p.type === 'p') {
+      const dir = byColor === 'w' ? -1 : 1;
+      if (adr === 1 && dc === dir) return true;
+    } else if (p.type === 'q') {
+      if (adr === 0 || adc === 0 || adr === adc) {
+        const sr = Math.sign(dr);
+        const sc = Math.sign(dc);
+        let rr = r + sr;
+        let cc = c + sc;
+        let clear = true;
+        while (rr !== target.r || cc !== target.c) {
+          if (pieceAt(pieces, sqOf(rr, cc))) {
+            clear = false;
+            break;
+          }
+          rr += sr;
+          cc += sc;
+        }
+        if (clear) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function pseudoMoves(pieces, piece, forAttack = false) {
+  const moves = [];
+  const { r, c } = rcOf(piece.sq);
+  const add = (rr, cc) => {
+    const sq = sqOf(rr, cc);
+    if (!sq) return false;
+    const other = pieceAt(pieces, sq);
+    if (other && other.color === piece.color) return false;
+    moves.push(sq);
+    return !other;
+  };
+  if (piece.type === 'q' || piece.type === 'k') {
+    const dirs =
+      piece.type === 'q'
+        ? [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+            [1, 1],
+            [1, -1],
+            [-1, 1],
+            [-1, -1],
+          ]
+        : [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+            [1, 1],
+            [1, -1],
+            [-1, 1],
+            [-1, -1],
+          ];
+    for (const [dr, dc] of dirs) {
+      let rr = r + dr;
+      let cc = c + dc;
+      while (rr >= 0 && rr <= 7 && cc >= 0 && cc <= 7) {
+        const sq = sqOf(rr, cc);
+        const other = pieceAt(pieces, sq);
+        if (other && other.color === piece.color) break;
+        moves.push(sq);
+        if (other || piece.type === 'k') break;
+        rr += dr;
+        cc += dc;
+      }
+    }
+  } else if (piece.type === 'p') {
+    const dir = piece.color === 'w' ? -1 : 1;
+    const one = sqOf(r + dir, c);
+    if (one && !pieceAt(pieces, one)) {
+      moves.push(one);
+      const startRow = piece.color === 'w' ? 6 : 1;
+      const two = sqOf(r + dir * 2, c);
+      if (r === startRow && two && !pieceAt(pieces, two)) moves.push(two);
+    }
+    for (const dc of [-1, 1]) {
+      const sq = sqOf(r + dir, c + dc);
+      if (!sq) continue;
+      const other = pieceAt(pieces, sq);
+      if (other && other.color !== piece.color) moves.push(sq);
+    }
+  }
+  return forAttack ? moves : moves;
+}
+
+function simulateMove(pieces, fromSq, toSq) {
+  const moving = pieceAt(pieces, fromSq);
+  if (!moving) return null;
+  const next = pieces.filter((p) => p.sq !== toSq).map((p) => (p.id === moving.id ? { ...p, sq: toSq } : { ...p }));
+  return next;
+}
+
+function whiteLegalMoves(pieces, piece) {
+  const out = [];
+  for (const to of pseudoMoves(pieces, piece)) {
+    const next = simulateMove(pieces, piece.sq, to);
+    const wk = next.find((p) => p.color === 'w' && p.type === 'k');
+    if (wk && isSquareAttacked(next, wk.sq, 'b')) continue;
+    out.push(to);
+  }
+  return out;
+}
+
+function isCheckmate(pieces) {
+  const bk = pieces.find((p) => p.color === 'b' && p.type === 'k');
+  if (!bk) return false;
+  if (!isSquareAttacked(pieces, bk.sq, 'w')) return false;
+  // any legal black move?
+  for (const p of pieces) {
+    if (p.color !== 'b') continue;
+    for (const to of pseudoMoves(pieces, p)) {
+      const next = simulateMove(pieces, p.sq, to);
+      const k = next.find((q) => q.color === 'b' && q.type === 'k');
+      if (k && !isSquareAttacked(next, k.sq, 'w')) return false;
+    }
+  }
+  return true;
+}
+
+const CHESS_INITIAL = [
+  { id: 'wk', type: 'k', color: 'w', sq: 'f6' },
+  { id: 'wq', type: 'q', color: 'w', sq: 'e7' },
+  { id: 'bk', type: 'k', color: 'b', sq: 'h8' },
+  { id: 'bp1', type: 'p', color: 'b', sq: 'g7' },
+  { id: 'bp2', type: 'p', color: 'b', sq: 'h7' },
+];
+
+const DOMINO_PIPS = {
+  0: [],
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
+
+function dominoHalfHTML(n) {
+  const on = DOMINO_PIPS[n] || [];
+  let cells = '';
+  for (let i = 0; i < 9; i++) cells += `<i class="${on.includes(i) ? 'on' : ''}"></i>`;
+  return `<span class="dom-half">${cells}</span>`;
+}
+function dominoTileHTML(a, b, { button = true, attr = '', extraClass = '' } = {}) {
+  const inner = `<span class="domino-inner">${dominoHalfHTML(a)}<span class="dom-divider"></span>${dominoHalfHTML(b)}</span>`;
+  if (button) return `<button class="domino-tile ${extraClass}" type="button" ${attr}>${inner}</button>`;
+  return `<div class="domino-tile static ${extraClass}">${inner}</div>`;
+}
+
+export class BoardMini extends MiniBase {
+  constructor(game) {
+    super(game, 'board');
+    this.game = game;
+    this.progress = game.progress;
+    // chess state
+    this.chess = {
+      pieces: clonePieces(CHESS_INITIAL),
+      selected: null,
+      legal: [],
+      hint: [],
+      solved: Boolean(this.progress.chess),
+      message: '',
+      messageType: '',
+    };
+    if (this.chess.solved) {
+      // show a neat mating pattern until the player chooses to replay
+      this.chess.pieces = simulateMove(CHESS_INITIAL, 'e7', 'e8');
+    }
+    // domino state
+    this.domino = {
+      chain: [[6, 3]],
+      hand: [
+        { id: 'd1', a: 3, b: 4 },
+        { id: 'd2', a: 4, b: 1 },
+        { id: 'd3', a: 2, b: 5 },
+        { id: 'd4', a: 6, b: 1 },
+      ],
+      placed: 0,
+      solved: false,
+      message: '',
+      messageType: '',
+    };
+    if (this.progress.domino) {
+      this.domino.chain = [
+        [6, 3],
+        [3, 4],
+        [4, 1],
+      ];
+      this.domino.hand = [
+        { id: 'd3', a: 2, b: 5 },
+        { id: 'd4', a: 6, b: 1 },
+      ];
+      this.domino.placed = 2;
+      this.domino.solved = true;
+    }
+    this.tab = !this.chess.solved ? 'chess' : !this.domino.solved ? 'domino' : 'chess';
+    this.el.innerHTML = [
+      '<div class="mini-backdrop">',
+      '  <div class="mini-card board-card">',
+      '    <button class="mini-close" type="button" data-close-mini aria-label="Закрыть">×</button>',
+      '    <div class="board-head">',
+      '      <div>',
+      '        <div class="mini-kicker">стол у дома №11 · под навесом</div>',
+      '        <h2 class="mini-title">Настолки на Луговой</h2>',
+      '      </div>',
+      '      <div class="board-total" id="board-total">0 / 2</div>',
+      '    </div>',
+      '    <div class="board-tabs" role="tablist">',
+      '      <button class="board-tab" type="button" data-tab="chess" role="tab"><span>♞</span> Шахматы <em id="chess-tab-state"></em></button>',
+      '      <button class="board-tab" type="button" data-tab="domino" role="tab"><span>🎲</span> Домино <em id="domino-tab-state"></em></button>',
+      '    </div>',
+      '    <div class="board-panel" id="panel-chess">',
+      '      <div class="chess-wrap">',
+      '        <div class="chess-board" id="chess-board" aria-label="Шахматная доска"></div>',
+      '        <div class="chess-side">',
+      '          <div class="chess-badge">МАТ В ОДИН ХОД</div>',
+      '          <p class="board-lead">Ход белых. Поставь мат чёрному королю — и партия твоя.</p>',
+      '          <div class="turn-line"><span class="turn-dot"></span> Ходят белые</div>',
+      '          <div class="board-feedback" id="chess-feedback" aria-live="polite"></div>',
+      '          <div class="chess-actions">',
+      '            <button class="btn ghost compact" type="button" data-chess-hint>Подсказка</button>',
+      '            <button class="btn ghost compact" type="button" data-chess-reset>Ещё раз</button>',
+      '          </div>',
+      '          <p class="board-small">Сначала выбери белую фигуру, потом клетку для хода. Подсвеченные клетки — допустимые ходы.</p>',
+      '        </div>',
+      '      </div>',
+      '    </div>',
+      '    <div class="board-panel" id="panel-domino" hidden>',
+      '      <div class="domino-wrap">',
+      '        <div class="domino-info">',
+      '          <div class="chess-badge">ДОМИНО · ЦЕПОЧКА</div>',
+      '          <p class="board-lead">Приставляй костяшку к одному из открытых концов. Сложи два хода — и цепочка готова.</p>',
+      '        </div>',
+      '        <div class="domino-chain" id="domino-chain"></div>',
+      '        <div class="domino-ends" id="domino-ends"></div>',
+      '        <div class="domino-hand-label">Твои костяшки:</div>',
+      '        <div class="domino-hand" id="domino-hand"></div>',
+      '        <div class="board-feedback" id="domino-feedback" aria-live="polite"></div>',
+      '        <div class="domino-actions"><button class="btn ghost compact" type="button" data-domino-reset>Разложить заново</button></div>',
+      '      </div>',
+      '    </div>',
+      '  </div>',
+      '</div>',
+    ].join('\n');
+    this.chessBoardEl = this.el.querySelector('#chess-board');
+    this.chessFeedbackEl = this.el.querySelector('#chess-feedback');
+    this.hintBtn = this.el.querySelector('[data-chess-hint]');
+    this.dominoChainEl = this.el.querySelector('#domino-chain');
+    this.dominoHandEl = this.el.querySelector('#domino-hand');
+    this.dominoEndsEl = this.el.querySelector('#domino-ends');
+    this.dominoFeedbackEl = this.el.querySelector('#domino-feedback');
+    this.el.querySelector('[data-close-mini]')?.addEventListener('click', () => this.close());
+    this.el.addEventListener('click', (e) => this.onClick(e));
+    this.switchTab(this.tab);
+    game.audio.sfx('modal');
+  }
+
+  onClick(e) {
+    const tab = e.target.closest('[data-tab]');
+    if (tab) {
+      this.switchTab(tab.dataset.tab);
+      this.game.audio.sfx('click');
+      return;
+    }
+    if (e.target.closest('[data-chess-hint]')) {
+      this.showHint();
+      return;
+    }
+    if (e.target.closest('[data-chess-reset]')) {
+      this.resetChess();
+      return;
+    }
+    const sq = e.target.closest('[data-sq]');
+    if (sq) {
+      this.onSquareClick(sq.dataset.sq);
+      return;
+    }
+    if (e.target.closest('[data-domino-reset]')) {
+      this.resetDomino();
+      return;
+    }
+    const tile = e.target.closest('[data-domino-tile]');
+    if (tile) this.onDominoClick(tile.dataset.dominoTile);
+  }
+
+  switchTab(tab) {
+    this.tab = tab;
+    this.el.querySelectorAll('.board-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    this.el.querySelector('#panel-chess').hidden = tab !== 'chess';
+    this.el.querySelector('#panel-domino').hidden = tab !== 'domino';
+    this.renderChess();
+    this.renderDomino();
+  }
+
+  setChessFeedback(text, kind = '') {
+    this.chess.message = text;
+    this.chess.messageType = kind;
+    this.chessFeedbackEl.textContent = text;
+    this.chessFeedbackEl.className = `board-feedback ${kind ? 'show ' + kind : ''}`;
+  }
+
+  renderChess() {
+    const st = this.chess;
+    const hintSet = new Set(st.hint);
+    const legalSet = new Set(st.legal);
+    let html = '';
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const sq = sqOf(r, c);
+        const piece = pieceAt(st.pieces, sq);
+        const isSel = st.selected === sq;
+        const cls = ['chess-sq', (r + c) % 2 === 0 ? 'light' : 'dark'];
+        if (isSel) cls.push('selected');
+        if (legalSet.has(sq)) cls.push('target');
+        if (hintSet.has(sq)) cls.push('mate-hint');
+        const coord = `${r === 7 ? `<i class="sq-file">${CHESS_FILES[c]}</i>` : ''}${c === 0 ? `<i class="sq-rank">${8 - r}</i>` : ''}`;
+        const pieceHtml = piece
+          ? `<span class="chess-piece ${piece.color} ${piece.type}" aria-label="${piece.color === 'w' ? 'белая' : 'чёрная'} ${piece.type === 'q' ? 'ферзь' : piece.type === 'k' ? 'король' : 'пешка'}">${CHESS_GLYPHS[piece.type]}</span>`
+          : '';
+        html += `<button type="button" class="chess-sq ${cls.slice(1).join(' ')}" data-sq="${sq}" aria-label="Клетка ${sq}">${coord}${pieceHtml}</button>`;
+      }
+    }
+    this.chessBoardEl.innerHTML = html;
+    this.chessFeedbackEl.textContent = st.message;
+    this.chessFeedbackEl.className = `board-feedback ${st.message ? 'show ' + st.messageType : ''}`;
+    this.hintBtn.disabled = st.solved;
+    this.el.querySelector('#panel-chess').classList.toggle('solved', st.solved);
+    this.el.querySelector('#chess-tab-state').textContent = this.progress.chess ? 'решено' : '';
+    this.el.querySelector('#chess-tab-state').className = this.progress.chess ? 'tab-state done' : 'tab-state';
+    this.updateTotal();
+  }
+
+  onSquareClick(sq) {
+    const st = this.chess;
+    if (st.solved) {
+      this.setChessFeedback('Мат уже записан в дневник. Нажми «Ещё раз», если хочется повторить.', 'info');
+      return;
+    }
+    const piece = pieceAt(st.pieces, sq);
+    if (st.selected) {
+      if (st.legal.includes(sq)) {
+        const from = st.selected;
+        const moving = pieceAt(st.pieces, from);
+        const next = simulateMove(st.pieces, from, sq);
+        if (isCheckmate(next)) {
+          st.pieces = next;
+          st.selected = null;
+          st.legal = [];
+          st.hint = [];
+          st.solved = true;
+          const notation = `${CHESS_GLYPHS[moving.type]}${moving.type === 'q' ? 'd' : 'k'}${sq}`;
+          const wasSolved = this.progress.chess;
+          this.progress.chess = true;
+          this.setChessFeedback(`МАТ! ${sq} — блестящий ход. Чёрному королю некуда идти.`, 'success');
+          this.game.audio.sfx(wasSolved ? 'goal' : 'win');
+          if (!wasSolved) {
+            this.game.addVibe(120);
+            this.game.ui.toast({ icon: '♞', title: 'Мат в один ход!', text: '+120 вайба · шахматная задача решена' });
+          }
+          this.game.progressChanged();
+          this.renderChess();
+          this.renderDomino();
+        } else {
+          // not mate — do not commit the move; reset selection
+          st.selected = null;
+          st.legal = [];
+          st.hint = [];
+          const checked = isSquareAttacked(next, next.find((p) => p.id === 'bk').sq, 'w');
+          this.setChessFeedback(checked ? 'Шах — но не мат! У короля есть ответ. Попробуй другой ход.' : 'Пока не мат. Подумай, куда поставить ферзя, чтобы королю некуда было деться.', 'wrong');
+          this.game.audio.sfx('wrong');
+          this.renderChess();
+        }
+        return;
+      }
+      if (piece && piece.color === 'w') {
+        this.selectPiece(piece);
+        return;
+      }
+      st.selected = null;
+      st.legal = [];
+      this.setChessFeedback('Так эта фигура не ходит.', 'wrong');
+      this.renderChess();
+      return;
+    }
+    if (piece && piece.color === 'w') {
+      this.selectPiece(piece);
+    } else if (piece && piece.color === 'b') {
+      this.setChessFeedback('Чёрные ждут твоего мата. Выбери белую фигуру.', 'info');
+      this.renderChess();
+    }
+  }
+
+  selectPiece(piece) {
+    const st = this.chess;
+    st.selected = piece.sq;
+    st.legal = whiteLegalMoves(st.pieces, piece);
+    st.hint = [];
+    this.setChessFeedback(
+      piece.type === 'q' ? 'Ферзь выбран. Куда поставишь мат?' : 'Король выбран. Осторожно, он не любит далёких прогулок.',
+      'info',
+    );
+    this.game.audio.sfx('tick');
+    this.renderChess();
+  }
+
+  showHint() {
+    const st = this.chess;
+    if (st.solved) return;
+    const hints = [];
+    for (const piece of st.pieces.filter((p) => p.color === 'w')) {
+      for (const to of whiteLegalMoves(st.pieces, piece)) {
+        const next = simulateMove(st.pieces, piece.sq, to);
+        if (isCheckmate(next)) hints.push(to);
+      }
+    }
+    st.hint = [...new Set(hints)];
+    st.selected = null;
+    st.legal = [];
+    this.setChessFeedback(
+      st.hint.length ? 'Подсказка: звёздочкой отмечены поля, с которых ферзь ставит мат.' : 'Хм, подсказка не нашлась — попробуй ещё раз.',
+      'info',
+    );
+    this.game.audio.sfx('click');
+    this.renderChess();
+  }
+
+  resetChess() {
+    const st = this.chess;
+    st.pieces = clonePieces(CHESS_INITIAL);
+    st.selected = null;
+    st.legal = [];
+    st.hint = [];
+    st.solved = false;
+    st.message = this.progress.chess
+      ? 'Мат уже в дневнике. Можно повторить задачу для удовольствия.'
+      : 'Ход белых. Найди мат в один ход.';
+    st.messageType = 'info';
+    this.game.audio.sfx('click');
+    this.renderChess();
+  }
+
+  updateTotal() {
+    const n = (this.progress.chess ? 1 : 0) + (this.progress.domino ? 1 : 0);
+    this.el.querySelector('#board-total').textContent = `${n} / 2`;
+    this.el.querySelector('#domino-tab-state').textContent = this.progress.domino ? 'сложено' : '';
+    this.el.querySelector('#domino-tab-state').className = this.progress.domino ? 'tab-state done' : 'tab-state';
+  }
+
+  renderDomino() {
+    const st = this.domino;
+    this.dominoChainEl.innerHTML = st.chain.map(([a, b]) => dominoTileHTML(a, b, { button: false })).join('<span class="dom-chain-join">·</span>');
+    const left = st.chain[0][0];
+    const right = st.chain[st.chain.length - 1][1];
+    this.dominoEndsEl.innerHTML = `Открытые концы: <b>${left}</b> и <b>${right}</b>${st.solved ? ' <span class="dom-crown">✓ цепочка сложена!</span>' : ''}`;
+    this.dominoHandEl.innerHTML = st.hand
+      .map((t) => dominoTileHTML(t.a, t.b, { attr: `data-domino-tile="${t.id}" aria-label="Домино ${t.a} и ${t.b}"` }))
+      .join('');
+    if (st.solved) this.dominoHandEl.classList.add('solved');
+    else this.dominoHandEl.classList.remove('solved');
+    this.dominoFeedbackEl.textContent = st.message;
+    this.dominoFeedbackEl.className = `board-feedback ${st.message ? 'show ' + st.messageType : ''}`;
+    this.updateTotal();
+  }
+
+  onDominoClick(id) {
+    const st = this.domino;
+    if (st.solved) {
+      st.message = 'Цепочка уже сложена! Нажми «Разложить заново», если хочется повторить.';
+      st.messageType = 'info';
+      this.renderDomino();
+      return;
+    }
+    const tile = st.hand.find((t) => t.id === id);
+    if (!tile) return;
+    const left = st.chain[0][0];
+    const right = st.chain[st.chain.length - 1][1];
+    const matchR = tile.a === right || tile.b === right;
+    const matchL = tile.a === left || tile.b === left;
+    if (!matchR && !matchL) {
+      st.message = `Не подходит: открытые концы — ${left} и ${right}.`;
+      st.messageType = 'wrong';
+      this.game.audio.sfx('wrong');
+      this.renderDomino();
+      const btn = this.dominoHandEl.querySelector(`[data-domino-tile="${id}"]`);
+      if (btn) {
+        btn.classList.add('wrong');
+        setTimeout(() => btn.classList.remove('wrong'), 500);
+      }
+      return;
+    }
+    st.hand = st.hand.filter((t) => t.id !== id);
+    if (matchR) {
+      st.chain.push(tile.a === right ? [tile.a, tile.b] : [tile.b, tile.a]);
+    } else {
+      st.chain.unshift(tile.b === left ? [tile.a, tile.b] : [tile.b, tile.a]);
+    }
+    st.placed++;
+    this.game.audio.sfx('tick');
+    if (st.placed >= 2) {
+      st.solved = true;
+      const wasSolved = this.progress.domino;
+      this.progress.domino = true;
+      st.message = 'Домино! Цепочка сходится — красиво пристроил.';
+      st.messageType = 'success';
+      this.game.audio.sfx(wasSolved ? 'goal' : 'win');
+      if (!wasSolved) {
+        this.game.addVibe(120);
+        this.game.ui.toast({ icon: '🎲', title: 'Домино сложено!', text: '+120 вайба · настольный уголок у дома №11' });
+      }
+      this.game.progressChanged();
+    } else {
+      st.message = `Есть! Теперь открыты ${st.chain[0][0]} и ${st.chain[st.chain.length - 1][1]}. Сделай ещё один ход.`;
+      st.messageType = 'info';
+    }
+    this.renderDomino();
+  }
+
+  resetDomino() {
+    const st = this.domino;
+    st.chain = [[6, 3]];
+    st.hand = [
+      { id: 'd1', a: 3, b: 4 },
+      { id: 'd2', a: 4, b: 1 },
+      { id: 'd3', a: 2, b: 5 },
+      { id: 'd4', a: 6, b: 1 },
+    ];
+    st.placed = 0;
+    st.solved = false;
+    st.message = this.progress.domino
+      ? 'Домино уже в дневнике. Можно повторить для удовольствия.'
+      : 'Начни с костяшки, которая подходит к 6 или 3.';
+    st.messageType = 'info';
+    this.game.audio.sfx('click');
+    this.renderDomino();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Street football: aim, power, shoot — keeper dives
+// ---------------------------------------------------------------------------
+export class FootballMini extends MiniBase {
+  constructor(game) {
+    super(game, 'football');
+    this.game = game;
+    this.progress = game.progress;
+    const fb = game.world.football;
+    this.goalX = fb.goalX;
+    this.goalZ = fb.goalZ;
+    this.goalW = fb.goalWidth;
+    this.goalH = fb.goalHeight;
+    this.ball = fb.ball;
+    this.ballHome = fb.ballHome;
+    this.keeper = fb.keeper;
+    this.keeperBaseX = this.goalX;
+    this.keeperBaseZ = fb.goalZ + 0.34;
+    this.maxShots = 3;
+    this.needed = 2;
+    this.shots = 0;
+    this.goals = 0;
+    this.shotResults = [];
+    this.phase = 'aim';
+    this.phaseT = 0;
+    this.aimNorm = 0;
+    this.aimX = this.goalX;
+    this.power = 0.1;
+    this.keeperTarget = this.goalX;
+    this.keeperSide = 0;
+    this.outcome = null;
+    this.ballVel = new THREE.Vector3();
+    this.gravity = 13.5;
+    this.finished = false;
+    this.feedback = '';
+    this.feedbackKind = '';
+    this.keeper.userData.busy = true;
+    this.keeper.position.set(this.keeperBaseX, 0, this.keeperBaseZ);
+    this.keeper.rotation.set(0, 0, 0);
+    this._savedVisible = game.characters.map((c) => c.root.visible);
+    game.characters.forEach((c) => {
+      c.root.visible = false;
+    });
+    this.resetBall();
+
+    // 3D aim marker hovering in front of the goal
+    this.aimMarker = new THREE.Group();
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.27, 0.045, 8, 26),
+      new THREE.MeshBasicMaterial({ color: '#ffe58a', transparent: true, opacity: 0.96, depthTest: false }),
+    );
+    ring.renderOrder = 20;
+    this.aimMarker.add(ring);
+    const dot = new THREE.Mesh(
+      new THREE.CircleGeometry(0.055, 16),
+      new THREE.MeshBasicMaterial({ color: '#fff7d6', transparent: true, opacity: 0.95, depthTest: false }),
+    );
+    dot.renderOrder = 21;
+    dot.position.z = 0.01;
+    this.aimMarker.add(dot);
+    this.aimMarker.position.set(this.goalX, 0.98, this.goalZ + 0.13);
+    game.scene.add(this.aimMarker);
+
+    this.el.innerHTML = [
+      '<div class="fb-hud">',
+      '  <div class="fb-top">',
+      '    <div class="fb-brand"><span class="fb-icon">⚽</span><div><b>ФУТБОЛ НА ЛУГОВОЙ</b><small>три удара · нужно два гола</small></div></div>',
+      '    <div class="fb-score"><span class="fb-goals" id="fb-goals">0</span><span class="fb-score-sep">/</span><span class="fb-shots" id="fb-shots">0</span><small>голов / ударов</small><div class="fb-dots" id="fb-dots"></div></div>',
+      '    <button class="fb-esc" type="button" data-fb-close aria-label="Выйти с поля">выход <kbd>Esc</kbd></button>',
+      '  </div>',
+      '  <div class="fb-feedback" id="fb-feedback" aria-live="polite"></div>',
+      '  <div class="fb-bars" id="fb-bars">',
+      '    <div class="fb-meter" id="fb-meter-aim">',
+      '      <div class="fb-meter-head"><span>ПРИЦЕЛ</span><small>влево-вправо</small></div>',
+      '      <div class="fb-meter-track"><div class="fb-meter-goal"></div><div class="fb-meter-pointer" id="fb-aim-pointer"></div></div>',
+      '    </div>',
+      '    <div class="fb-meter" id="fb-meter-power">',
+      '      <div class="fb-meter-head"><span>СИЛА УДАРА</span><small>жми в зелёной зоне</small></div>',
+      '      <div class="fb-meter-track"><div class="fb-meter-sweet"></div><div class="fb-meter-pointer" id="fb-power-pointer"></div></div>',
+      '    </div>',
+      '    <button class="btn primary fb-action" id="fb-action" type="button">ЗАФИКСИРОВАТЬ ПРИЦЕЛ <kbd>Пробел</kbd></button>',
+      '  </div>',
+      '  <div class="fb-hint">Наведи прицел на угол ворот, затем поймай силу в зелёной зоне. Вратарь выберет сторону — не повезёт, так не повезёт!</div>',
+      '  <div class="fb-summary" id="fb-summary" hidden></div>',
+      '</div>',
+    ].join('\n');
+    this.goalsEl = this.el.querySelector('#fb-goals');
+    this.shotsEl = this.el.querySelector('#fb-shots');
+    this.dotsEl = this.el.querySelector('#fb-dots');
+    this.feedbackEl = this.el.querySelector('#fb-feedback');
+    this.aimMeter = this.el.querySelector('#fb-meter-aim');
+    this.powerMeter = this.el.querySelector('#fb-meter-power');
+    this.aimPointer = this.el.querySelector('#fb-aim-pointer');
+    this.powerPointer = this.el.querySelector('#fb-power-pointer');
+    this.actionBtn = this.el.querySelector('#fb-action');
+    this.summaryEl = this.el.querySelector('#fb-summary');
+    this.actionBtn.addEventListener('click', () => this.advance());
+    this.el.querySelector('[data-fb-close]')?.addEventListener('click', () => this.close());
+    this.summaryEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-fb-again]')) this.restart();
+      if (e.target.closest('[data-fb-done]')) this.close();
+    });
+    this.updateDots();
+    this.refreshMeters();
+    game.audio.sfx('whistle');
+  }
+
+  resetBall() {
+    this.ball.position.copy(this.ballHome);
+    this.ball.rotation.set(0, 0, 0);
+    this.ball.scale.setScalar(1);
+  }
+
+  resetKeeper() {
+    const k = this.keeper;
+    k.position.set(this.keeperBaseX, 0, this.keeperBaseZ);
+    k.rotation.set(0, 0, 0);
+    k.userData.body.position.y = 0;
+    k.userData.armL.rotation.set(0, 0, -0.2);
+    k.userData.armR.rotation.set(0, 0, 0.2);
+    k.userData.foreL.rotation.x = -0.35;
+    k.userData.foreR.rotation.x = -0.35;
+  }
+
+  getCamera() {
+    const shift = this.phase === 'result' && this.outcome === 'goal' ? -0.35 : 0;
+    return {
+      pos: new THREE.Vector3(this.goalX + 0.35, 2.95, 60.35 + shift),
+      target: new THREE.Vector3(this.goalX, 1.05, this.goalZ + 1.55),
+      fov: 46,
+    };
+  }
+
+  setFeedback(text, kind) {
+    this.feedback = text;
+    this.feedbackKind = kind || '';
+    this.feedbackEl.textContent = text;
+    this.feedbackEl.className = `fb-feedback ${text ? 'show' : ''} ${kind || ''}`;
+  }
+
+  updateDots() {
+    let d = '';
+    for (let i = 0; i < this.maxShots; i++) {
+      let cls = '';
+      if (i < this.shots) cls = this.shotResults[i] === 'goal' ? 'goal' : 'miss';
+      d += `<i class="${cls}"></i>`;
+    }
+    this.dotsEl.innerHTML = d;
+    this.goalsEl.textContent = String(this.goals);
+    this.shotsEl.textContent = String(this.shots);
+  }
+
+  refreshMeters() {
+    const isAim = this.phase === 'aim';
+    const isPower = this.phase === 'power';
+    this.aimMeter.classList.toggle('active', isAim);
+    this.powerMeter.classList.toggle('active', isPower);
+    this.aimPointer.style.left = `${50 + this.aimNorm * 44}%`;
+    this.powerPointer.style.left = `${Math.min(98, Math.max(2, this.power * 100))}%`;
+    if (this.finished) {
+      this.actionBtn.disabled = true;
+      this.actionBtn.innerHTML = 'МАТЧ ЗАВЕРШЁН';
+    } else if (isAim) {
+      this.actionBtn.disabled = false;
+      this.actionBtn.innerHTML = 'ЗАФИКСИРОВАТЬ ПРИЦЕЛ <kbd>Пробел</kbd>';
+    } else if (isPower) {
+      this.actionBtn.disabled = false;
+      this.actionBtn.innerHTML = 'УДАРИТЬ! <kbd>Пробел</kbd>';
+    } else if (this.phase === 'flight') {
+      this.actionBtn.disabled = true;
+      this.actionBtn.innerHTML = 'МЯЧ В ИГРЕ…';
+    } else if (this.phase === 'result') {
+      this.actionBtn.disabled = true;
+      this.actionBtn.innerHTML = 'СЕКУНДУ…';
+    }
+  }
+
+  onKeyDown(e) {
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
+      e.preventDefault();
+      if (this.phase === 'done') {
+        if (e.code === 'Space' || e.code === 'Enter') this.close();
+      } else {
+        this.advance();
+      }
+    }
+    if (e.code === 'KeyR' && this.phase === 'done') this.restart();
+  }
+
+  advance() {
+    if (this.phase === 'aim') {
+      this.aimX = this.goalX + this.aimNorm * (this.goalW / 2 - 0.55);
+      this.phase = 'power';
+      this.phaseT = 0;
+      this.power = 0.1;
+      const roll = Math.random();
+      const off = roll < 0.35 ? -1.48 : roll < 0.7 ? 1.48 : 0;
+      this.keeperTarget = this.goalX + off;
+      this.keeperSide = Math.sign(off);
+      this.setFeedback('', '');
+      this.game.audio.sfx('tick');
+      this.refreshMeters();
+    } else if (this.phase === 'power') {
+      this.kick();
+    }
+  }
+
+  kick() {
+    const power = this.power;
+    const aimX = this.aimX;
+    this.game.audio.sfx('kickHit');
+    this.ball.position.copy(this.ballHome);
+    let outcome;
+    if (power < 0.3) outcome = 'weak';
+    else if (Math.abs(aimX - this.keeperTarget) <= 0.96) outcome = 'save';
+    else outcome = 'goal';
+    this.outcome = outcome;
+    const G = this.gravity;
+    const T = outcome === 'weak' ? 1.05 : 0.75 - 0.21 * power;
+    const ball = this.ball;
+    const targetZ = outcome === 'weak' ? this.goalZ + 3.6 : this.goalZ + 0.1;
+    const targetY = outcome === 'weak' ? 0.52 : 1.08 + (power - 0.5) * 0.25;
+    const vz = (targetZ - ball.position.z) / T;
+    const vx = ((aimX - ball.position.x) / T) * (outcome === 'weak' ? 0.78 : 1);
+    const vy = (targetY - ball.position.y + 0.5 * G * T * T) / T;
+    this.ballVel.set(vx, vy, vz);
+    this.phase = 'flight';
+    this.phaseT = 0;
+    this.aimMarker.visible = false;
+    this.setFeedback('', '');
+    this.refreshMeters();
+  }
+
+  resolveShot() {
+    if (this.phase !== 'flight') return;
+    const outcome = this.outcome;
+    this.phase = 'result';
+    this.phaseT = 0;
+    this.shotResults = this.shotResults || [];
+    this.shotResults[this.shots] = outcome;
+    this.shots++;
+    if (outcome === 'goal') this.goals++;
+    this.game.audio.sfx(outcome === 'goal' ? 'goal' : outcome === 'save' ? 'save' : 'wrong');
+    if (outcome === 'goal') {
+      this.setFeedback('ГОЛ!', 'goal');
+      this.game.characters.forEach((c) => c.celebrate(1.6));
+    } else if (outcome === 'save') {
+      this.setFeedback('ВРАТАРЬ ВЗЯЛ!', 'save');
+    } else {
+      this.setFeedback('НЕ ХВАТИЛО СИЛЫ', 'weak');
+    }
+    this.updateDots();
+    this.refreshMeters();
+  }
+
+  finish(win) {
+    this.phase = 'done';
+    this.finished = true;
+    this.aimMarker.visible = false;
+    this.el.classList.add('done');
+    this.setFeedback('', '');
+    const firstWin = win && !this.progress.football.done;
+    if (win) {
+      this.progress.football.done = true;
+      this.game.addVibe(firstWin ? 200 : 40);
+      this.game.audio.sfx('win');
+      if (firstWin) {
+        this.game.ui.toast({ icon: '⚽', title: 'Победа на Луговой!', text: '+200 вайба · двор помнит героев' });
+      }
+    } else {
+      this.game.audio.sfx('lose');
+    }
+    this.summaryEl.hidden = false;
+    this.summaryEl.innerHTML = [
+      '<div class="fb-summary-card">',
+      `  <div class="fb-summary-icon">${win ? '🏆' : '🥲'}</div>`,
+      '  <div class="mini-kicker">футбол на Луговой · дом №4</div>',
+      `  <h3>${win ? 'ПОБЕДА НА ЛУГОВОЙ!' : 'ПОЧТИ ПОЛУЧИЛОСЬ'}</h3>`,
+      `  <p class="fb-summary-score"><b>${this.goals}</b> из ${this.maxShots} ${win ? '— вратарь повержен!' : '— вратарь оказался хитрее.'}</p>`,
+      `  <p class="fb-summary-note">${win ? (firstWin ? 'Дом №4 ликует. Мяч — в сетке, вайб — в кармане.' : 'Ещё одна красивая победа на улице Луговой.') : 'Ничего, на Луговой всегда есть второй тайм. Попробуй ещё раз — цели в угол и бей сильнее.'}</p>`,
+      '  <div class="fb-summary-actions">',
+      '    <button class="btn ghost" type="button" data-fb-again>Сыграть ещё раз <kbd>R</kbd></button>',
+      '    <button class="btn primary" type="button" data-fb-done>На Луговую <kbd>Пробел</kbd></button>',
+      '  </div>',
+      '</div>',
+    ].join('');
+    this.refreshMeters();
+    this.game.progressChanged();
+  }
+
+  restart() {
+    this.shots = 0;
+    this.goals = 0;
+    this.shotResults = [];
+    this.outcome = null;
+    this.finished = false;
+    this.el.classList.remove('done');
+    this.phase = 'aim';
+    this.phaseT = 0;
+    this.aimNorm = 0;
+    this.power = 0.1;
+    this.keeperTarget = this.goalX;
+    this.keeperSide = 0;
+    this.summaryEl.hidden = true;
+    this.summaryEl.innerHTML = '';
+    this.aimMarker.visible = true;
+    this.resetBall();
+    this.resetKeeper();
+    this.setFeedback('', '');
+    this.updateDots();
+    this.refreshMeters();
+    this.game.audio.sfx('whistle');
+  }
+
+  update(dt) {
+    this.phaseT += dt;
+    if (this.phase === 'aim') {
+      this.aimNorm = Math.sin(this.phaseT * 2.45);
+      const x = this.goalX + this.aimNorm * (this.goalW / 2 - 0.55);
+      this.aimMarker.position.x = x;
+      this.aimMarker.position.y = 0.98 + Math.sin(this.phaseT * 5.2) * 0.025;
+      this.aimMarker.rotation.z = this.phaseT * 0.7;
+      this.power = 0.1;
+      this.aimPointer.style.left = `${50 + this.aimNorm * 44}%`;
+      this.powerPointer.style.left = '2%';
+      this.updateKeeperIdle(dt);
+    } else if (this.phase === 'power') {
+      this.power = 0.1 + 0.9 * (0.5 - 0.5 * Math.cos(this.phaseT * 4.7));
+      this.powerPointer.style.left = `${this.power * 100}%`;
+      this.powerMeter.classList.toggle('sweet', this.power >= 0.38 && this.power <= 0.9);
+      this.updateKeeperApproach(dt);
+    } else if (this.phase === 'flight') {
+      this.updateKeeperDive(dt);
+      const b = this.ball;
+      this.ballVel.y -= this.gravity * dt;
+      b.position.addScaledVector(this.ballVel, dt);
+      b.rotation.x -= Math.abs(this.ballVel.z) * dt / 0.17;
+      b.rotation.z += this.ballVel.x * dt / 0.17;
+      const landed = b.position.y <= 0.18 && this.ballVel.y < 0;
+      if (this.outcome === 'goal' && b.position.z <= this.goalZ + 0.08) {
+        b.position.z = this.goalZ + 0.08;
+        this.resolveShot();
+      } else if (this.outcome === 'save' && b.position.z <= this.keeperBaseZ + 0.3) {
+        b.position.z = this.keeperBaseZ + 0.3;
+        this.resolveShot();
+      } else if ((this.outcome === 'weak' && (landed || this.phaseT > 1.5)) || this.phaseT > 2.2) {
+        if (landed) b.position.y = 0.18;
+        this.resolveShot();
+      }
+    } else if (this.phase === 'result') {
+      this.updateKeeperDive(dt);
+      if (this.phaseT >= 1.65) {
+        if (this.goals >= this.needed || this.shots >= this.maxShots) {
+          this.finish(this.goals >= this.needed);
+        } else {
+          this.resetForNextShot();
+        }
+      }
+    } else if (this.phase === 'done') {
+      this.updateKeeperIdle(dt);
+    }
+  }
+
+  resetForNextShot() {
+    this.phase = 'aim';
+    this.phaseT = 0;
+    this.aimNorm = 0;
+    this.power = 0.1;
+    this.outcome = null;
+    this.keeperTarget = this.goalX;
+    this.keeperSide = 0;
+    this.resetBall();
+    this.resetKeeper();
+    this.aimMarker.visible = true;
+    this.aimMarker.position.x = this.goalX;
+    this.setFeedback('', '');
+    this.refreshMeters();
+  }
+
+  updateKeeperIdle(dt) {
+    const k = this.keeper;
+    const t = this.phaseT;
+    k.position.x = this.keeperBaseX + Math.sin(t * 1.7) * 0.12;
+    k.position.y = Math.abs(Math.sin(t * 2.1)) * 0.025;
+    k.rotation.set(0, Math.sin(t * 0.9) * 0.08, 0);
+    k.userData.body.position.y = 0;
+    k.userData.armL.rotation.set(0, 0, -0.98 + Math.sin(t * 2.4) * 0.1);
+    k.userData.armR.rotation.set(0, 0, 0.98 - Math.sin(t * 2.4) * 0.1);
+    k.userData.foreL.rotation.x = -0.55;
+    k.userData.foreR.rotation.x = -0.55;
+    for (const legKey of ['legL', 'legR']) {
+      k.userData[legKey].rotation.x = 0;
+    }
+  }
+
+  updateKeeperApproach(dt) {
+    const k = this.keeper;
+    const p = ease(this.phaseT / 0.3);
+    k.position.x = this.keeperBaseX + (this.keeperTarget - this.keeperBaseX) * p;
+    k.position.y = -0.045 * p;
+    k.rotation.z = this.keeperSide * -0.2 * p;
+    k.userData.body.position.y = -0.045;
+    k.userData.armL.rotation.set(0, 0, -0.98 - 0.22 * p);
+    k.userData.armR.rotation.set(0, 0, 0.98 + 0.22 * p);
+    k.userData.foreL.rotation.x = -0.6;
+    k.userData.foreR.rotation.x = -0.6;
+  }
+
+  updateKeeperDive(dt) {
+    const k = this.keeper;
+    const p = ease(this.phaseT / 0.28);
+    k.position.x = this.keeperBaseX + (this.keeperTarget - this.keeperBaseX) * Math.min(1, 0.5 + p * 0.5 + 0.1 * p);
+    // stay on the side the keeper chose
+    k.position.x = this.keeperTarget + (this.keeperTarget - this.keeperBaseX === 0 ? 0 : this.keeperSide * 0.1 * p);
+    k.position.y = -0.07 * p + Math.abs(Math.sin(Math.min(1, this.phaseT / 0.5) * Math.PI)) * 0.28;
+    k.rotation.z = this.keeperSide * -0.95 * p;
+    k.rotation.x = this.keeperSide ? 0.28 * p : 0;
+    k.userData.body.position.y = -0.05;
+    const arm = this.keeperSide === 0 ? 1.48 : 2.32;
+    k.userData.armL.rotation.set(0, 0, -arm * p - 0.2 * (1 - p));
+    k.userData.armR.rotation.set(0, 0, arm * p + 0.2 * (1 - p));
+    k.userData.foreL.rotation.x = -0.15;
+    k.userData.foreR.rotation.x = -0.15;
+  }
+
+  dispose() {
+    const k = this.keeper;
+    k.userData.busy = false;
+    this.resetKeeper();
+    k.rotation.set(0, 0, 0);
+    this.resetBall();
+    if (this._savedVisible) {
+      this.game.characters.forEach((c, i) => {
+        c.root.visible = this._savedVisible[i] ?? true;
+      });
+      this._savedVisible = null;
+    }
+    if (this.aimMarker) {
+      this.game.scene.remove(this.aimMarker);
+      this.aimMarker.traverse((o) => {
+        if (o.isMesh) {
+          o.geometry.dispose();
+          o.material.dispose();
+        }
+      });
+    }
+    super.dispose();
+  }
+}

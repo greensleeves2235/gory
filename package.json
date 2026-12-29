@@ -1,0 +1,24 @@
+{
+  "name": "lugovaya-game",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "ЛУГОВАЯ — браузерная 3D-игра про четверых друзей на русской деревенской улице",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "serve": "node serve.mjs",
+    "start": "node serve.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource-variable/unbounded": "^6.0.1",
+    "@fontsource/caveat": "^6.0.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.6"
+  }
+}

@@ -1,0 +1,217 @@
+import { chromium } from 'playwright-core';
+import fs from 'node:fs';
+fs.mkdirSync('shots', { recursive: true });
+const browser = await chromium.launch({
+  executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  headless: true,
+  args: ['--ignore-gpu-blocklist', '--enable-gpu', '--window-size=1440,900', '--autoplay-policy=no-user-gesture-required'],
+});
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+const logs = [];
+page.on('console', (m) => { if (m.type() === 'error') logs.push('[console.error] ' + m.text()); });
+page.on('pageerror', (e) => logs.push('[PAGEERROR] ' + e.message + '\n' + e.stack));
+const check = (label, ok, extra = '') => console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${extra ? ' — ' + extra : ''}`);
+const sleep = (ms) => page.waitForTimeout(ms);
+
+await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
+await page.waitForFunction(() => !!window.game);
+await sleep(700);
+await page.click('#start-btn');
+await sleep(900);
+
+// helper: teleport near an item and wait until it is the current "near" interaction
+async function goTo(pick) {
+  const ok = await page.evaluate((fn) => {
+    const g = window.game;
+    const pos = eval(`(${fn})(g)`);
+    g.leader.pos.set(pos[0], 0, pos[1]);
+    g.leader.vx = 0; g.leader.vz = 0; g.leader.grounded = true;
+    return true;
+  }, pick);
+  await sleep(160);
+}
+
+// collect all dinos & bandanas
+const pickups = await page.evaluate(() => game.world.pickups.map((p) => ({ id: p.id, kind: p.kind, x: p.x, z: p.z })));
+for (const p of pickups) {
+  const side = p.x > 0 ? -1 : 1;
+  await page.evaluate(({ x, z, side }) => {
+    const g = window.game;
+    g.leader.pos.set(x + side * 1.25, 0, z);
+    g.leader.vx = 0; g.leader.vz = 0;
+  }, { ...p, side });
+  await page.waitForFunction((id) => window.game.near?.id === id, p.id, { timeout: 3000 });
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction((id) => window.game.world.pickups.find((q) => q.id === id)?.collected === true, p.id, { timeout: 3000 });
+  await sleep(90);
+}
+let state = await page.evaluate(() => ({ dinos: game.progress.dinos.length, bandanas: game.progress.bandanas.length, vibe: game.progress.vibe, done: game.totalDone() }));
+check('collectibles collected', state.dinos === 8 && state.bandanas === 4, JSON.stringify(state));
+
+// pause -> diary -> album flow
+await page.keyboard.press('Escape');
+await page.waitForFunction(() => document.querySelector('.pause-layer'));
+await sleep(250);
+await page.screenshot({ path: 'shots/pause.png' });
+await page.click('.pause-card [data-ui="open-diary"]');
+await page.waitForFunction(() => document.querySelector('.diary-layer'));
+await sleep(250);
+await page.screenshot({ path: 'shots/diary-collection.png' });
+state = await page.evaluate(() => ({ overlays: [...document.querySelectorAll('.overlay-layer')].map((e) => e.dataset.overlay), diaryDinoFound: document.querySelectorAll('.diary-dino.found').length, diaryBandanaFound: document.querySelectorAll('.diary-bandana.found').length }));
+check('diary shows collected items', state.diaryDinoFound === 8 && state.diaryBandanaFound === 4, JSON.stringify(state));
+await page.keyboard.press('Escape');
+await sleep(200);
+await page.click('.pause-card [data-ui="open-album"]');
+await page.waitForFunction(() => document.querySelector('.album-layer'));
+await sleep(350);
+await page.screenshot({ path: 'shots/album.png' });
+state = await page.evaluate(() => ({ photos: document.querySelectorAll('.album-photo img').length, allLoaded: [...document.querySelectorAll('.album-photo img')].every((i) => i.complete && i.naturalWidth > 0) }));
+check('album opens with 4 photos', state.photos === 4 && state.allLoaded, JSON.stringify(state));
+await page.keyboard.press('Escape');
+await sleep(180);
+await page.keyboard.press('Escape');
+await sleep(250);
+check('overlays closed', await page.evaluate(() => document.querySelectorAll('.overlay-layer').length === 0));
+
+// board games
+await page.evaluate(() => { const g = game; g.leader.pos.set(-5.75, 0, -36.5); g.leader.vx = g.leader.vz = 0; });
+await page.waitForFunction(() => game.near?.id === 'board', null, { timeout: 3000 });
+await page.keyboard.press('KeyE');
+await page.waitForFunction(() => game.mini?.name === 'board');
+await page.click('[data-sq="e7"]'); await sleep(100); await page.click('[data-sq="g7"]'); await sleep(200);
+await page.click('[data-tab="domino"]'); await sleep(150);
+await page.click('[data-domino-tile="d4"]'); await sleep(150);
+await page.click('[data-domino-tile="d1"]'); await sleep(200);
+state = await page.evaluate(() => ({ chess: game.progress.chess, domino: game.progress.domino, mini: game.mini.name }));
+check('chess (Qxg7#) and domino solved', state.chess && state.domino, JSON.stringify(state));
+await page.keyboard.press('Escape');
+await page.waitForFunction(() => !game.mini);
+await sleep(200);
+
+// lego
+await page.evaluate(() => { const g = game; g.leader.pos.set(5.6, 0, -2.65); g.leader.vx = g.leader.vz = 0; });
+await page.waitForFunction(() => game.near?.id === 'lego', null, { timeout: 3000 });
+await page.keyboard.press('KeyE');
+await page.waitForFunction(() => game.mini?.name === 'lego');
+for (let i = 0; i < 6; i++) {
+  const idx = await page.evaluate(() => game.mini.correctIndex);
+  await page.click(`.lego-option:nth-child(${idx + 1})`);
+  await sleep(170);
+}
+check('lego completed', await page.evaluate(() => game.progress.lego === true));
+await page.click('[data-lego-close]');
+await page.waitForFunction(() => !game.mini);
+await sleep(200);
+
+// football via direct calls to the mini controller after entering normally
+await page.evaluate(() => { const g = game; g.leader.pos.set(7.15, 0, 56.8); g.leader.vx = g.leader.vz = 0; });
+await page.waitForFunction(() => game.near?.id === 'football', null, { timeout: 3000 });
+await page.keyboard.press('KeyE');
+await page.waitForFunction(() => game.mini?.name === 'football');
+let kicks = 0;
+while (kicks < 3) {
+  await page.waitForFunction(() => game.mini?.phase === 'aim' || game.mini?.phase === 'done', null, { timeout: 8000 });
+  if (await page.evaluate(() => game.mini.phase === 'done')) break;
+  await page.evaluate(() => {
+    const m = game.mini;
+    m.aimX = m.goalX - 1.55;
+    m.aimNorm = -0.9;
+    m.phase = 'power';
+    m.phaseT = 0.44;
+    m.power = 0.78;
+    m.keeperTarget = m.goalX + 1.48;
+    m.keeperSide = 1;
+    m.kick();
+  });
+  await page.waitForFunction(() => game.mini?.phase === 'result');
+  kicks++;
+  if (kicks === 1) await page.waitForFunction(() => game.mini?.phase === 'aim');
+}
+await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 8000 });
+check('football won', await page.evaluate(() => game.progress.football.done === true));
+await page.click('[data-fb-done]');
+await page.waitForFunction(() => !game.mini);
+await sleep(200);
+
+// bike race
+await page.evaluate(() => { const g = game; g.leader.pos.set(-5.7, 0, 35.2); g.leader.vx = g.leader.vz = 0; });
+await page.waitForFunction(() => game.near?.id === 'bike', null, { timeout: 3000 });
+await page.keyboard.press('KeyE');
+await page.waitForFunction(() => game.race !== null);
+for (let i = 0; i < 6; i++) {
+  await page.evaluate((idx) => {
+    const g = game;
+    const d = g.race.defs[idx];
+    g.leader.pos.set(d.x, 0, d.z + 0.25);
+    g.leader.vx = 0; g.leader.vz = -8;
+  }, i);
+  await page.waitForFunction((idx) => game.race === null || game.race.index > idx, i, { timeout: 5000 });
+  await sleep(100);
+}
+await page.waitForFunction(() => game.race === null, null, { timeout: 5000 });
+check('bike race done', await page.evaluate(() => game.progress.bike.done === true));
+await page.keyboard.press('KeyE');
+await sleep(250);
+check('dismounted after race', await page.evaluate(() => game.biking === false));
+
+// first two speakers — skip the rhythm (counts as activated)
+const spTeleport = [-5.3, 45.0, 5.3, -43.5, -5.3, -58.5];
+for (let s = 0; s < 2; s++) {
+  await page.evaluate(([x, z]) => { const g = game; g.leader.pos.set(x, 0, z); g.leader.vx = g.leader.vz = 0; }, [spTeleport[s * 2], spTeleport[s * 2 + 1]]);
+  await page.waitForFunction((idx) => game.near?.id === `speaker-${idx}`, s, { timeout: 3000 });
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => game.mini?.name === 'rhythm');
+  await sleep(250);
+  await page.click('#rhythm-skip');
+  await page.waitForFunction(() => game.mini?.finished === true);
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => !game.mini);
+  await sleep(250);
+}
+state = await page.evaluate(() => ({ done: game.totalDone(), speakers: game.progress.speakers, finale: Boolean(document.querySelector('.finale-layer')) }));
+check('19 of 20 before final speaker, no premature finale', state.done === 19 && state.speakers.every(Boolean) === false && state.finale === false, JSON.stringify(state));
+
+// final speaker triggers pending finale after the rhythm card closes
+await page.evaluate(() => { const g = game; g.leader.pos.set(-5.3, 0, -58.5); g.leader.vx = g.leader.vz = 0; });
+await page.waitForFunction(() => game.near?.id === 'speaker-2', null, { timeout: 3000 });
+await page.keyboard.press('KeyE');
+await page.waitForFunction(() => game.mini?.name === 'rhythm');
+await sleep(250);
+await page.click('#rhythm-skip');
+await page.waitForFunction(() => game.mini?.finished === true);
+state = await page.evaluate(() => ({ done: game.totalDone(), pending: game.pendingFinale, finale: Boolean(document.querySelector('.finale-layer')), mini: game.mini?.name }));
+check('20 of 20 reached, finale deferred while mini is open', state.done === 20 && state.finale === false && state.pending === true, JSON.stringify(state));
+await page.keyboard.press('Space');
+await page.waitForFunction(() => !game.mini);
+await page.waitForFunction(() => Boolean(document.querySelector('.finale-layer')), null, { timeout: 4000 });
+await sleep(700);
+await page.screenshot({ path: 'shots/finale.png' });
+state = await page.evaluate(() => ({ finale: Boolean(document.querySelector('.finale-layer')), finaleSeen: game.progress.finaleSeen, title: document.querySelector('.finale-title')?.innerText, stats: document.querySelector('.finale-stats')?.innerText }));
+check('finale opened with stats', state.finale && state.finaleSeen, JSON.stringify(state));
+
+await page.click('[data-ui="finale-stay"]');
+await sleep(350);
+check('returned to Lugovaya after finale', await page.evaluate(() => document.querySelectorAll('.overlay-layer').length === 0 && game.state === 'playing'));
+const vibeBefore = await page.evaluate(() => game.progress.vibe);
+
+// reload and continue from save
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForFunction(() => !!window.game);
+await sleep(700);
+state = await page.evaluate(() => ({ startLabel: document.getElementById('start-btn-label').textContent, hasSave: game.hasSave, done: game.totalDone(), vibe: game.progress.vibe }));
+check('save persisted across reload', state.done === 20 && state.hasSave === true && state.startLabel.includes('Продолжить'), JSON.stringify(state));
+await page.screenshot({ path: 'shots/title-return.png' });
+await page.click('#title-album-btn');
+await page.waitForFunction(() => document.querySelector('.album-layer'));
+await sleep(500);
+await page.screenshot({ path: 'shots/title-album.png' });
+await page.keyboard.press('Escape');
+await sleep(250);
+await page.click('#start-btn');
+await sleep(900);
+state = await page.evaluate(() => ({ state: game.state, active: game.active, done: game.totalDone(), dinos: game.progress.dinos.length, bandanas: game.progress.bandanas.length, pickupsVisible: game.world.pickups.filter((p) => !p.collected).length, mini: game.mini?.name || null, vibe: game.progress.vibe }));
+check('continued game restored progress', state.state === 'playing' && state.done === 20 && state.pickupsVisible === 0, JSON.stringify(state));
+await page.screenshot({ path: 'shots/continue.png' });
+console.log('VIBE', vibeBefore, '->', state.vibe);
+console.log('LOGS', JSON.stringify(logs));
+await browser.close();
