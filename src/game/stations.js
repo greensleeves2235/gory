@@ -1371,6 +1371,61 @@ export function buildBottleCart() {
   return g;
 }
 
+// ---------------------------------------------------------------------------
+// Старый пень — a sunny stump for the magnifying-glass bug hunt
+// ---------------------------------------------------------------------------
+export function buildBugStump() {
+  const g = new THREE.Group();
+  g.name = 'bug-stump';
+  const bark = stdMat('#72583c', { rough: 0.96 });
+  const barkDark = stdMat('#4e3a29', { rough: 0.95 });
+  const topWood = stdMat('#c8a069', { rough: 0.82 });
+  const topDark = stdMat('#9a7649', { rough: 0.86 });
+  const moss = stdMat('#6b8f52', { rough: 0.96 });
+  const mossDark = stdMat('#4e6e41', { rough: 0.96 });
+  const cream = stdMat('#eadcc0', { rough: 0.88 });
+  const redCap = stdMat('#c2553e', { rough: 0.8 });
+  const stem = stdMat('#e4d5b6', { rough: 0.9 });
+  const grassMat = stdMat('#6a9a58', { rough: 0.95 });
+
+  add(g, G.cyl(.9, 1.08, .8, 20), bark, 0, .4, 0);
+  add(g, G.cyl(.93, .93, .08, 24), topWood, 0, .835, 0);
+  add(g, G.torus(.92, .055, 8, 26), barkDark, 0, .855, 0, { rx: Math.PI / 2 });
+  // bark ridges
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + 0.13;
+    const h = 0.44 + (i % 3) * 0.05;
+    add(g, RB(.075, h, .08, .025, 2), i % 2 ? barkDark : bark, Math.cos(a) * 1.0, .39, Math.sin(a) * 1.0, { ry: -a });
+  }
+  // growth rings and cracks on the cut
+  for (const r of [.23, .43, .62, .79]) add(g, G.torus(r, .011, 5, 30), topDark, 0, .878, 0, { rx: Math.PI / 2 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.35;
+    add(g, G.box(.018, .008, .28 + (i % 2) * .1), topDark, Math.cos(a) * .47, .877, Math.sin(a) * .47, { ry: -a + Math.PI / 2 });
+    add(g, G.box(.018, .008, .17), topDark, Math.cos(a + .18) * .2, .877, Math.sin(a + .18) * .2, { ry: -a - 0.7 });
+  }
+  // moss patches creeping over the edge
+  for (const [a, r, s] of [[.6, .73, .2], [2.1, .75, .17], [3.4, .7, .22], [4.9, .78, .18], [5.6, .32, .11]]) {
+    add(g, G.sphere(.24, 9, 6), moss, Math.cos(a) * r, .878, Math.sin(a) * r, { scale: [s / .24, .2, s / .24 * .8], ry: a });
+  }
+  for (const [a, y, s] of [[.4, .64, .22], [1.9, .48, .18], [3.6, .7, .25], [5.1, .4, .16]]) {
+    add(g, G.sphere(.2, 9, 6), mossDark, Math.cos(a) * 1.0, y, Math.sin(a) * 1.0, { scale: [s / .2, 1.4, .35], ry: -a });
+  }
+  // a couple of mushrooms and grass tufts around the roots
+  for (const [x, z, sc] of [[-1.12, -.45, 1], [-1.0, .55, .75], [.95, .86, .85]]) {
+    add(g, G.cyl(.035 * sc, .05 * sc, .16 * sc, 9), stem, x, .08 * sc, z);
+    add(g, G.cone(.12 * sc, .075 * sc, 12), cream, x, .19 * sc, z);
+  }
+  add(g, G.cyl(.04, .05, .12, 9), stem, -.56, .07, 1.06);
+  add(g, G.sphere(.115, 10, 6), redCap, -.56, .14, 1.06, { scale: [1, .42, 1] });
+  for (let i = 0; i < 7; i++) {
+    const a = i * 1.37;
+    add(g, G.cone(.035, .2 + (i % 3) * .07, 4), grassMat, Math.cos(a) * 1.1, .1, Math.sin(a) * 1.1, { rz: Math.sin(a) * .25 });
+  }
+  g.userData = { topY: 0.878, radius: 0.84 };
+  return g;
+}
+
 export function buildHq() {
   const g = new THREE.Group();
   g.name = 'turtle-hq';

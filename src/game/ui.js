@@ -269,6 +269,7 @@ export class UI {
       { key: 'window', icon: '🪟', label: 'Разбить окно камнями', short: 'Окно', value: p.windowGame.done ? 1 : 0, total: 1, hint: 'Окно у дома №7: семь камней, теннисная ракетка и шесть стёкол. Бей, когда прицел зелёный.' },
       { key: 'gopnik', icon: '🥊', label: 'Навалять гопникам у ДК', short: 'Гопники', value: p.gopnik.done ? 1 : 0, total: 1, hint: 'Компания у Дома культуры: уклоняйся от ударов (A/D), бей в ответ (Пробел) и сбей тапки со всех троих.' },
       { key: 'bottles', icon: '🍾', label: 'Собрать бутылки дяде Васе', short: 'Бутылки', value: Math.min(6, p.bottles?.delivered || 0), total: 6, hint: 'Шесть пустых бутылок спрятаны по Луговой. Сдай их дяде Васе у дома №14 и получишь жвачки Dunkin.' },
+      { key: 'bugHunt', icon: '🔍', label: 'Выжечь лупой 10 жуков', short: 'Жуки', value: p.bugHunt?.done ? 10 : 0, total: 10, hint: 'Старый пень на левой обочине: наведи лупу, держи Пробел или кнопку и выжги 10 муравьёв и жуков за 45 секунд.' },
     ];
   }
 
@@ -403,6 +404,10 @@ export class UI {
             : p.bottles.delivered >= 6
               ? 'Тара сдана, жвачки Dunkin у тебя'
               : 'Приноси пустые бутылки — обменяю на жвачки Dunkin';
+      } else if (item.kind === 'bugs') {
+        icon = '🔍';
+        title = 'Старый пень';
+        hint = p.bugHunt.done ? 'Жуки уже выжжены · можно сыграть ещё раз' : 'Взять лупу и выжечь 10 муравьёв и жуков за 45 секунд';
       } else if (item.kind === 'dino') {
         icon = '🦕';
         title = item.def.name;
@@ -479,6 +484,7 @@ export class UI {
     if (item.kind === 'window') return p.windowGame.done;
     if (item.kind === 'gopnik') return p.gopnik.done;
     if (item.kind === 'vasya') return p.bottles.delivered >= 6;
+    if (item.kind === 'bugs') return p.bugHunt.done;
     return false;
   }
 
@@ -1083,10 +1089,10 @@ export class UI {
       [
         `<div class="finale-confetti" aria-hidden="true">${confetti}</div>`,
         '<div class="overlay-card finale-card">',
-        '  <div class="finale-stamp">28 / 28</div>',
+        '  <div class="finale-stamp">38 / 38</div>',
         '  <div class="mini-kicker">улица Луговая · лето удалось</div>',
         '  <h2 class="finale-title">ЛЕТО<br><span>УДАЛОСЬ!</span></h2>',
-        '  <p class="finale-lead">Четверо своих прошли Луговую вдоль и поперёк: забили гол, завели три колонки, оседлали велики, поставили мат, сложили домино и лего, собрали всех динозавриков, нашли четыре банданы, разбили окно камнями из теннисной ракетки, проучили гопников у ДК, а пустые бутылки сдали дяде Васе за жвачки Dunkin. Штаб в сборе — каникулы удались.</p>',
+        '  <p class="finale-lead">Четверо своих прошли Луговую вдоль и поперёк: забили гол, завели три колонки, оседлали велики, поставили мат, сложили домино и лего, собрали всех динозавриков, нашли четыре банданы, разбили окно камнями из теннисной ракетки, проучили гопников у ДК, сдали пустые бутылки дяде Васе за жвачки Dunkin и выжгли лупой десять жуков на старом пне. Штаб в сборе — каникулы удались.</p>',
         '  <div class="finale-stats">',
         `    <div><b>${g.progress.vibe}</b><span>вайба</span></div>`,
         `    <div><b>${formatTime(g.playTime)}</b><span>в пути</span></div>`,

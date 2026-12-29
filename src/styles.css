@@ -5522,6 +5522,301 @@ body.overlay-open #controls-hint {
 }
 
 /* ==========================================================================
+   Жуки под лупой — the sunny stump bug hunt
+   ========================================================================== */
+.stump-layer {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  pointer-events: none !important;
+  background: linear-gradient(180deg, rgba(12, 26, 16, 0.4), transparent 22%, transparent 68%, rgba(12, 26, 16, 0.52));
+}
+
+.st-hud {
+  position: absolute;
+  inset: 0;
+}
+
+.st-zone {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  touch-action: none;
+  cursor: none;
+  pointer-events: auto !important;
+}
+
+.st-top {
+  position: absolute;
+  top: clamp(14px, 1.8vw, 24px);
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(790px, calc(100vw - 28px));
+  padding: 10px 12px 10px 14px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(20, 40, 30, 0.93), rgba(13, 30, 22, 0.92));
+  color: #f5edda;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.33);
+  backdrop-filter: blur(9px);
+  pointer-events: none;
+}
+
+.st-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.st-icon {
+  font-family: 'Segoe UI Emoji', Arial, sans-serif;
+  font-size: 25px;
+  line-height: 1;
+}
+
+.st-kicker {
+  color: #f0d17b;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.st-brand b {
+  display: block;
+  margin-top: 1px;
+  color: #fbf2de;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 14px;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.st-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: auto;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.st-stat + .st-stat {
+  margin-left: 0;
+}
+
+.st-stat small {
+  color: rgba(245, 237, 218, 0.48);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.st-stat b {
+  color: #ffe08a;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 19px;
+  letter-spacing: -0.03em;
+}
+
+.st-stat-burn b {
+  color: #ffae7d;
+}
+
+.st-close {
+  flex-shrink: 0;
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(245, 237, 218, 0.78);
+  font: 700 10px var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.st-close kbd {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+}
+
+.st-timebar {
+  position: absolute;
+  top: calc(clamp(14px, 1.8vw, 24px) + 68px);
+  left: 50%;
+  z-index: 4;
+  width: min(340px, 42vw);
+  height: 7px;
+  overflow: hidden;
+  transform: translateX(-50%);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.st-timebar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffe28c, #ffb15d);
+  transition: width 0.1s linear;
+}
+
+.st-timebar.low i {
+  background: linear-gradient(90deg, #ff8b6c, #e94c37);
+}
+
+.st-tip {
+  position: absolute;
+  top: clamp(118px, 14vh, 134px);
+  left: 50%;
+  z-index: 3;
+  max-width: 90vw;
+  padding: 8px 18px;
+  transform: translateX(-50%);
+  border-radius: 14px;
+  background: rgba(245, 237, 218, 0.92);
+  color: #22352a;
+  font-size: clamp(11px, 1.3vw, 14px);
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
+  pointer-events: none;
+  transition: opacity 0.4s ease, transform 0.4s ease, visibility 0.4s;
+}
+
+.st-tip.fade {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%) translateY(-8px);
+}
+
+.st-feedback {
+  position: absolute;
+  bottom: calc(clamp(16px, 3vh, 34px) + 92px);
+  left: 50%;
+  z-index: 3;
+  padding: 5px 14px;
+  transform: translateX(-50%);
+  border-radius: 99px;
+  background: rgba(16, 33, 25, 0.65);
+  color: #ffe1a3;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  backdrop-filter: blur(5px);
+  transition: opacity 0.15s ease;
+}
+
+.st-feedback.show {
+  opacity: 1;
+}
+
+.st-bottom {
+  position: absolute;
+  bottom: clamp(16px, 3vh, 34px);
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(790px, calc(100vw - 28px));
+  padding: 12px 14px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 17px;
+  background: linear-gradient(160deg, rgba(20, 40, 30, 0.93), rgba(13, 30, 22, 0.92));
+  color: #f5edda;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.33);
+  backdrop-filter: blur(9px);
+  pointer-events: auto !important;
+}
+
+.st-help {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: rgba(245, 237, 218, 0.68);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.st-help span {
+  white-space: nowrap;
+}
+
+.st-help span:last-child {
+  color: #ffc08e;
+}
+
+.st-heat {
+  flex: 0 0 auto;
+  min-width: 250px;
+  padding: 12px 16px !important;
+  font-size: 12px !important;
+  white-space: nowrap;
+  touch-action: none;
+  user-select: none;
+}
+
+.st-heat kbd {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.16);
+  color: inherit;
+  font-size: 9.5px;
+}
+
+.st-heat.held {
+  background: linear-gradient(180deg, #ff9f4f, #e96a2b) !important;
+  box-shadow:
+    0 0 0 3px rgba(255, 226, 154, 0.5),
+    0 5px 0 rgba(95, 35, 15, 0.4) !important;
+  transform: translateY(2px);
+}
+
+.st-heat:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.st-summary {
+  z-index: 8;
+}
+
+.stump-layer.done .st-top,
+.stump-layer.done .st-timebar,
+.stump-layer.done .st-tip,
+.stump-layer.done .st-feedback,
+.stump-layer.done .st-bottom {
+  opacity: 0 !important;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+.stump-layer.done .st-zone {
+  pointer-events: none !important;
+}
+
+/* ==========================================================================
    Overlays — pause, album, diary, KO, finale
    ========================================================================== */
 .overlay-layer {
@@ -7509,6 +7804,82 @@ body.overlay-open #controls-hint {
   }
   .gum-pack b {
     font-size: 7.5px;
+  }
+  .st-zone {
+    cursor: auto;
+  }
+  .st-top {
+    top: 8px;
+    gap: 8px;
+    width: calc(100vw - 16px);
+    padding: 8px 9px;
+    border-radius: 13px;
+  }
+  .st-icon {
+    font-size: 20px;
+  }
+  .st-kicker {
+    display: none;
+  }
+  .st-brand b {
+    margin-top: 0;
+    font-size: 11px;
+  }
+  .st-stat small {
+    font-size: 7px;
+  }
+  .st-stat b {
+    font-size: 15px;
+  }
+  .st-close {
+    padding: 6px 8px;
+    font-size: 9px;
+  }
+  .st-close kbd {
+    display: none;
+  }
+  .st-timebar {
+    top: 63px;
+    width: 60vw;
+    height: 5px;
+  }
+  .st-tip {
+    top: 78px;
+    max-width: 92vw;
+    padding: 7px 12px;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .st-feedback {
+    bottom: calc(10px + 128px);
+    font-size: 10px;
+  }
+  .st-bottom {
+    bottom: 10px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: calc(100vw - 16px);
+    padding: 10px;
+    border-radius: 15px;
+  }
+  .st-help {
+    align-items: center;
+    gap: 3px;
+    font-size: 10px;
+    text-align: center;
+  }
+  .st-help span {
+    white-space: normal;
+  }
+  .st-heat {
+    width: 100%;
+    min-width: 0;
+    padding: 12px 8px !important;
+    font-size: 12px !important;
+  }
+  .st-heat kbd {
+    display: none;
   }
   .fb-summary-note {
     font-size: 11.5px;

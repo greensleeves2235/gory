@@ -31,7 +31,7 @@ let s = await page.evaluate(() => ({
   total: game.totalDone(),
   visible: game.world.bottles.every((b) => b.root.visible),
 }));
-check('fresh game: 28 daily goal units, six bottles hidden around the street, Uncle Vasya is waiting', s.count === '0 / 28' && s.rows.length === 10 && s.rows[s.rows.length - 1] === 'bottles' && s.row.includes('Собрать бутылки дяде Васе') && s.row.includes('0/6') && s.bottles === 6 && s.collected === 0 && s.vasya && s.vasyaMode === 'idle' && s.gumHidden && s.total === 0 && s.visible, JSON.stringify(s));
+check('fresh game: 38 daily goal units, six bottles hidden around the street, Uncle Vasya is waiting', s.count === '0 / 38' && s.rows.length === 11 && s.rows[s.rows.length - 2] === 'bottles' && s.row.includes('Собрать бутылки дяде Васе') && s.row.includes('0/6') && s.bottles === 6 && s.collected === 0 && s.vasya && s.vasyaMode === 'idle' && s.gumHidden && s.total === 0 && s.visible, JSON.stringify(s));
 
 // find and collect the first bottle
 await page.evaluate(() => { const g = game; const b = g.world.bottles[0]; g.leader.pos.set(b.x + (b.x > 0 ? -1.05 : 1.05), 0, b.z); g.leader.vx = g.leader.vz = 0; g.cam.yaw = 0.7; g.cam.dist = 5.2; g.cam.pitch = 0.3; g.snapCamera(); });
@@ -44,7 +44,7 @@ await page.keyboard.press('KeyE');
 await page.waitForFunction(() => game.progress.bottles.collected.length === 1, null, { timeout: 2000 });
 sleep(120);
 s = await page.evaluate(() => ({ collected: game.progress.bottles.collected, delivered: game.progress.bottles.delivered, vibe: game.progress.vibe, visible: game.world.bottles[0].root.visible, ring: game.world.bottles[0].ring.visible, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), row: document.querySelector('#quest-list .quest[data-quest="bottles"]').innerText.replace(/\n/g, ' | '), toast: document.getElementById('toast-root').innerText }));
-check('E picks up the bottle: it disappears from the world, +8 vibe, delivery progress is still empty', s.collected.join(',') === 'bottle-0' && s.delivered === 0 && s.vibe === 8 && s.visible === false && s.ring === false && s.total === 0 && s.quest === '0 / 28' && s.row.includes('0/6') && s.toast.includes('Пустая бутылка'), JSON.stringify(s));
+check('E picks up the bottle: it disappears from the world, +8 vibe, delivery progress is still empty', s.collected.join(',') === 'bottle-0' && s.delivered === 0 && s.vibe === 8 && s.visible === false && s.ring === false && s.total === 0 && s.quest === '0 / 38' && s.row.includes('0/6') && s.toast.includes('Пустая бутылка'), JSON.stringify(s));
 
 // collect the other five
 for (let i = 1; i < 6; i++) {
@@ -55,7 +55,7 @@ for (let i = 1; i < 6; i++) {
   await sleep(110);
 }
 s = await page.evaluate(() => ({ collected: game.progress.bottles.collected.length, delivered: game.progress.bottles.delivered, vibe: game.progress.vibe, visible: game.world.bottles.filter((b) => b.root.visible).length, quest: document.getElementById('quest-count').textContent.trim(), toast: document.getElementById('toast-root').innerText, last: game.ui.toasts?.at(-1)?.text || '' }));
-check('all six bottles collected: they no longer show in the world, the daily goal still needs Uncle Vasya', s.collected === 6 && s.delivered === 0 && s.vibe === 48 && s.visible === 0 && s.quest === '0 / 28' && (s.toast.includes('Все 6 бутылок собраны') || s.last.includes('дяде Васе')), JSON.stringify(s));
+check('all six bottles collected: they no longer show in the world, the daily goal still needs Uncle Vasya', s.collected === 6 && s.delivered === 0 && s.vibe === 48 && s.visible === 0 && s.quest === '0 / 38' && (s.toast.includes('Все 6 бутылок собраны') || s.last.includes('дяде Васе')), JSON.stringify(s));
 await page.screenshot({ path: 'shots/bottles-all-found.png' });
 
 // bring the bottles to Uncle Vasya at house #14
@@ -103,7 +103,7 @@ s = await page.evaluate(() => {
   const m = game.mini;
   return { phase: m.phase, delivered: game.progress.bottles.delivered, gum: game.progress.bottles.gum, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), rowClass: document.querySelector('#quest-list .quest[data-quest="bottles"]').className, row: document.querySelector('#quest-list .quest[data-quest="bottles"]').innerText.replace(/\n/g, ' | '), vibe: game.progress.vibe, pocketHidden: document.getElementById('gum-pocket').classList.contains('hidden'), pocketCount: document.getElementById('gum-count').textContent, summary: document.getElementById('vx-summary').innerText, packs: document.querySelectorAll('#vx-summary .gum-pack').length, summaryHidden: document.getElementById('vx-summary').hidden };
 });
-check('deal complete: 6 bottles → 6 Dunkin gums, +180 vibe, six daily units closed', s.phase === 'done' && s.delivered === 6 && s.gum === 6 && s.total === 6 && s.quest === '6 / 28' && s.rowClass.includes('done') && s.row.includes('6/6') && s.vibe === 228 && !s.pocketHidden && s.pocketCount === '6' && s.summary.includes('ВСЯ ТАРА СДАНА') && s.summary.includes('6 бутылок') && s.summary.includes('6 жвачек') && s.summary.includes('DUNKIN') && s.packs === 6 && s.summaryHidden === false, JSON.stringify({ ...s, summary: s.summary.slice(0, 180) }));
+check('deal complete: 6 bottles → 6 Dunkin gums, +180 vibe, six daily units closed', s.phase === 'done' && s.delivered === 6 && s.gum === 6 && s.total === 6 && s.quest === '6 / 38' && s.rowClass.includes('done') && s.row.includes('6/6') && s.vibe === 228 && !s.pocketHidden && s.pocketCount === '6' && s.summary.includes('ВСЯ ТАРА СДАНА') && s.summary.includes('6 бутылок') && s.summary.includes('6 жвачек') && s.summary.includes('DUNKIN') && s.packs === 6 && s.summaryHidden === false, JSON.stringify({ ...s, summary: s.summary.slice(0, 180) }));
 await page.screenshot({ path: 'shots/bottles-vasya-summary.png' });
 
 // close the summary, check HUD and Vasya's thanks
@@ -125,6 +125,6 @@ await sleep(700);
 await page.click('#start-btn');
 await sleep(900);
 s = await page.evaluate(() => ({ state: game.state, collected: game.progress.bottles.collected.length, delivered: game.progress.bottles.delivered, gum: game.progress.bottles.gum, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), hidden: game.world.bottles.every((b) => !b.root.visible), pocketHidden: document.getElementById('gum-pocket').classList.contains('hidden'), pocketCount: document.getElementById('gum-count').textContent, rowClass: document.querySelector('#quest-list .quest[data-quest="bottles"]').className, saved: JSON.parse(localStorage.getItem('lugovaya-save-v3')).bottles }));
-check('bottle collection, delivered goals and Dunkin gum survive reload from the save', s.state === 'playing' && s.collected === 6 && s.delivered === 6 && s.gum === 6 && s.total === 6 && s.quest === '6 / 28' && s.hidden && !s.pocketHidden && s.pocketCount === '6' && s.rowClass.includes('done') && s.saved?.delivered === 6 && s.saved?.gum === 6, JSON.stringify(s));
+check('bottle collection, delivered goals and Dunkin gum survive reload from the save', s.state === 'playing' && s.collected === 6 && s.delivered === 6 && s.gum === 6 && s.total === 6 && s.quest === '6 / 38' && s.hidden && !s.pocketHidden && s.pocketCount === '6' && s.rowClass.includes('done') && s.saved?.delivered === 6 && s.saved?.gum === 6, JSON.stringify(s));
 console.log('LOGS', JSON.stringify(logs));
 await browser.close();

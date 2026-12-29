@@ -3553,3 +3553,675 @@ export class VasyaMini extends MiniBase {
     super.dispose();
   }
 }
+
+// ---------------------------------------------------------------------------
+// Stump bug hunt — a magnifying glass, a sunny stump and ten crispy bugs
+// ---------------------------------------------------------------------------
+function makeCrawler(kind) {
+  const g = new THREE.Group();
+  g.name = kind === 'beetle' ? 'beetle' : 'ant';
+  const isBeetle = kind === 'beetle';
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: isBeetle ? '#27493b' : '#3b261b',
+    roughness: isBeetle ? 0.28 : 0.42,
+    metalness: isBeetle ? 0.62 : 0.16,
+    emissive: '#000000',
+    emissiveIntensity: 0,
+  });
+  const altMat = new THREE.MeshStandardMaterial({
+    color: isBeetle ? '#7d5c33' : '#241710',
+    roughness: isBeetle ? 0.36 : 0.5,
+    metalness: isBeetle ? 0.5 : 0.12,
+    emissive: '#000000',
+    emissiveIntensity: 0,
+  });
+  const add = (geo, mat, x, y, z, opts = {}) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    if (opts.scale) m.scale.set(opts.scale[0], opts.scale[1], opts.scale[2]);
+    if (opts.rx) m.rotation.x = opts.rx;
+    if (opts.ry) m.rotation.y = opts.ry;
+    if (opts.rz) m.rotation.z = opts.rz;
+    m.castShadow = true;
+    m.receiveShadow = false;
+    g.add(m);
+    return m;
+  };
+  if (!isBeetle) {
+    add(G.sphere(0.052, 10, 7), altMat, 0, 0.048, -0.082, { scale: [1, 0.86, 1.38] });
+    add(G.sphere(0.032, 9, 6), bodyMat, 0, 0.05, -0.024);
+    add(G.sphere(0.04, 10, 8), bodyMat, 0, 0.056, 0.064);
+    for (const s of [-1, 1]) {
+      add(G.sphere(0.011, 7, 6), altMat, s * 0.029, 0.071, 0.083);
+      add(G.box(.008, .008, .1), altMat, s * 0.02, 0.079, 0.142, { ry: s * 0.42 });
+      for (const z of [-0.045, 0.0, 0.045]) {
+        add(G.box(.09, .012, .014), altMat, s * 0.056, 0.031, z, { ry: s * 0.48 });
+      }
+    }
+    g.userData = { kind, mats: [bodyMat, altMat], hitRadius: 0.15, burnTime: 0.78, speed: 0.19 };
+  } else {
+    add(G.sphere(0.076, 12, 8), bodyMat, 0, 0.058, -0.02, { scale: [1, 0.64, 1.32] });
+    add(G.box(0.012, 0.018, 0.17), altMat, 0, 0.109, -0.02, { ry: 0 });
+    add(G.sphere(0.052, 10, 8), altMat, 0, 0.058, 0.074, { scale: [1, 0.72, 0.9] });
+    add(G.sphere(0.033, 9, 7), bodyMat, 0, 0.052, 0.124);
+    for (const s of [-1, 1]) {
+      add(G.sphere(0.012, 7, 6), altMat, s * 0.028, 0.071, 0.145);
+      add(G.box(.009, .009, .11), altMat, s * 0.025, 0.074, 0.2, { ry: s * 0.5 });
+      for (const z of [-0.05, 0.005, 0.055]) {
+        add(G.box(.115, .013, .017), altMat, s * 0.069, 0.03, z, { ry: s * 0.5 });
+      }
+    }
+    // bright elytra highlight
+    add(G.sphere(0.043, 9, 6), new THREE.MeshStandardMaterial({ color: '#88a76b', roughness: 0.28, metalness: 0.5 }), -0.03, 0.094, -0.04, { scale: [0.55, 0.18, 1.2] });
+    g.userData = { kind, mats: [bodyMat, altMat], hitRadius: 0.205, burnTime: 1.05, speed: 0.12 };
+  }
+  return g;
+}
+
+export class StumpMini extends MiniBase {
+  constructor(game) {
+    super(game, 'bugs');
+    this.game = game;
+    this.progress = game.progress;
+    this.stump = game.world.bugStump;
+    this.goal = 10;
+    this.timeLimit = 45;
+    this.timeLeft = 45;
+    this.elapsed = 0;
+    this.burned = 0;
+    this.phase = 'hunt';
+    this.won = false;
+    this.finished = false;
+    this.bugs = [];
+    this.decor = [];
+    this.smoke = [];
+    this.pendingRespawns = [];
+    this.pendingFinishAt = null;
+    this.input = { key: false, drag: false, button: false };
+    this.aimKeys = new Set();
+    this.dragging = false;
+    this.aim = new THREE.Vector2(0, 0);
+    this._ray = new THREE.Raycaster();
+    this._plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.stump.topY);
+    this._hit = new THREE.Vector3();
+    this._v = new THREE.Vector3();
+    this._v2 = new THREE.Vector3();
+    this._aimWorld = new THREE.Vector3();
+    this._pipsKey = '';
+    this._savedVisible = game.characters.map((c) => c.root.visible);
+    game.characters.forEach((c) => {
+      c.root.visible = false;
+    });
+    this.el.innerHTML = [
+      '<div class="st-hud">',
+      '  <div class="st-zone" id="st-zone" aria-label="Поле охоты — води лупой"></div>',
+      '  <div class="st-top">',
+      '    <div class="st-brand"><span class="st-icon">🔍</span><div><div class="st-kicker">старый пень · солнечная охота</div><b>ЖУКИ ПОД ЛУПОЙ</b></div></div>',
+      '    <div class="st-stat"><small>осталось</small><b id="st-time">0:45</b></div>',
+      '    <div class="st-stat st-stat-burn"><small>выжжено</small><b><span id="st-burned">0</span> / 10</b></div>',
+      '    <button class="st-close" type="button" data-st-close>уйти <kbd>Esc</kbd></button>',
+      '  </div>',
+      '  <div class="st-timebar"><i id="st-timebar-fill"></i></div>',
+      '  <div class="st-tip" id="st-tip">Наведи лупу на жука и держи кнопку — он задымится!</div>',
+      '  <div class="st-feedback" id="st-feedback" aria-live="polite"></div>',
+      '  <div class="st-bottom">',
+      '    <div class="st-help"><span>🔍 Води лупой: мышь, палец или WASD</span><span>🔥 Держи Пробел / ЛКМ / кнопку — жечь</span></div>',
+      '    <button class="btn primary st-heat" id="st-heat" type="button">ДЕРЖИ — ЖАРИТЬ <kbd>Пробел</kbd></button>',
+      '  </div>',
+      '  <div class="fb-summary st-summary" id="st-summary" hidden></div>',
+      '</div>',
+    ].join('\n');
+    this.zoneEl = this.el.querySelector('#st-zone');
+    this.timeEl = this.el.querySelector('#st-time');
+    this.burnedEl = this.el.querySelector('#st-burned');
+    this.timebarEl = this.el.querySelector('#st-timebar-fill');
+    this.tipEl = this.el.querySelector('#st-tip');
+    this.feedbackEl = this.el.querySelector('#st-feedback');
+    this.heatBtn = this.el.querySelector('#st-heat');
+    this.summaryEl = this.el.querySelector('#st-summary');
+    this.el.querySelector('[data-st-close]')?.addEventListener('click', () => this.close());
+    this.summaryEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-st-again]')) this.restart();
+      else if (e.target.closest('[data-st-done]')) this.close();
+    });
+    this.zoneEl.addEventListener('pointermove', (e) => this.onPointerMove(e));
+    this.zoneEl.addEventListener('pointerdown', (e) => this.onZoneDown(e));
+    this.zoneEl.addEventListener('pointerup', () => this.stopDrag());
+    this.zoneEl.addEventListener('pointercancel', () => this.stopDrag());
+    this.heatBtn.addEventListener('pointerdown', (e) => this.onHeatDown(e));
+    this.heatBtn.addEventListener('pointerup', () => this.stopButton());
+    this.heatBtn.addEventListener('pointercancel', () => this.stopButton());
+    this.heatBtn.addEventListener('pointerleave', () => {
+      if (!this._capturedButton) this.stopButton();
+    });
+    this.heatBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.zoneEl.addEventListener('contextmenu', (e) => e.preventDefault());
+    this._onWinUp = () => {
+      this.stopDrag();
+      this.stopButton();
+    };
+    this._onWinBlur = () => {
+      this.input.key = false;
+      this.aimKeys.clear();
+      this.stopDrag();
+      this.stopButton();
+    };
+    window.addEventListener('pointerup', this._onWinUp);
+    window.addEventListener('pointercancel', this._onWinUp);
+    window.addEventListener('blur', this._onWinBlur);
+    this._capturedButton = false;
+
+    this.buildLens();
+    this.focusGlow = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: softDotTexture(), color: '#ffdf8b', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    this.focusGlow.scale.set(0.62, 0.5, 1);
+    this.game.scene.add(this.focusGlow);
+    this.focusRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.16, 0.185, 28),
+      new THREE.MeshBasicMaterial({ color: '#ffe09b', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    this.focusRing.rotation.x = -Math.PI / 2;
+    this.game.scene.add(this.focusRing);
+    this.setupHunt();
+    this.game.audio.sfx('tick');
+  }
+
+  buildLens() {
+    this.lens = new THREE.Group();
+    this.lens.name = 'magnifying-glass';
+    const rimMat = new THREE.MeshStandardMaterial({ color: '#c59a54', roughness: 0.32, metalness: 0.7 });
+    const handleMat = new THREE.MeshStandardMaterial({ color: '#6e4527', roughness: 0.78 });
+    const glassMat = new THREE.MeshBasicMaterial({ color: '#dbeeff', transparent: true, opacity: 0.17, side: THREE.DoubleSide, depthWrite: false });
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.028, 8, 40), rimMat);
+    rim.castShadow = false;
+    this.lens.add(rim);
+    const glass = new THREE.Mesh(new THREE.CircleGeometry(0.3, 36), glassMat);
+    this.lens.add(glass);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.55, 10), handleMat);
+    handle.position.set(0.385, -0.39, 0);
+    handle.rotation.z = -Math.PI * 0.75;
+    this.lens.add(handle);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.075, 10), rimMat);
+    cap.position.set(0.295, -0.295, 0);
+    cap.rotation.z = -Math.PI * 0.75;
+    this.lens.add(cap);
+    this.lens.traverse((o) => {
+      if (o.isMesh) o.frustumCulled = false;
+    });
+    this.lensMaterials = [rimMat, handleMat, glassMat];
+    this.game.scene.add(this.lens);
+  }
+
+  setupHunt() {
+    this.clearEntities();
+    this.burned = 0;
+    this.timeLeft = this.timeLimit;
+    this.elapsed = 0;
+    this.pendingFinishAt = null;
+    this.phase = 'hunt';
+    this.won = false;
+    this.finished = false;
+    this.input = { key: false, drag: false, button: false };
+    this.aimKeys.clear();
+    this.dragging = false;
+    this.aim.set(0, 0);
+    this.el.classList.remove('done');
+    this.summaryEl.hidden = true;
+    this.summaryEl.innerHTML = '';
+    this.lens.visible = true;
+    this.focusGlow.visible = true;
+    this.focusRing.visible = true;
+    this.tipEl.classList.remove('fade');
+    this.setFeedback('');
+    this._pipsKey = '';
+    for (let i = 0; i < 6; i++) this.spawnBug(i % 3 === 0 ? 'beetle' : 'ant');
+    this.updateHud();
+  }
+
+  spawnBug(kind) {
+    const k = kind || (Math.random() < 0.32 ? 'beetle' : 'ant');
+    const group = makeCrawler(k);
+    const a = Math.random() * Math.PI * 2;
+    const r = 0.2 + Math.random() * 0.48;
+    const bug = {
+      group,
+      kind: k,
+      x: Math.cos(a) * r,
+      z: Math.sin(a) * r,
+      angle: Math.random() * Math.PI * 2,
+      speed: (0.8 + Math.random() * 0.35) * group.userData.speed,
+      heat: 0,
+      wobble: Math.random() * 9,
+      dead: false,
+    };
+    this.game.scene.add(group);
+    group.position.set(this.stump.centerX + bug.x, this.stump.topY + 0.012, this.stump.centerZ + bug.z);
+    this.bugs.push(bug);
+    return bug;
+  }
+
+  releaseBug(bug) {
+    this.game.scene.remove(bug.group);
+    bug.group.traverse((o) => {
+      if (o.isMesh) o.material?.dispose?.();
+    });
+    bug.dead = true;
+  }
+
+  clearEntities() {
+    for (const b of this.bugs) this.releaseBug(b);
+    this.bugs = [];
+    for (const d of this.decor) {
+      this.game.scene.remove(d);
+      d.traverse((o) => {
+        if (o.isMesh || o.isSprite) o.material?.dispose?.();
+      });
+    }
+    this.decor = [];
+    for (const s of this.smoke) {
+      this.game.scene.remove(s.sprite);
+      s.sprite.material?.dispose?.();
+    }
+    this.smoke = [];
+    this.pendingRespawns = [];
+    this.pendingFinishAt = null;
+  }
+
+  onPointerMove(e) {
+    if (this.phase !== 'hunt') return;
+    if (e.pointerType !== 'mouse' && !this.dragging) return;
+    this.setAimFromEvent(e);
+  }
+
+  onZoneDown(e) {
+    if (this.phase !== 'hunt') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    this.dragging = true;
+    this.input.drag = true;
+    try {
+      this.zoneEl.setPointerCapture(e.pointerId);
+    } catch {}
+    this.setAimFromEvent(e);
+  }
+
+  stopDrag() {
+    this.dragging = false;
+    this.input.drag = false;
+  }
+
+  onHeatDown(e) {
+    if (this.phase !== 'hunt') return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.input.button = true;
+    this._capturedButton = true;
+    this.heatBtn.classList.add('held');
+    try {
+      this.heatBtn.setPointerCapture(e.pointerId);
+    } catch {}
+  }
+
+  stopButton() {
+    this.input.button = false;
+    this._capturedButton = false;
+    this.heatBtn.classList.remove('held');
+  }
+
+  setAimFromEvent(e) {
+    const nx = (e.clientX / window.innerWidth) * 2 - 1;
+    const ny = -(e.clientY / window.innerHeight) * 2 + 1;
+    this._ray.setFromCamera({ x: nx, y: ny }, this.game.camera);
+    if (!this._ray.ray.intersectPlane(this._plane, this._hit)) return;
+    let dx = this._hit.x - this.stump.centerX;
+    let dz = this._hit.z - this.stump.centerZ;
+    const R = this.stump.radius - 0.035;
+    const len = Math.hypot(dx, dz);
+    if (len > R) {
+      dx *= R / len;
+      dz *= R / len;
+    }
+    this.aim.set(dx, dz);
+  }
+
+  setAim(x, z) {
+    const R = this.stump.radius - 0.035;
+    const len = Math.hypot(x, z);
+    if (len > R) {
+      x *= R / len;
+      z *= R / len;
+    }
+    this.aim.set(x, z);
+  }
+
+  isHeating() {
+    return this.input.key || this.input.drag || this.input.button;
+  }
+
+  onKeyDown(e) {
+    if (e.code === 'KeyR' && this.phase === 'done') {
+      e.preventDefault();
+      this.restart();
+      return;
+    }
+    if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      e.preventDefault();
+      if (this.phase === 'hunt') this.aimKeys.add(e.code);
+      return;
+    }
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
+      e.preventDefault();
+      if (this.phase === 'hunt') this.input.key = true;
+      else if (this.phase === 'done') this.close();
+    }
+  }
+
+  onKeyUp(e) {
+    this.aimKeys.delete(e.code);
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') this.input.key = false;
+  }
+
+  setFeedback(text) {
+    this.feedbackEl.textContent = text;
+    this.feedbackEl.classList.toggle('show', Boolean(text));
+  }
+
+  updateHud() {
+    const t = Math.max(0, Math.ceil(this.timeLeft));
+    this.timeEl.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+    this.burnedEl.textContent = String(this.burned);
+    this.timebarEl.style.width = `${clamp(this.timeLeft / this.timeLimit, 0, 1) * 100}%`;
+    this.timebarEl.parentElement?.classList.toggle('low', this.timeLeft <= 10);
+    this.tipEl.classList.toggle('fade', this.burned > 0 || this.elapsed > 7 || this.phase !== 'hunt');
+  }
+
+  applyBugHeat(bug) {
+    const h = bug.heat;
+    for (const mat of bug.group.userData.mats) {
+      mat.emissive.setRGB(1, 0.26, 0.05);
+      mat.emissiveIntensity = h * 1.8;
+    }
+    const sc = 1 + h * 0.12;
+    bug.group.scale.setScalar(sc);
+  }
+
+  spawnSmoke(point, isBig) {
+    const n = isBig ? 8 : 5;
+    for (let i = 0; i < n; i++) {
+      const mat = new THREE.SpriteMaterial({ map: softDotTexture(), color: i % 2 ? '#f6e6ca' : '#7e7467', transparent: true, opacity: 0.74, depthWrite: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.position.copy(point);
+      sprite.position.x += (Math.random() - 0.5) * 0.14;
+      sprite.position.y += 0.04 + Math.random() * 0.08;
+      sprite.position.z += (Math.random() - 0.5) * 0.14;
+      const s = (isBig ? 0.13 : 0.1) + Math.random() * 0.06;
+      sprite.scale.set(s, s, 1);
+      this.game.scene.add(sprite);
+      this.smoke.push({
+        sprite,
+        t: 0,
+        dur: 0.5 + Math.random() * 0.3,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: 0.28 + Math.random() * 0.24,
+        vz: (Math.random() - 0.5) * 0.25,
+        grow: 1.9 + Math.random() * 0.8,
+        startOpacity: 0.74,
+      });
+    }
+  }
+
+  burnBug(bug) {
+    if (bug.dead) return;
+    const isBig = bug.kind === 'beetle';
+    const point = new THREE.Vector3(this.stump.centerX + bug.x, this.stump.topY + 0.025, this.stump.centerZ + bug.z);
+    this.bugs = this.bugs.filter((b) => b !== bug);
+    this.releaseBug(bug);
+    const markMat = new THREE.MeshBasicMaterial({ color: '#321f12', transparent: true, opacity: 0.62, depthWrite: false });
+    const mark = new THREE.Mesh(new THREE.CircleGeometry(isBig ? 0.065 : 0.048, 14), markMat);
+    mark.rotation.x = -Math.PI / 2;
+    mark.position.set(point.x, this.stump.topY + 0.006, point.z);
+    this.game.scene.add(mark);
+    this.decor.push(mark);
+    this.spawnSmoke(point, isBig);
+    this.burned++;
+    this.game.audio.sfx('sizzle');
+    this.setFeedback(this.burned >= this.goal ? 'Дымок! Десять из десяти!' : `Дымок! ${this.burned} из ${this.goal}`);
+    if (this.burned >= this.goal) {
+      this.pendingFinishAt = this.elapsed + 0.6;
+      this.timebarEl.parentElement?.classList.remove('low');
+    } else {
+      this.pendingRespawns.push({ t: 0.45, kind: Math.random() < 0.32 ? 'beetle' : 'ant' });
+    }
+  }
+
+  updateSmoke(dt) {
+    for (let i = this.smoke.length - 1; i >= 0; i--) {
+      const s = this.smoke[i];
+      s.t += dt;
+      const u = s.t / s.dur;
+      s.sprite.position.x += s.vx * dt;
+      s.sprite.position.y += s.vy * dt;
+      s.sprite.position.z += s.vz * dt;
+      const sc = s.sprite.scale.x + s.grow * dt;
+      s.sprite.scale.set(sc, sc, 1);
+      s.sprite.material.opacity = Math.max(0, s.startOpacity * (1 - u));
+      if (u >= 1) {
+        this.game.scene.remove(s.sprite);
+        s.sprite.material.dispose();
+        this.smoke.splice(i, 1);
+      }
+    }
+  }
+
+  update(dt) {
+    this.elapsed += dt;
+    if (this.phase === 'hunt') {
+      if (this.pendingFinishAt === null) this.timeLeft = Math.max(0, this.timeLeft - dt);
+      // keyboard steering of the lens
+      const keys = this.aimKeys;
+      if (keys.size) {
+        const cam = this.game.camera;
+        cam.getWorldDirection(this._v);
+        this._v.y = 0;
+        this._v.normalize();
+        this._v2.setFromMatrixColumn(cam.matrixWorld, 0);
+        this._v2.y = 0;
+        this._v2.normalize();
+        let rx = 0;
+        let rz = 0;
+        if (keys.has('KeyD') || keys.has('ArrowRight')) rx += 1;
+        if (keys.has('KeyA') || keys.has('ArrowLeft')) rx -= 1;
+        if (keys.has('KeyW') || keys.has('ArrowUp')) rz += 1;
+        if (keys.has('KeyS') || keys.has('ArrowDown')) rz -= 1;
+        if (rx || rz) {
+          const len = Math.hypot(rx, rz);
+          const step = (1.9 * dt) / len;
+          this.aim.x += (this._v2.x * rx + this._v.x * rz) * step;
+          this.aim.y += (this._v2.z * rx + this._v.z * rz) * step;
+          const R = this.stump.radius - 0.035;
+          const al = Math.hypot(this.aim.x, this.aim.y);
+          if (al > R) this.aim.multiplyScalar(R / al);
+        }
+      }
+      const heating = this.isHeating() && this.pendingFinishAt === null && this.timeLeft > 0;
+      // crawl
+      for (const bug of this.bugs) {
+        const slow = 1 - bug.heat * 0.74;
+        bug.angle += Math.sin(this.elapsed * 3.1 + bug.wobble) * dt * 0.85 + (Math.random() - 0.5) * dt * 0.55;
+        let nx = bug.x + Math.sin(bug.angle) * bug.speed * slow * dt;
+        let nz = bug.z + Math.cos(bug.angle) * bug.speed * slow * dt;
+        const rr = Math.hypot(nx, nz);
+        if (rr > this.stump.radius - 0.085) {
+          bug.angle += Math.PI * (0.6 + Math.random() * 0.8);
+          nx = bug.x;
+          nz = bug.z;
+        }
+        bug.x = nx;
+        bug.z = nz;
+      }
+      // find nearest bug under the lens
+      let target = null;
+      let best = 1e9;
+      for (const bug of this.bugs) {
+        const d = Math.hypot(bug.x - this.aim.x, bug.z - this.aim.y);
+        if (d < bug.group.userData.hitRadius + (bug.heat > 0 ? 0.035 : 0.06) && d < best) {
+          best = d;
+          target = bug;
+        }
+      }
+      for (const bug of this.bugs) {
+        if (bug === target && heating) bug.heat = Math.min(1, bug.heat + dt / bug.group.userData.burnTime);
+        else bug.heat = Math.max(0, bug.heat - dt * 1.4);
+        this.applyBugHeat(bug);
+        bug.group.position.set(this.stump.centerX + bug.x, this.stump.topY + 0.012 + Math.sin(this.elapsed * 6 + bug.wobble) * 0.002, this.stump.centerZ + bug.z);
+        bug.group.rotation.y = bug.angle;
+      }
+      if (target && heating && target.heat >= 1) this.burnBug(target);
+      // respawns
+      for (let i = this.pendingRespawns.length - 1; i >= 0; i--) {
+        const r = this.pendingRespawns[i];
+        r.t -= dt;
+        if (r.t <= 0) {
+          this.spawnBug(r.kind);
+          this.pendingRespawns.splice(i, 1);
+        }
+      }
+      if (this.pendingFinishAt === null && this.timeLeft <= 0 && this.burned < this.goal) this.finish(false);
+      else if (this.pendingFinishAt !== null && this.elapsed >= this.pendingFinishAt) this.finish(true);
+    }
+    this.updateSmoke(dt);
+    // lens sun spot
+    this._aimWorld.set(this.stump.centerX + this.aim.x, this.stump.topY + 0.018, this.stump.centerZ + this.aim.y);
+    this.focusGlow.position.copy(this._aimWorld);
+    this.focusRing.position.copy(this._aimWorld);
+    const heat = this.phase === 'hunt' && this.isHeating();
+    this.focusGlow.material.opacity = heat ? 0.9 : 0.45;
+    this.focusGlow.scale.setScalar((heat ? 0.74 : 0.55) + Math.sin(this.elapsed * 6) * 0.025);
+    this.focusRing.material.opacity = heat ? 0.9 : 0.5;
+    this.focusRing.scale.setScalar(1 + Math.sin(this.elapsed * 5) * 0.06);
+    this.heatBtn.classList.toggle('held', this.isHeating());
+    this.updateHud();
+  }
+
+  afterCamera() {
+    if (!this.lens) return;
+    const cam = this.game.camera;
+    const portrait = window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
+    this.lens.position.copy(this._aimWorld);
+    this.lens.position.add(this._v2.set(0, 0.4, 0).applyQuaternion(cam.quaternion));
+    this.lens.position.add(this._v.set(0, 0, 0.36).applyQuaternion(cam.quaternion));
+    this.lens.quaternion.copy(cam.quaternion);
+    this.lens.rotateZ(-0.18);
+    this.lens.scale.setScalar(portrait ? 0.62 : 0.82);
+    this.lens.visible = this.phase !== 'done';
+    this.focusGlow.visible = this.phase !== 'done';
+    this.focusRing.visible = this.phase !== 'done';
+  }
+
+  getCamera() {
+    const c = this.stump;
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const t = this.elapsed;
+    const sway = Math.sin(t * 0.5) * 0.012;
+    if (aspect < 0.85) {
+      return {
+        pos: new THREE.Vector3(c.centerX + 1.75 + sway, c.topY + 2.75, c.centerZ + 2.05),
+        target: new THREE.Vector3(c.centerX, c.topY + 0.05, c.centerZ + 0.02),
+        fov: 44,
+      };
+    }
+    if (aspect < 1.35) {
+      return {
+        pos: new THREE.Vector3(c.centerX + 2.1 + sway, c.topY + 2.65, c.centerZ + 2.45),
+        target: new THREE.Vector3(c.centerX, c.topY + 0.05, c.centerZ + 0.0),
+        fov: 45,
+      };
+    }
+    return {
+      pos: new THREE.Vector3(c.centerX + 2.3 + sway, c.topY + 2.55, c.centerZ + 2.7),
+      target: new THREE.Vector3(c.centerX, c.topY + 0.05, c.centerZ - 0.02),
+      fov: 45,
+    };
+  }
+
+  finish(win) {
+    if (this.phase === 'done') return;
+    this.phase = 'done';
+    this.won = win;
+    this.finished = true;
+    this.pendingFinishAt = null;
+    this.input.key = false;
+    this.input.drag = false;
+    this.input.button = false;
+    this.aimKeys.clear();
+    this.dragging = false;
+    this.el.classList.add('done');
+    this.setFeedback('');
+    this.lens.visible = false;
+    this.focusGlow.visible = false;
+    this.focusRing.visible = false;
+    const p = this.progress.bugHunt;
+    p.best = Math.max(p.best || 0, this.burned);
+    if (win) {
+      const first = !p.done;
+      p.done = true;
+      p.wins = (p.wins || 0) + 1;
+      const gain = first ? 200 : 60;
+      this.game.addVibe(gain);
+      this.game.audio.sfx('win');
+      if (first) {
+        this.game.ui.toast({ icon: '🔍', title: 'Десять жуков — дымок!', text: '+200 вайба · лупа и старый пень отработали на отлично.' });
+      }
+    } else {
+      this.game.audio.sfx('lose');
+    }
+    this.summaryEl.hidden = false;
+    this.summaryEl.innerHTML = [
+      '<div class="fb-summary-card">',
+      `  <div class="fb-summary-icon">${win ? '🔍' : '🌤️'}</div>`,
+      '  <div class="mini-kicker">старый пень · солнечная охота</div>',
+      `  <h3>${win ? 'ДЕСЯТЬ ВЫЖЖЕНЫ!' : 'СОЛНЦЕ СПРЯТАЛОСЬ'}</h3>`,
+      `  <p class="fb-summary-score">${win ? '<b>10</b> из 10 жуков — остался только дымок.' : `<b>${this.burned}</b> из 10 жуков — не хватило ${this.goal - this.burned}.`}</p>`,
+      `  <p class="fb-summary-note">${win ? 'Муравьи и жуки на старом пне кончились, а лупа не подвела. Десять штук — как раз столько, сколько просили! Теперь можно с чистой совестью греться на солнце дальше.' : 'Жуки оказались шустрее. Води лупой прямо по цели и держи кнопку, пока жук не задымится, — тогда всё получится. Попробуй ещё раз!'}</p>`,
+      '  <div class="fb-summary-actions">',
+      '    <button class="btn ghost" type="button" data-st-again>Ещё раз <kbd>R</kbd></button>',
+      '    <button class="btn primary" type="button" data-st-done>На Луговую <kbd>Пробел</kbd></button>',
+      '  </div>',
+      '</div>',
+    ].join('\n');
+    this.game.progressChanged();
+    this.updateHud();
+  }
+
+  restart() {
+    if (this.phase !== 'done') return;
+    this.setupHunt();
+    this.game.audio.sfx('whistle');
+  }
+
+  dispose() {
+    window.removeEventListener('pointerup', this._onWinUp);
+    window.removeEventListener('pointercancel', this._onWinUp);
+    window.removeEventListener('blur', this._onWinBlur);
+    this.clearEntities();
+    for (const g of [this.lens, this.focusGlow, this.focusRing]) {
+      if (!g) continue;
+      this.game.scene.remove(g);
+      g.traverse?.((o) => {
+        if (o.isSprite) o.material?.dispose?.();
+      });
+    }
+    for (const m of this.lensMaterials || []) m.dispose?.();
+    if (this.focusRing?.geometry) this.focusRing.geometry.dispose();
+    if (this.focusGlow) this.focusGlow.material?.dispose?.();
+    if (this.focusRing) this.focusRing.material?.dispose?.();
+    if (this._savedVisible) {
+      this.game.characters.forEach((c, i) => {
+        c.root.visible = this._savedVisible[i] ?? true;
+      });
+      this._savedVisible = null;
+    }
+    super.dispose();
+  }
+}

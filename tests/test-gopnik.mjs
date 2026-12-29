@@ -28,7 +28,7 @@ let s = await page.evaluate(() => ({
   loose: game.world.gopnik.members.map((m) => m.loose.map((l) => l.visible)),
   total: game.totalDone(),
 }));
-check('daily plan now has 28 goals; gopnik crew of three is in the world with slippers on', s.count === '0 / 28' && s.row.includes('Навалять гопникам') && s.mode === 'idle' && s.names.join(',') === 'Витёк,Лёха,Толян' && s.originals.every((o) => o.every(Boolean)) && s.loose.every((l) => l.every((v) => !v)) && s.total === 0, JSON.stringify(s));
+check('daily plan now has 38 goals; gopnik crew of three is in the world with slippers on', s.count === '0 / 38' && s.row.includes('Навалять гопникам') && s.mode === 'idle' && s.names.join(',') === 'Витёк,Лёха,Толян' && s.originals.every((o) => o.every(Boolean)) && s.loose.every((l) => l.every((v) => !v)) && s.total === 0, JSON.stringify(s));
 
 await page.evaluate(() => {
   const g = game;
@@ -130,7 +130,7 @@ s = await page.evaluate(() => {
   const m = game.mini;
   return { phase: m.phase, done: game.progress.gopnik.done, wins: game.progress.gopnik.wins, vibe: game.progress.vibe, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), rowClass: document.querySelector('#quest-list .quest[data-quest="gopnik"]')?.className, defeated: m.members.map((x) => x.defeated), originalsHidden: m.members.every((x) => !x.slipperL.visible && !x.slipperR.visible), looseVisible: m.members.every((x) => x.loose.every((l) => l.visible)), crewMode: game.world.gopnik.mode, summary: document.getElementById('gp-summary').innerText, summaryHidden: document.getElementById('gp-summary').hidden };
 });
-check('all three gopniks defeated: victory, all six slippers off, goal counted', s.phase === 'done' && s.done === true && s.wins === 1 && s.vibe === 220 && s.total === 1 && s.quest === '1 / 28' && s.rowClass.includes('done') && s.defeated.every(Boolean) && s.originalsHidden && s.looseVisible && s.crewMode === 'defeated' && s.summary.includes('ТАПКИ СЛЕТЕЛИ') && s.summaryHidden === false, JSON.stringify(s));
+check('all three gopniks defeated: victory, all six slippers off, goal counted', s.phase === 'done' && s.done === true && s.wins === 1 && s.vibe === 220 && s.total === 1 && s.quest === '1 / 38' && s.rowClass.includes('done') && s.defeated.every(Boolean) && s.originalsHidden && s.looseVisible && s.crewMode === 'defeated' && s.summary.includes('ТАПКИ СЛЕТЕЛИ') && s.summaryHidden === false, JSON.stringify(s));
 await page.screenshot({ path: 'shots/gopnik-summary.png' });
 
 // Space closes the summary; defeated crew with slippers on the asphalt remains
@@ -159,6 +159,6 @@ await sleep(600);
 await page.click('#start-btn');
 await sleep(900);
 s = await page.evaluate(() => ({ state: game.state, done: game.progress.gopnik.done, wins: game.progress.gopnik.wins, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), mode: game.world.gopnik.mode, originalsHidden: game.world.gopnik.members.every((x) => !x.slipperL.visible && !x.slipperR.visible), looseVisible: game.world.gopnik.members.every((x) => x.loose.every((l) => l.visible)), saved: JSON.parse(localStorage.getItem('lugovaya-save-v3')).gopnik }));
-check('gopnik fight and defeated crew are saved and restored after reload', s.state === 'playing' && s.done === true && s.wins === 1 && s.total === 1 && s.quest === '1 / 28' && s.mode === 'defeated' && s.originalsHidden && s.looseVisible && s.saved?.done === true, JSON.stringify(s));
+check('gopnik fight and defeated crew are saved and restored after reload', s.state === 'playing' && s.done === true && s.wins === 1 && s.total === 1 && s.quest === '1 / 38' && s.mode === 'defeated' && s.originalsHidden && s.looseVisible && s.saved?.done === true, JSON.stringify(s));
 console.log('LOGS', JSON.stringify(logs));
 await browser.close();

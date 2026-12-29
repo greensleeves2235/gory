@@ -18,6 +18,7 @@ import {
   buildGopnikCrew,
   buildUncleVasya,
   buildBottleCart,
+  buildBugStump,
   buildClubHouse,
 } from './stations.js';
 
@@ -2113,6 +2114,23 @@ export function buildWorld(scene, renderer) {
     b.root.visible = !value;
     b.ring.visible = !value;
   };
+
+  // ---- old stump with a magnifying-glass bug hunt ---------------------------
+  const bugStump = buildBugStump();
+  bugStump.position.set(-8.65, 0, -41.6);
+  group.add(bugStump);
+  world.bugStump = { root: bugStump, topY: 0.878, radius: 0.84, centerX: -8.65, centerZ: -41.6 };
+  world.colliders.push({ type: 'circle', x: -8.65, z: -41.6, r: 1.05 });
+  world.interactables.push({
+    id: 'bugs',
+    kind: 'bugs',
+    pos: new THREE.Vector3(-7.3, 0, -41.6),
+    markerPos: new THREE.Vector3(-8.65, 1.85, -41.6),
+    radius: 2.75,
+    icon: '🔍',
+    title: 'Старый пень',
+    hint: 'Солнечная охота: выжечь лупой 10 жуков',
+  });
 
   // LEGO yard
   const legoRoot = new THREE.Group();
