@@ -13,6 +13,7 @@ import {
   buildBoardTable,
   buildLegoStation,
   buildHq,
+  buildWindowTarget,
   buildClubHouse,
 } from './stations.js';
 
@@ -1840,6 +1841,55 @@ export function buildWorld(scene, renderer) {
   };
   world.interactables.push(boardInteract);
   world.boardTable = { interactable: boardInteract };
+
+  // Window target at the fence of house #7 — the stone-and-racket mini-game
+  const windowTargetRoot = buildWindowTarget();
+  windowTargetRoot.position.set(-10.64, 0, 9.0);
+  windowTargetRoot.rotation.y = Math.PI / 2;
+  bakeStatic(windowTargetRoot.userData.frame);
+  group.add(windowTargetRoot);
+  world.colliders.push({ type: 'circle', x: -10.45, z: 9.0, r: 1.05 });
+  const windowPanes = windowTargetRoot.userData.panes;
+  world.windowTarget = {
+    root: windowTargetRoot,
+    panes: windowPanes,
+    reset() {
+      for (const pane of windowPanes) {
+        pane.intact = true;
+        pane.mesh.visible = true;
+      }
+    },
+    setDone(done) {
+      for (const pane of windowPanes) {
+        pane.intact = !done;
+        pane.mesh.visible = !done;
+      }
+    },
+    paneAt(lx, ly) {
+      for (const pane of windowPanes) {
+        if (pane.intact && Math.abs(lx - pane.x) <= pane.w / 2 && Math.abs(ly - pane.y) <= pane.h / 2) return pane;
+      }
+      return null;
+    },
+    anyPaneAt(lx, ly) {
+      for (const pane of windowPanes) {
+        if (Math.abs(lx - pane.x) <= pane.w / 2 && Math.abs(ly - pane.y) <= pane.h / 2) return pane;
+      }
+      return null;
+    },
+  };
+  const windowInteract = {
+    id: 'window',
+    kind: 'window',
+    pos: new THREE.Vector3(-7.25, 0, 9.0),
+    markerPos: new THREE.Vector3(-9.35, 3.55, 9.0),
+    radius: 3.1,
+    icon: '🪟',
+    title: 'Окно у дома №7',
+    hint: 'Камни, теннисная ракетка и шесть стёкол',
+  };
+  world.interactables.push(windowInteract);
+  world.windowStation = { interactable: windowInteract };
 
   // LEGO yard
   const legoRoot = new THREE.Group();

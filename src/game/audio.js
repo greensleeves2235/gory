@@ -663,6 +663,24 @@ export class AudioEngine {
         this._osc('triangle', 180, t + 0.03, 0.14, out, 0.12, { slideTo: 58 });
         this._noiseBurst(t, 0.13, 'bandpass', 520, 0.16, out);
         break;
+      case 'racket':
+        // a short "thwock" of a stone leaving tennis strings
+        this._osc('triangle', 220, t, 0.09, out, 0.2, { slideTo: 78 });
+        this._noiseBurst(t, 0.065, 'bandpass', 1150, 0.18, out);
+        break;
+      case 'glass': {
+        // crack, tinkle and a handful of falling shards
+        this._noiseBurst(t, 0.26, 'highpass', 2600, 0.22, out);
+        this._osc('triangle', 150, t, 0.16, out, 0.15, { slideTo: 62 });
+        [2540, 3120, 3840, 4660, 5410, 6330].forEach((f, i) => {
+          this._osc('sine', f, t + 0.025 + i * 0.036, 0.23, out, 0.034, { slideTo: f * 0.72 });
+        });
+        break;
+      }
+      case 'thunk':
+        this._osc('sine', 125, t, 0.13, out, 0.16, { slideTo: 54 });
+        this._noiseBurst(t, 0.055, 'lowpass', 360, 0.1, out);
+        break;
       default:
         break;
     }

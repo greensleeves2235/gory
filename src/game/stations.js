@@ -732,6 +732,107 @@ export function buildLegoStation() {
 // ---------------------------------------------------------------------------
 // Черепаший штаб
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// ОКНО У ДОМА №7 — a six-pane window for the racket-launched stone game
+// ---------------------------------------------------------------------------
+export function buildWindowTarget() {
+  const root = new THREE.Group();
+  root.name = 'window-target';
+  const frame = new THREE.Group();
+  root.add(frame);
+
+  const wallMat = stdMat('#8c5d3d', { rough: 0.88 });
+  const wallDark = stdMat('#68442b', { rough: 0.9 });
+  const trimMat = stdMat('#f2e7cd', { rough: 0.82 });
+  const roofMat = stdMat('#4e6a65', { rough: 0.82 });
+  const insideMat = stdMat('#1e2c2f', { rough: 0.95 });
+  const stoneMat = stdMat('#999588', { rough: 0.95 });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: '#a5d7e3',
+    roughness: 0.16,
+    metalness: 0.18,
+    emissive: '#3e7e8b',
+    emissiveIntensity: 0.22,
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+  });
+  const shineMat = new THREE.MeshBasicMaterial({
+    color: '#f0fbff',
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+    toneMapped: false,
+  });
+
+  // the wooden wall section the window lives in
+  add(frame, RB(2.86, 1.18, 0.24, 0.05, 3), wallMat, 0, 0.59, 0);
+  add(frame, RB(0.5, 1.5, 0.24, 0.05, 3), wallMat, -1.175, 1.93, 0);
+  add(frame, RB(0.5, 1.5, 0.24, 0.05, 3), wallMat, 1.175, 1.93, 0);
+  add(frame, RB(2.86, 0.34, 0.24, 0.05, 3), wallMat, 0, 2.92, 0);
+  for (const y of [0.23, 0.53, 0.83]) add(frame, G.box(2.74, 0.025, 0.012), wallDark, 0, y, 0.126);
+  for (const x of [-1.31, -1.06, 1.06, 1.31]) add(frame, G.box(0.025, 1.4, 0.012), wallDark, x, 1.93, 0.126);
+  add(frame, RB(3.05, 0.2, 0.36, 0.05, 2), stoneMat, 0, 0.1, 0.03);
+  // dark interior behind the panes
+  add(frame, G.box(1.9, 1.58, 0.08), insideMat, 0, 1.86, -0.07);
+  add(frame, G.box(1.6, 0.055, 0.035), wallDark, 0, 1.55, -0.025);
+  // carved white casing and sill
+  add(frame, RB(2.26, 0.16, 0.26, 0.05, 2), trimMat, 0, 2.74, 0.13);
+  add(frame, RB(2.44, 0.15, 0.38, 0.055, 2), trimMat, 0, 1.02, 0.18);
+  add(frame, RB(0.16, 1.66, 0.26, 0.045, 2), trimMat, -1.05, 1.86, 0.13);
+  add(frame, RB(0.16, 1.66, 0.26, 0.045, 2), trimMat, 1.05, 1.86, 0.13);
+  // little rounded rosettes on the casing corners
+  for (const sx of [-1, 1]) {
+    add(frame, G.sphere(0.062, 12, 8), trimMat, sx * 1.05, 2.74, 0.265, { scale: [1, 1, 0.55] });
+    add(frame, G.sphere(0.032, 10, 7), wallDark, sx * 1.05, 2.74, 0.297, { scale: [1, 1, 0.45] });
+  }
+  // muntins over the glass: one vertical bar, two horizontal bars
+  add(frame, RB(0.075, 1.58, 0.12, 0.025, 2), trimMat, 0, 1.86, 0.14);
+  add(frame, RB(1.88, 0.075, 0.12, 0.025, 2), trimMat, 0, 1.5875, 0.14);
+  add(frame, RB(1.88, 0.075, 0.12, 0.025, 2), trimMat, 0, 2.1325, 0.14);
+  // roof eave and ridge trim
+  add(frame, RB(3.18, 0.085, 0.62, 0.035, 2), roofMat, 0, 3.16, 0.14, { rx: 0.22 });
+  add(frame, RB(3.22, 0.07, 0.22, 0.025, 2), roofMat, 0, 3.09, 0.015);
+
+  const titlePlate = labelPlane('ОКНО № 7', { w: 1.36, h: 0.31, bg: '#f6ebcf', fg: '#8e3c2d', size: [640, 150], weight: 900 });
+  titlePlate.position.set(0, 2.95, 0.128);
+  frame.add(titlePlate);
+  const goalPlate = labelPlane('ЦЕЛЬ · 6 СТЁКОЛ', { w: 1.56, h: 0.26, bg: '#e9c860', fg: '#36452f', size: [700, 120], weight: 800 });
+  goalPlate.position.set(0, 0.62, 0.128);
+  frame.add(goalPlate);
+
+  // six independent glass panes — each can be knocked out on its own
+  const paneW = 0.8745;
+  const paneH = 0.45;
+  const paneGeo = RB(paneW, paneH, 0.02, 0.012, 2);
+  const shineGeo = G.plane(0.46, 0.04);
+  const paneDefs = [];
+  const rows = [1.315, 1.86, 2.405];
+  const cols = [-0.48375, 0.48375];
+  let index = 0;
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 2; col++) {
+      const x = cols[col];
+      const y = rows[row];
+      const pane = new THREE.Mesh(paneGeo, glassMat);
+      pane.position.set(x, y, 0.095);
+      pane.renderOrder = 2;
+      pane.castShadow = false;
+      pane.receiveShadow = false;
+      const shine = new THREE.Mesh(shineGeo, shineMat);
+      shine.position.set(-0.08, 0.06, 0.014);
+      shine.rotation.z = 0.62;
+      pane.add(shine);
+      root.add(pane);
+      paneDefs.push({ index, row, col, x, y, w: paneW, h: paneH, z: 0.095, mesh: pane, intact: true });
+      index++;
+    }
+  }
+
+  root.userData = { frame, panes: paneDefs, glassMat, paneGeo };
+  return root;
+}
+
 export function buildHq() {
   const g = new THREE.Group();
   g.name = 'turtle-hq';

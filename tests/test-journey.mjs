@@ -103,6 +103,31 @@ await page.click('[data-lego-close]');
 await page.waitForFunction(() => !game.mini);
 await sleep(200);
 
+// window: six stones, six panes — enter normally, then aim at each intact pane
+await page.evaluate(() => { const g = game; g.leader.pos.set(-6.9, 0, 9.6); g.leader.vx = g.leader.vz = 0; });
+await page.waitForFunction(() => game.near?.id === 'window', null, { timeout: 3000 });
+await page.keyboard.press('KeyE');
+await page.waitForFunction(() => game.mini?.name === 'window');
+for (let i = 0; i < 6; i++) {
+  await page.waitForFunction(() => game.mini?.phase === 'aim');
+  await page.evaluate(() => {
+    const m = game.mini;
+    const pane = m.panes.find((p) => p.intact);
+    m.aimLocal.x = pane.x;
+    m.aimLocal.y = pane.y;
+    m.aimPane = pane.index;
+    m.fire();
+  });
+  await page.waitForFunction(() => game.mini?.phase === 'result' || game.mini?.phase === 'done');
+}
+await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 5000 });
+await sleep(250);
+let winState = await page.evaluate(() => ({ done: game.progress.windowGame.done, wins: game.progress.windowGame.wins, broken: game.mini.broken, vibe: game.progress.vibe }));
+check('window game won: six panes broken, task marked done', winState.done && winState.wins === 1 && winState.broken === 6, JSON.stringify(winState));
+await page.keyboard.press('Space');
+await page.waitForFunction(() => !game.mini);
+await sleep(250);
+
 // football via direct calls to the mini controller after entering normally
 await page.evaluate(() => { const g = game; g.leader.pos.set(7.15, 0, 56.8); g.leader.vx = g.leader.vz = 0; });
 await page.waitForFunction(() => game.near?.id === 'football', null, { timeout: 3000 });
@@ -169,7 +194,7 @@ for (let s = 0; s < 2; s++) {
   await sleep(250);
 }
 state = await page.evaluate(() => ({ done: game.totalDone(), speakers: game.progress.speakers, finale: Boolean(document.querySelector('.finale-layer')) }));
-check('19 of 20 before final speaker, no premature finale', state.done === 19 && state.speakers.every(Boolean) === false && state.finale === false, JSON.stringify(state));
+check('20 of 21 before final speaker, no premature finale', state.done === 20 && state.speakers.every(Boolean) === false && state.finale === false, JSON.stringify(state));
 
 // final speaker triggers pending finale after the rhythm card closes
 await page.evaluate(() => { const g = game; g.leader.pos.set(-5.3, 0, -58.5); g.leader.vx = g.leader.vz = 0; });
@@ -180,7 +205,7 @@ await sleep(250);
 await page.click('#rhythm-skip');
 await page.waitForFunction(() => game.mini?.finished === true);
 state = await page.evaluate(() => ({ done: game.totalDone(), pending: game.pendingFinale, finale: Boolean(document.querySelector('.finale-layer')), mini: game.mini?.name }));
-check('20 of 20 reached, finale deferred while mini is open', state.done === 20 && state.finale === false && state.pending === true, JSON.stringify(state));
+check('21 of 21 reached, finale deferred while mini is open', state.done === 21 && state.finale === false && state.pending === true, JSON.stringify(state));
 await page.keyboard.press('Space');
 await page.waitForFunction(() => !game.mini);
 await page.waitForFunction(() => Boolean(document.querySelector('.finale-layer')), null, { timeout: 4000 });
@@ -199,7 +224,7 @@ await page.reload({ waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => !!window.game);
 await sleep(700);
 state = await page.evaluate(() => ({ startLabel: document.getElementById('start-btn-label').textContent, hasSave: game.hasSave, done: game.totalDone(), vibe: game.progress.vibe }));
-check('save persisted across reload', state.done === 20 && state.hasSave === true && state.startLabel.includes('Продолжить'), JSON.stringify(state));
+check('save persisted across reload', state.done === 21 && state.hasSave === true && state.startLabel.includes('Продолжить'), JSON.stringify(state));
 await page.screenshot({ path: 'shots/title-return.png' });
 await page.click('#title-album-btn');
 await page.waitForFunction(() => document.querySelector('.album-layer'));
@@ -209,8 +234,8 @@ await page.keyboard.press('Escape');
 await sleep(250);
 await page.click('#start-btn');
 await sleep(900);
-state = await page.evaluate(() => ({ state: game.state, active: game.active, done: game.totalDone(), dinos: game.progress.dinos.length, bandanas: game.progress.bandanas.length, pickupsVisible: game.world.pickups.filter((p) => !p.collected).length, mini: game.mini?.name || null, vibe: game.progress.vibe }));
-check('continued game restored progress', state.state === 'playing' && state.done === 20 && state.pickupsVisible === 0, JSON.stringify(state));
+state = await page.evaluate(() => ({ state: game.state, active: game.active, done: game.totalDone(), dinos: game.progress.dinos.length, bandanas: game.progress.bandanas.length, pickupsVisible: game.world.pickups.filter((p) => !p.collected).length, windowDone: game.progress.windowGame.done, windowPanesHidden: game.world.windowTarget.panes.every((p) => !p.mesh.visible), mini: game.mini?.name || null, vibe: game.progress.vibe }));
+check('continued game restored progress', state.state === 'playing' && state.done === 21 && state.pickupsVisible === 0 && state.windowDone === true, JSON.stringify(state));
 await page.screenshot({ path: 'shots/continue.png' });
 console.log('VIBE', vibeBefore, '->', state.vibe);
 console.log('LOGS', JSON.stringify(logs));

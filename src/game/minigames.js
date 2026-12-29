@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TRACKS } from './audio.js';
 import { BANDANA_DEFS, DINO_DEFS } from './items.js';
-import { formatTime, clamp } from './utils.js';
+import { formatTime, clamp, G, piece, mergeParts } from './utils.js';
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1714,6 +1714,569 @@ export class FootballMini extends MiniBase {
           o.material.dispose();
         }
       });
+    }
+    super.dispose();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ОКНО У ДОМА №7 — knock out six glass panes with stones smacked by a racket
+// ---------------------------------------------------------------------------
+export class WindowMini extends MiniBase {
+  constructor(game) {
+    super(game, 'window');
+    this.game = game;
+    this.progress = game.progress;
+    this.target = game.world.windowTarget;
+    this.panes = this.target.panes;
+    this.maxPanes = 6;
+    this.maxStones = 7;
+    this.stonesLeft = this.maxStones;
+    this.broken = 0;
+    this.phase = 'aim';
+    this.phaseT = 0;
+    this.aimClock = 0;
+    this.swingClock = -1;
+    this.launchAt = 0.21;
+    this.swingDur = 0.58;
+    this.flightTime = 0.3;
+    this.launched = false;
+    this.finished = false;
+    this.aimLocal = { x: 0, y: 1.86 };
+    this.aimPane = -1;
+    this.lockedLocal = { x: 0, y: 1.86 };
+    this.ownedMats = [];
+    this.ownedGeos = [];
+    this.shards = [];
+    this._q = new THREE.Quaternion();
+    this._e = new THREE.Euler();
+    this._v = new THREE.Vector3();
+    this.flightStart = new THREE.Vector3();
+    this.flightTarget = new THREE.Vector3();
+
+    this._savedVisible = game.characters.map((c) => c.root.visible);
+    game.characters.forEach((c) => {
+      c.root.visible = false;
+    });
+    this.target.reset();
+    this.target.root.updateMatrixWorld(true);
+
+    this.el.innerHTML = [
+      '<div class="fb-hud">',
+      '  <div class="fb-top">',
+      '    <div class="fb-brand"><span class="fb-icon">🎾</span><div><b>ОКНО У ДОМА №7</b><small>ракетка · камни · шесть стёкол</small></div></div>',
+      '    <div class="fb-score"><span class="fb-goals" id="wn-broken">0</span><span class="fb-score-sep">/</span><span class="fb-shots">6</span><small>стёкол разбито</small><div class="fb-dots" id="wn-dots"></div></div>',
+      '    <button class="fb-esc" type="button" data-wn-close aria-label="Выйти к окну">выход <kbd>Esc</kbd></button>',
+      '  </div>',
+      '  <div class="fb-feedback" id="wn-feedback" aria-live="polite"></div>',
+      '  <div class="fb-hint">Прицел гуляет по окну. Жми <kbd>Пробел</kbd>, когда кружок позеленел: ракетка выбьет камень точно в стекло. В запасе — 7 камней.</div>',
+      '  <div class="wn-bottom">',
+      '    <div class="wn-ammo"><span class="wn-ammo-icon">🪨</span><span><b>Камни: <span id="wn-stones">7</span></b><small>осталось · цель — 6 стёкол</small></span></div>',
+      '    <div class="wn-swing-hint">Зелёный кружок — можно бить. Оранжевый — прицел на переплёте.</div>',
+      '    <button class="btn primary fb-action" id="wn-action" type="button">ЗАМАХНУТЬСЯ <kbd>Пробел</kbd></button>',
+      '  </div>',
+      '  <div class="fb-summary" id="wn-summary" hidden></div>',
+      '</div>',
+    ].join('\n');
+    this.feedbackEl = this.el.querySelector('#wn-feedback');
+    this.brokenEl = this.el.querySelector('#wn-broken');
+    this.stonesEl = this.el.querySelector('#wn-stones');
+    this.dotsEl = this.el.querySelector('#wn-dots');
+    this.actionBtn = this.el.querySelector('#wn-action');
+    this.summaryEl = this.el.querySelector('#wn-summary');
+    this.dotsEl.innerHTML = Array.from({ length: this.maxPanes }, () => '<i></i>').join('');
+    this.actionBtn.addEventListener('click', () => {
+      if (this.phase === 'aim') this.fire();
+    });
+    this.el.querySelector('[data-wn-close]')?.addEventListener('click', () => this.close());
+    this.summaryEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-wn-again]')) this.restart();
+      else if (e.target.closest('[data-wn-done]')) this.close();
+    });
+
+    this.buildProps();
+    this.updateHud();
+    this.updateDots();
+    this.refreshButton();
+    this.setFeedback('', '');
+    this.game.audio.sfx('whistle');
+  }
+
+  buildProps() {
+    const scene = this.game.scene;
+    // --- aiming ring, living in the window's local space ---------------
+    this.reticleMat = new THREE.MeshBasicMaterial({
+      color: '#9bf08b',
+      transparent: true,
+      opacity: 0.95,
+      side: THREE.DoubleSide,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const reticleRingGeo = new THREE.RingGeometry(0.108, 0.148, 32);
+    const reticleDotGeo = new THREE.CircleGeometry(0.024, 18);
+    const ring = new THREE.Mesh(reticleRingGeo, this.reticleMat);
+    const dot = new THREE.Mesh(reticleDotGeo, this.reticleMat);
+    ring.renderOrder = 28;
+    dot.renderOrder = 29;
+    ring.frustumCulled = false;
+    dot.frustumCulled = false;
+    this.reticle = new THREE.Group();
+    this.reticle.add(ring, dot);
+    this.reticle.visible = false;
+    this.reticle.position.set(0, 1.86, 0.3);
+    this.target.root.add(this.reticle);
+    this.ownedMats.push(this.reticleMat);
+    this.ownedGeos.push(reticleRingGeo, reticleDotGeo);
+
+    // --- the tennis racket viewmodel --------------------------------
+    const frameMat = new THREE.MeshStandardMaterial({ color: '#d65d3f', roughness: 0.54, metalness: 0.08 });
+    const gripMat = new THREE.MeshStandardMaterial({ color: '#2b2926', roughness: 0.9 });
+    const wrapMat = new THREE.MeshStandardMaterial({ color: '#5b4a3e', roughness: 0.86 });
+    const stringMat = new THREE.MeshStandardMaterial({ color: '#f4ecd3', roughness: 0.58 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#898a84', roughness: 0.93, flatShading: true });
+    this.ownedMats.push(frameMat, gripMat, wrapMat, stringMat, stoneMat);
+
+    const frameParts = [];
+    frameParts.push(piece(G.torus(0.17, 0.024, 8, 40), 0, 0.385, 0, 0, 0, 0, 1.06, 1.42, 1.05));
+    frameParts.push(piece(G.box(0.036, 0.17, 0.026), 0, 0.125, 0));
+    frameParts.push(piece(G.box(0.024, 0.235, 0.024), 0.052, 0.14, 0, 0, 0, -0.44));
+    frameParts.push(piece(G.box(0.024, 0.235, 0.024), -0.052, 0.14, 0, 0, 0, 0.44));
+    const gripParts = [];
+    gripParts.push(piece(G.cyl(0.031, 0.036, 0.3, 12), 0, -0.075, 0));
+    gripParts.push(piece(G.cyl(0.042, 0.042, 0.03, 12), 0, -0.228, 0));
+    const wrapParts = [];
+    for (let k = 0; k < 5; k++) wrapParts.push(piece(G.cyl(0.0344, 0.0356, 0.013, 12), 0, -0.185 + k * 0.052, 0));
+    // diagonal grip spiral (a few little slanted bands)
+    for (let k = 0; k < 4; k++) wrapParts.push(piece(G.box(0.07, 0.008, 0.071), 0, -0.16 + k * 0.056, 0, 0, 0, 0.42));
+    const stringParts = [];
+    const srx = 0.152;
+    const sry = 0.238;
+    const scy = 0.385;
+    for (let i = -3; i <= 3; i++) {
+      const x = i * 0.044;
+      const half = sry * Math.sqrt(Math.max(0.08, 1 - (x / srx) ** 2));
+      stringParts.push(piece(G.box(0.0055, half * 2, 0.006), x, scy, 0.002));
+    }
+    for (let j = -4; j <= 4; j++) {
+      const dy = j * 0.051;
+      const half = srx * Math.sqrt(Math.max(0.08, 1 - (dy / sry) ** 2));
+      stringParts.push(piece(G.box(half * 2, 0.0055, 0.006), 0, scy + dy, 0.002));
+    }
+    const rig = new THREE.Group();
+    rig.name = 'tennis-racket';
+    const addMerged = (parts, material) => {
+      const geo = mergeParts(parts);
+      this.ownedGeos.push(geo);
+      const m = new THREE.Mesh(geo, material);
+      m.frustumCulled = false;
+      m.castShadow = false;
+      m.receiveShadow = false;
+      rig.add(m);
+      return m;
+    };
+    addMerged(frameParts, frameMat);
+    addMerged(gripParts, gripMat);
+    addMerged(wrapParts, wrapMat);
+    addMerged(stringParts, stringMat);
+    // a pebble resting right on the string bed until the swing
+    this.racketStone = new THREE.Mesh(G.ico(0.062, 1), stoneMat);
+    this.racketStone.position.set(0, 0.385, 0.065);
+    this.racketStone.scale.set(1.04, 0.9, 0.95);
+    this.racketStone.rotation.set(0.5, 0.2, 0.4);
+    this.racketStone.frustumCulled = false;
+    rig.add(this.racketStone);
+    this.racket = rig;
+    rig.visible = true;
+    scene.add(rig);
+
+    // the stone in flight
+    this.stone = new THREE.Mesh(G.ico(0.07, 1), stoneMat);
+    this.stone.visible = false;
+    this.stone.castShadow = true;
+    this.stone.receiveShadow = true;
+    this.stone.scale.set(1.08, 0.9, 0.96);
+    scene.add(this.stone);
+
+    // glass shards
+    this.shardMat = new THREE.MeshStandardMaterial({
+      color: '#bfe8f1',
+      roughness: 0.12,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.76,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      flatShading: true,
+    });
+    this.shardGeo = new THREE.TetrahedronGeometry(0.062, 0);
+    this.ownedMats.push(this.shardMat);
+    this.ownedGeos.push(this.shardGeo);
+    this.shardGroup = new THREE.Group();
+    this.shardGroup.name = 'window-shards';
+    scene.add(this.shardGroup);
+  }
+
+  getCamera() {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    if (aspect < 0.85) {
+      return {
+        pos: new THREE.Vector3(-2.15, 2.45, 9.1),
+        target: new THREE.Vector3(-10.2, 1.86, 9.0),
+        fov: 46,
+      };
+    }
+    if (aspect < 1.35) {
+      return {
+        pos: new THREE.Vector3(-3.2, 2.35, 9.45),
+        target: new THREE.Vector3(-10.22, 1.86, 9.0),
+        fov: 43,
+      };
+    }
+    return {
+      pos: new THREE.Vector3(-4.35, 2.32, 9.56),
+      target: new THREE.Vector3(-10.22, 1.86, 9.0),
+      fov: 42,
+    };
+  }
+
+  setFeedback(text, kind) {
+    this.feedbackEl.className = `fb-feedback ${text ? 'show' : ''} ${kind || ''}`;
+    this.feedbackEl.textContent = text;
+  }
+
+  updateHud() {
+    this.brokenEl.textContent = String(this.broken);
+    this.stonesEl.textContent = String(this.stonesLeft);
+  }
+
+  updateDots() {
+    [...this.dotsEl.children].forEach((el, i) => el.classList.toggle('goal', i < this.broken));
+  }
+
+  refreshButton() {
+    if (!this.actionBtn) return;
+    if (this.phase === 'aim') {
+      this.actionBtn.disabled = false;
+      this.actionBtn.innerHTML = 'ЗАМАХНУТЬСЯ <kbd>Пробел</kbd>';
+    } else if (this.phase === 'swing') {
+      this.actionBtn.disabled = true;
+      this.actionBtn.innerHTML = 'ЗАМАХ…';
+    } else if (this.phase === 'flight') {
+      this.actionBtn.disabled = true;
+      this.actionBtn.innerHTML = 'КАМЕНЬ ЛЕТИТ…';
+    } else if (this.phase === 'result') {
+      this.actionBtn.disabled = true;
+      this.actionBtn.innerHTML = 'СЕКУНДУ…';
+    } else {
+      this.actionBtn.disabled = true;
+      this.actionBtn.innerHTML = 'ГОТОВО';
+    }
+  }
+
+  onKeyDown(e) {
+    const go = e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter';
+    if (this.phase === 'done') {
+      if (go) {
+        e.preventDefault();
+        this.close();
+      } else if (e.code === 'KeyR') {
+        e.preventDefault();
+        this.restart();
+      }
+      return;
+    }
+    if (go) {
+      e.preventDefault();
+      if (this.phase === 'aim') this.fire();
+    }
+  }
+
+  updateAim() {
+    const lx = Math.sin(this.aimClock * 1.7) * 0.8;
+    const ly = 1.86 + Math.sin(this.aimClock * 2.33 + 0.9) * 0.62;
+    this.aimLocal.x = lx;
+    this.aimLocal.y = ly;
+    const pane = this.target.paneAt(lx, ly);
+    this.aimPane = pane ? pane.index : -1;
+    this.reticleMat.color.set(pane ? '#9bf08b' : '#ffb36a');
+  }
+
+  fire() {
+    if (this.phase !== 'aim' || this.finished) return;
+    this.lockedLocal.x = this.aimLocal.x;
+    this.lockedLocal.y = this.aimLocal.y;
+    this.phase = 'swing';
+    this.phaseT = 0;
+    this.swingClock = 0;
+    this.launched = false;
+    this.stonesLeft = Math.max(0, this.stonesLeft - 1);
+    this.updateHud();
+    this.refreshButton();
+  }
+
+  launchStone(origin) {
+    if (this.phase !== 'swing' || this.launched) return;
+    this.launched = true;
+    this.phase = 'flight';
+    this.phaseT = 0;
+    this.racketStone.visible = false;
+    this.flightStart.copy(origin);
+    this._v.set(this.lockedLocal.x, this.lockedLocal.y, 0.15);
+    this.flightTarget.copy(this.target.root.localToWorld(this._v));
+    this.stone.position.copy(origin);
+    this.stone.visible = true;
+    this.game.audio.sfx('racket');
+    this.refreshButton();
+  }
+
+  resolveImpact() {
+    this.stone.visible = false;
+    const pane = this.target.anyPaneAt(this.lockedLocal.x, this.lockedLocal.y);
+    if (pane && pane.intact) {
+      pane.intact = false;
+      pane.mesh.visible = false;
+      this.broken++;
+      this.spawnShards();
+      this.game.audio.sfx('glass');
+      this.setFeedback('СТЕКЛО ВДРЕБЕЗГИ!', 'goal');
+    } else if (pane) {
+      this.game.audio.sfx('thunk');
+      this.setFeedback('ТУДА УЖЕ ПРИЛЕТЕЛО!', 'weak');
+    } else {
+      this.game.audio.sfx('thunk');
+      this.setFeedback('МИМО — ПЕРЕПЛЁТ!', 'weak');
+    }
+    this.phase = 'result';
+    this.phaseT = 0;
+    this.updateHud();
+    this.updateDots();
+    this.refreshButton();
+  }
+
+  spawnShards() {
+    this._v.set(this.lockedLocal.x, this.lockedLocal.y, 0.16);
+    this.target.root.localToWorld(this._v);
+    const hit = this._v.clone();
+    for (let i = 0; i < 9; i++) {
+      const mesh = new THREE.Mesh(this.shardGeo, this.shardMat);
+      mesh.position.copy(hit).add(new THREE.Vector3((Math.random() - 0.5) * 0.34, (Math.random() - 0.5) * 0.22, (Math.random() - 0.5) * 0.3));
+      mesh.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      const sc = 0.5 + Math.random() * 0.95;
+      mesh.scale.set(sc * (0.65 + Math.random() * 0.75), sc * (0.45 + Math.random() * 0.6), sc * 0.35);
+      this.shardGroup.add(mesh);
+      this.shards.push({
+        mesh,
+        vx: 0.55 + Math.random() * 2.3,
+        vy: 0.25 + Math.random() * 2.0,
+        vz: (Math.random() - 0.5) * 2.2,
+        rx: (Math.random() - 0.5) * 16,
+        rz: (Math.random() - 0.5) * 14,
+        life: 0.7 + Math.random() * 0.6,
+      });
+    }
+  }
+
+  updateShards(dt) {
+    for (let i = this.shards.length - 1; i >= 0; i--) {
+      const s = this.shards[i];
+      s.life -= dt;
+      s.vy -= 7.5 * dt;
+      s.mesh.position.x += s.vx * dt;
+      s.mesh.position.y += s.vy * dt;
+      s.mesh.position.z += s.vz * dt;
+      s.mesh.rotation.x += s.rx * dt;
+      s.mesh.rotation.z += s.rz * dt;
+      if (s.life <= 0 || s.mesh.position.y < -0.15) {
+        this.shardGroup.remove(s.mesh);
+        this.shards.splice(i, 1);
+      }
+    }
+  }
+
+  clearShards() {
+    for (const s of this.shards) this.shardGroup.remove(s.mesh);
+    this.shards = [];
+  }
+
+  nextAim() {
+    this.phase = 'aim';
+    this.phaseT = 0;
+    this.swingClock = -1;
+    this.launched = false;
+    this.racketStone.visible = this.stonesLeft > 0;
+    this.setFeedback('', '');
+    this.refreshButton();
+  }
+
+  restart() {
+    this.target.reset();
+    this.clearShards();
+    this.broken = 0;
+    this.stonesLeft = this.maxStones;
+    this.phase = 'aim';
+    this.phaseT = 0;
+    this.aimClock = 0;
+    this.swingClock = -1;
+    this.launched = false;
+    this.finished = false;
+    this.aimPane = -1;
+    this.el.classList.remove('done');
+    this.summaryEl.hidden = true;
+    this.summaryEl.innerHTML = '';
+    this.racket.visible = true;
+    this.racketStone.visible = true;
+    this.stone.visible = false;
+    this.reticle.visible = true;
+    this.setFeedback('', '');
+    this.updateHud();
+    this.updateDots();
+    this.refreshButton();
+    this.game.audio.sfx('whistle');
+  }
+
+  finish(win) {
+    this.phase = 'done';
+    this.finished = true;
+    this.stone.visible = false;
+    this.racket.visible = false;
+    this.racketStone.visible = false;
+    this.reticle.visible = false;
+    this.el.classList.add('done');
+    this.setFeedback('', '');
+    const wg = this.progress.windowGame;
+    const firstWin = win && !wg.done;
+    if (win) {
+      wg.done = true;
+      wg.wins = (Number(wg.wins) || 0) + 1;
+      this.game.addVibe(firstWin ? 160 : 35);
+      this.game.audio.sfx('win');
+      if (firstWin) {
+        this.game.ui.toast({ icon: '🪟', title: 'Окно — вдребезги!', text: '+160 вайба · ракетка и камень нашли общий язык' });
+      }
+    } else {
+      this.game.audio.sfx('lose');
+    }
+    this.updateHud();
+    this.refreshButton();
+    this.summaryEl.hidden = false;
+    this.summaryEl.innerHTML = [
+      '<div class="fb-summary-card">',
+      `  <div class="fb-summary-icon">${win ? '🪟' : '🥲'}</div>`,
+      '  <div class="mini-kicker">окно у дома №7 · теннисная ракетка</div>',
+      `  <h3>${win ? 'ВСЁ СТЕКЛО — ВДРЕБЕЗГИ!' : 'ПОЧТИ ПОЛУЧИЛОСЬ'}</h3>`,
+      `  <p class="fb-summary-score"><b>${this.broken}</b> из ${this.maxPanes} стёкол ${win ? '— все шесть звякнули!' : '— не все успели звякнуть.'}</p>`,
+      `  <p class="fb-summary-note">${win ? (firstWin ? 'Ракетка, камень и меткий глаз сработали как надо. Соседи делают вид, что ничего не слышали.' : 'Ещё один комплект стёкол отправлен в историю. Ракетка явно вошла во вкус.') : 'Камни закончились, а стёкла ещё остались. Попробуй ещё раз: жми, когда кружок прицела позеленел.'}</p>`,
+      '  <div class="fb-summary-actions">',
+      '    <button class="btn ghost" type="button" data-wn-again>Сыграть ещё раз <kbd>R</kbd></button>',
+      '    <button class="btn primary" type="button" data-wn-done>На Луговую <kbd>Пробел</kbd></button>',
+      '  </div>',
+      '</div>',
+    ].join('\n');
+    this.game.progressChanged();
+  }
+
+  update(dt) {
+    this.updateShards(dt);
+    if (this.phase === 'aim') {
+      this.phaseT += dt;
+      this.aimClock += dt;
+      this.updateAim();
+      return;
+    }
+    if (this.phase === 'done') return;
+    if (this.swingClock >= 0) {
+      this.swingClock += dt;
+      if (this.swingClock > this.swingDur + 0.08) this.swingClock = -1;
+    }
+    this.phaseT += dt;
+    if (this.phase === 'flight') {
+      const p = clamp(this.phaseT / this.flightTime, 0, 1);
+      this.stone.position.lerpVectors(this.flightStart, this.flightTarget, p);
+      this.stone.position.y += Math.sin(Math.PI * p) * 0.24;
+      this.stone.rotation.x += dt * 12;
+      this.stone.rotation.z += dt * 8;
+      if (p >= 1) this.resolveImpact();
+    } else if (this.phase === 'result' && this.phaseT >= 0.82) {
+      if (this.broken >= this.maxPanes) this.finish(true);
+      else if (this.stonesLeft <= 0) this.finish(false);
+      else this.nextAim();
+    }
+  }
+
+  afterCamera() {
+    if (!this.racket) return;
+    const cam = this.game.camera;
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const portrait = aspect < 0.85;
+    let scale = 0.82;
+    let baseX = 0.34;
+    let baseY = -0.5;
+    let baseZ = -1.15;
+    if (portrait) {
+      scale = 0.62;
+      baseX = 0.04;
+      baseY = -0.44;
+      baseZ = -1.38;
+    } else if (aspect < 1.35) {
+      scale = 0.72;
+      baseX = 0.2;
+      baseY = -0.46;
+      baseZ = -1.2;
+    }
+    let rx = 0.08;
+    let ry = -0.3;
+    let rz = -0.42;
+    let px = baseX;
+    let py = baseY;
+    let pz = baseZ;
+    if (this.swingClock >= 0) {
+      const u = clamp(this.swingClock / this.swingDur, 0, 1);
+      let a;
+      if (u < 0.22) a = -ease(u / 0.22);
+      else if (u < 0.5) a = -1 + 2 * ease((u - 0.22) / 0.28);
+      else a = 1 - ease((u - 0.5) / 0.5);
+      rz = -0.42 + a * 0.95;
+      px = baseX - a * (portrait ? 0.08 : 0.2);
+      py = baseY + a * 0.11;
+      rx = 0.08 - a * 0.15;
+      ry = -0.3 - a * 0.14;
+    }
+    this._v.set(px, py, pz).applyQuaternion(cam.quaternion).add(cam.position);
+    this.racket.position.copy(this._v);
+    this._e.set(rx, ry, rz, 'XYZ');
+    this._q.setFromEuler(this._e);
+    this.racket.quaternion.copy(cam.quaternion).multiply(this._q);
+    this.racket.scale.setScalar(scale);
+    this.racket.updateMatrixWorld(true);
+    if (this.phase === 'swing' && !this.launched && this.swingClock >= this.launchAt) {
+      this._v.set(0, 0.385, 0.065);
+      this.racketStone.localToWorld(this._v);
+      this.launchStone(this._v);
+    }
+    if (this.reticle) {
+      this.reticle.visible = this.phase === 'aim';
+      if (this.reticle.visible) this.reticle.position.set(this.aimLocal.x, this.aimLocal.y, 0.3);
+    }
+  }
+
+  dispose() {
+    this.clearShards();
+    if (this.shardGroup) this.game.scene.remove(this.shardGroup);
+    if (this.racket) this.game.scene.remove(this.racket);
+    if (this.stone) this.game.scene.remove(this.stone);
+    if (this.reticle && this.reticle.parent) this.reticle.parent.remove(this.reticle);
+    for (const g of this.ownedGeos) g.dispose?.();
+    for (const m of this.ownedMats) m.dispose?.();
+    this.ownedGeos.length = 0;
+    this.ownedMats.length = 0;
+    if (this.target) this.target.setDone(Boolean(this.progress.windowGame?.done));
+    if (this._savedVisible) {
+      this.game.characters.forEach((c, i) => {
+        c.root.visible = this._savedVisible[i] ?? true;
+      });
+      this._savedVisible = null;
     }
     super.dispose();
   }

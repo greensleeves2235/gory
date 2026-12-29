@@ -3,7 +3,7 @@ import { buildWorld } from './world.js';
 import { createCharacters, makeBike, CHARACTER_DEFS } from './characters.js';
 import { AudioEngine, TRACKS } from './audio.js';
 import { UI } from './ui.js';
-import { RhythmMini, FootballMini, BoardMini, LegoMini, HQMini } from './minigames.js';
+import { RhythmMini, FootballMini, BoardMini, LegoMini, HQMini, WindowMini } from './minigames.js';
 import { clamp, damp, dampAngle, G } from './utils.js';
 import { softDotTexture as softDot } from './textures.js';
 
@@ -42,6 +42,7 @@ function defaultProgress() {
     bandanas: [],
     hqSeen: false,
     cowPetted: false,
+    windowGame: { done: false, wins: 0 },
     finaleSeen: false,
     playTime: 0,
     pos: null,
@@ -186,7 +187,10 @@ export class Game {
       p.bandanas = Array.isArray(data.bandanas) ? data.bandanas.filter((x) => typeof x === 'string') : [];
       p.hqSeen = Boolean(data.hqSeen);
       p.cowPetted = Boolean(data.cowPetted);
-      p.finaleSeen = Boolean(data.finaleSeen);
+      p.windowGame.done = Boolean(data.windowGame?.done);
+      p.windowGame.wins = Number(data.windowGame?.wins) || 0;
+      // Old saves did not know about the window game: let them celebrate the new 21/21 finale.
+      p.finaleSeen = Boolean(data.finaleSeen) && Boolean(data.windowGame?.done);
       p.playTime = Number(data.playTime) || 0;
       p.pos = data.pos && Number.isFinite(data.pos.x) && Number.isFinite(data.pos.z) ? data.pos : null;
       this.progress = p;
@@ -230,6 +234,7 @@ export class Game {
       sp.healReadyAt = 0;
       sp.healAvailable = true;
     });
+    this.world.windowTarget?.setDone(Boolean(this.progress.windowGame?.done));
     this.world.musicPlaying = false;
   }
 
@@ -486,6 +491,7 @@ export class Game {
     this.updateCharacters(dt, sim);
     this.updateCamera(dt);
     this.camera.updateMatrixWorld();
+    this.mini?.afterCamera?.(dt);
     this.audio.update(dt);
     this.world.musicPlaying = this.audio.musicPlaying;
     this.world.update(dt, this.time, this.state === 'title' ? null : this.leader.pos);
@@ -970,6 +976,9 @@ export class Game {
       case 'cow':
         this.petCow();
         break;
+      case 'window':
+        this.startMini(new WindowMini(this));
+        break;
       case 'dino':
       case 'bandana':
         this.collectPickup(item);
@@ -1169,6 +1178,7 @@ export class Game {
       (p.chess ? 1 : 0) +
       (p.domino ? 1 : 0) +
       (p.lego ? 1 : 0) +
+      (p.windowGame?.done ? 1 : 0) +
       Math.min(8, p.dinos.length) +
       Math.min(4, p.bandanas.length)
     );
@@ -1182,7 +1192,7 @@ export class Game {
 
   maybeFinale() {
     if (this.progress.finaleSeen || this.state !== 'playing') return;
-    if (this.totalDone() < 20) return;
+    if (this.totalDone() < 21) return;
     if (this.mini || this.ui.isBlocking()) {
       this.pendingFinale = true;
       return;

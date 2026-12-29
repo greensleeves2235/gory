@@ -261,6 +261,7 @@ export class UI {
       { key: 'bandanas', icon: '🎭', label: 'Найти банданы черепашек', short: 'Банданы', value: Math.min(4, p.bandanas.length), total: 4, hint: 'Четыре цветные банданы ждут в разных концах улицы.' },
       { key: 'board', icon: '♞', label: 'Шахматы и домино', short: 'Настолки', value: (p.chess ? 1 : 0) + (p.domino ? 1 : 0), total: 2, hint: 'Стол под навесом у дома №11: мат в один ход и цепочка домино.' },
       { key: 'lego', icon: '🧱', label: 'Собрать лего-динозаврика', short: 'Лего', value: p.lego ? 1 : 0, total: 1, hint: 'Лего-двор у дома №8: шесть деталей по инструкции.' },
+      { key: 'window', icon: '🪟', label: 'Разбить окно камнями', short: 'Окно', value: p.windowGame.done ? 1 : 0, total: 1, hint: 'Окно у дома №7: семь камней, теннисная ракетка и шесть стёкол. Бей, когда прицел зелёный.' },
     ];
   }
 
@@ -272,6 +273,7 @@ export class UI {
     const rows = this.getGoalRows();
     const sig = JSON.stringify(rows.map((r) => [r.key, r.value, r.total]));
     const done = rows.reduce((s, r) => s + r.value, 0);
+    const total = rows.reduce((s, r) => s + r.total, 0);
     if (this.cache.goalSig !== sig) {
       this.cache.goalSig = sig;
       this.el.questList.innerHTML = rows
@@ -288,8 +290,8 @@ export class UI {
           ].join('');
         })
         .join('');
-      this.el.questCount.textContent = `${done} / 20`;
-      this.el.questList.closest('.quest-card')?.classList.toggle('all-done', done >= 20);
+      this.el.questCount.textContent = `${done} / ${total}`;
+      this.el.questList.closest('.quest-card')?.classList.toggle('all-done', done >= total);
     }
   }
 
@@ -363,6 +365,10 @@ export class UI {
         icon = '🐄';
         title = 'Корова Зорька';
         hint = 'Погладить · она умеет метко мешать голам';
+      } else if (item.kind === 'window') {
+        icon = '🪟';
+        title = 'Окно у дома №7';
+        hint = p.windowGame.done ? 'Окно уже вдребезги · сыграть ещё раз' : 'Разбить 6 стёкол камнями из теннисной ракетки';
       } else if (item.kind === 'dino') {
         icon = '🦕';
         title = item.def.name;
@@ -434,6 +440,7 @@ export class UI {
     if (item.kind === 'board') return p.chess && p.domino;
     if (item.kind === 'lego') return p.lego;
     if (item.kind === 'hq') return p.hqSeen;
+    if (item.kind === 'window') return p.windowGame.done;
     return false;
   }
 
@@ -840,6 +847,7 @@ export class UI {
     if (g.state !== 'playing' || g.mini || this.overlays.length > 0) return;
     const rows = this.getGoalRows();
     const done = rows.reduce((s, r) => s + r.value, 0);
+    const total = rows.reduce((s, r) => s + r.total, 0);
     const layer = this.makeOverlayLayer(
       'pause',
       [
@@ -849,7 +857,7 @@ export class UI {
         '  <p class="overlay-lead">Пыль оседает, колонка ждёт, а лето никуда не убежит.</p>',
         '  <div class="pause-stats">',
         `    <div><b>${g.progress.vibe}</b><span>вайба</span></div>`,
-        `    <div><b>${done} / 20</b><span>летних дел</span></div>`,
+        `    <div><b>${done} / ${total}</b><span>летних дел</span></div>`,
         `    <div><b>${formatTime(g.playTime)}</b><span>на Луговой</span></div>`,
         '  </div>',
         '  <div class="pause-layout">',
@@ -925,6 +933,7 @@ export class UI {
     const p = g.progress;
     const rows = this.getGoalRows();
     const done = rows.reduce((s, r) => s + r.value, 0);
+    const total = rows.reduce((s, r) => s + r.total, 0);
     const goalHtml = rows
       .map((r) => {
         const complete = r.value >= r.total;
@@ -966,7 +975,7 @@ export class UI {
         '      <div class="mini-kicker">дневник · ул. Луговая · лето</div>',
         '      <h2 class="overlay-title">Дневник лета</h2>',
         '    </div>',
-        `    <div class="diary-meta"><span><b>${p.vibe}</b> вайба</span><span><b>${done}/20</b> дел</span><span><b>${formatTime(g.playTime)}</b> в пути</span></div>`,
+        `    <div class="diary-meta"><span><b>${p.vibe}</b> вайба</span><span><b>${done}/${total}</b> дел</span><span><b>${formatTime(g.playTime)}</b> в пути</span></div>`,
         '  </div>',
         '  <div class="diary-spread">',
         '    <section class="diary-page diary-left">',
@@ -1036,10 +1045,10 @@ export class UI {
       [
         `<div class="finale-confetti" aria-hidden="true">${confetti}</div>`,
         '<div class="overlay-card finale-card">',
-        '  <div class="finale-stamp">20 / 20</div>',
+        '  <div class="finale-stamp">21 / 21</div>',
         '  <div class="mini-kicker">улица Луговая · лето удалось</div>',
         '  <h2 class="finale-title">ЛЕТО<br><span>УДАЛОСЬ!</span></h2>',
-        '  <p class="finale-lead">Четверо своих прошли Луговую вдоль и поперёк: забили гол, завели три колонки, оседлали велики, поставили мат, сложили домино и лего, собрали всех динозавриков и нашли четыре банданы. Штаб в сборе — каникулы удались.</p>',
+        '  <p class="finale-lead">Четверо своих прошли Луговую вдоль и поперёк: забили гол, завели три колонки, оседлали велики, поставили мат, сложили домино и лего, собрали всех динозавриков, нашли четыре банданы и разбили окно камнями из теннисной ракетки. Штаб в сборе — каникулы удались.</p>',
         '  <div class="finale-stats">',
         `    <div><b>${g.progress.vibe}</b><span>вайба</span></div>`,
         `    <div><b>${formatTime(g.playTime)}</b><span>в пути</span></div>`,
