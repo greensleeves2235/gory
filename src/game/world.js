@@ -14,6 +14,7 @@ import {
   buildLegoStation,
   buildHq,
   buildWindowTarget,
+  buildSashaScene,
   buildClubHouse,
 } from './stations.js';
 
@@ -1891,6 +1892,60 @@ export function buildWorld(scene, renderer) {
   world.interactables.push(windowInteract);
   world.windowStation = { interactable: windowInteract };
 
+  // Sasha sunbathing in the garden of house #10 — a little hidden easter egg
+  const sashaRoot = buildSashaScene();
+  sashaRoot.position.set(11.85, 0, -20.95);
+  group.add(sashaRoot);
+  world.sasha = {
+    root: sashaRoot,
+    sasha: sashaRoot.userData.sasha,
+    legs: sashaRoot.userData.legs,
+    mag: sashaRoot.userData.mag,
+    parasol: sashaRoot.userData.parasol,
+    mode: 'idle',
+    react: 0,
+  };
+  // garden hose post on the shoulder of the road (no marker: it is a secret)
+  const hosePost = new THREE.Group();
+  hosePost.position.set(9.92, 0, -19.1);
+  add(hosePost, RB(.15, 1.12, .15, .04, 2), stdMat('#6e4b30', { rough: 0.88 }), 0, 0.56, 0);
+  add(hosePost, RB(.21, .08, .21, .03, 2), stdMat('#5a3d28', { rough: 0.9 }), 0, 1.14, 0);
+  const hoseGreen = stdMat('#3f8b55', { rough: 0.64 });
+  const hoseTorusGeo = new THREE.TorusGeometry(0.24, 0.035, 8, 22);
+  for (let i = 0; i < 3; i++) {
+    const coil = mesh(hoseTorusGeo, hoseGreen, -0.11, 0.63 + i * 0.085, -0.02 - i * 0.012);
+    coil.rotation.y = Math.PI / 2;
+    coil.scale.set(1 - i * 0.07, 1 - i * 0.07, 1);
+    hosePost.add(coil);
+  }
+  add(hosePost, G.cyl(.035, .035, .32, 8), stdMat('#d4b157', { rough: 0.35, metal: 0.5 }), -0.18, 0.98, 0.02, { rz: Math.PI / 2 });
+  add(hosePost, G.cyl(.055, .055, .09, 10), stdMat('#b54a38', { rough: 0.55 }), -0.31, 1.11, 0.02);
+  add(hosePost, G.box(.12, .035, .035), stdMat('#b54a38', { rough: 0.55 }), -0.32, 1.17, 0.02, { rz: 0.5 });
+  add(hosePost, G.cyl(.035, .035, .42, 8), hoseGreen, 0.12, 0.35, -0.12, { rz: -0.65, rx: 0.25 });
+  bakeStatic(hosePost);
+  group.add(hosePost);
+  world.colliders.push({ type: 'circle', x: 9.92, z: -19.1, r: 0.36 });
+  world.interactables.push({
+    id: 'sasha-peek',
+    kind: 'peek',
+    secret: true,
+    pos: new THREE.Vector3(9.52, 0, -21.45),
+    radius: 2.2,
+    icon: '👀',
+    title: 'Щёлочка в заборе',
+    hint: 'Тихонько подсмотреть, чем занята Саша',
+  });
+  world.interactables.push({
+    id: 'sasha-hose',
+    kind: 'hose',
+    secret: true,
+    pos: new THREE.Vector3(9.4, 0, -19.25),
+    radius: 2.15,
+    icon: '💦',
+    title: 'Шланг у забора',
+    hint: 'Устроить Саше освежающий душ',
+  });
+
   // LEGO yard
   const legoRoot = new THREE.Group();
   legoRoot.name = 'lego-station';
@@ -2247,6 +2302,19 @@ export function buildWorld(scene, renderer) {
       }
       cow.tail.rotation.x = damp(cow.tail.rotation.x, tailX, 8, dt);
       cow.tail.rotation.z = tailZ;
+    }
+
+    // Sasha sunbathing (and shaking off the garden hose)
+    if (world.sasha) {
+      const s = world.sasha;
+      s.react = Math.max(0, s.react - dt);
+      const wetShiver = s.mode === 'soaked' && s.react > 0;
+      s.sasha.rotation.x = -0.70 + Math.sin(time * 0.85) * 0.012 + (wetShiver ? Math.sin(time * 22) * 0.028 : 0);
+      s.sasha.rotation.z = wetShiver ? Math.sin(time * 31) * 0.035 : 0;
+      s.legs.position.y = wetShiver ? Math.abs(Math.sin(time * 14)) * 0.04 : 0;
+      s.mag.rotation.z = wetShiver ? Math.sin(time * 20) * 0.1 : Math.sin(time * 0.65) * 0.025;
+      s.parasol.rotation.z = Math.sin(time * 0.55) * 0.008;
+      if (!wetShiver && s.mode === 'soaked' && s.react <= 0) s.mode = 'idle';
     }
 
     // pickups

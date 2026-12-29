@@ -681,6 +681,11 @@ export class AudioEngine {
         this._osc('sine', 125, t, 0.13, out, 0.16, { slideTo: 54 });
         this._noiseBurst(t, 0.055, 'lowpass', 360, 0.1, out);
         break;
+      case 'splash':
+        this._noiseBurst(t, 0.24, 'bandpass', 1500, 0.19, out);
+        this._noiseBurst(t + 0.025, 0.3, 'highpass', 2700, 0.11, out);
+        this._osc('sine', 920, t, 0.14, out, 0.055, { slideTo: 330 });
+        break;
       default:
         break;
     }

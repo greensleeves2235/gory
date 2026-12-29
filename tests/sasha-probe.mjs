@@ -1,0 +1,75 @@
+import { chromium } from 'playwright-core';
+import fs from 'node:fs';
+fs.mkdirSync('shots', { recursive: true });
+const browser = await chromium.launch({
+  executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  headless: true,
+  args: ['--ignore-gpu-blocklist', '--enable-gpu', '--window-size=1440,900', '--autoplay-policy=no-user-gesture-required'],
+});
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+const logs = [];
+page.on('console', (m) => { if (m.type() === 'error') logs.push('[console.error] ' + m.text()); });
+page.on('pageerror', (e) => logs.push('[PAGEERROR] ' + e.message + '\n' + e.stack));
+await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
+await page.waitForFunction(() => !!window.game);
+await page.waitForTimeout(700);
+await page.click('#start-btn');
+await page.waitForTimeout(900);
+await page.evaluate(() => {
+  const g = game;
+  g.leader.pos.set(8.9, 0, -21.3);
+  g.leader.yaw = -Math.PI / 2;
+  g.leader.vx = g.leader.vz = 0;
+  g.resetTrailAt(g.leader.pos.x, g.leader.pos.z, g.leader.yaw);
+  g.snapFollowers();
+  g.cam.yaw = -Math.PI / 2 + 0.08;
+  g.cam.dist = 6.6;
+  g.cam.pitch = 0.15;
+  g.snapCamera();
+  for (const el of [...g.ui.toastEls]) el.remove();
+  g.ui.toastEls.length = 0;
+});
+await page.waitForTimeout(650);
+console.log('near:', await page.evaluate(() => ({ near: game.near?.id, prompt: document.getElementById('interact-prompt').innerText, sasha: { mode: game.world.sasha.mode, pos: game.world.sasha.root.position.toArray() }, secretMarkers: document.querySelectorAll('.world-marker.kind-peek, .world-marker.kind-hose').length, markers: document.querySelectorAll('.world-marker').length })));
+await page.screenshot({ path: 'shots/sasha-outside.png' });
+await page.evaluate(() => game.interact(game.near));
+await page.waitForFunction(() => game.mini?.name === 'sasha' && game.mini?.mode === 'peek', null, { timeout: 4000 });
+await page.waitForTimeout(1100);
+await page.screenshot({ path: 'shots/sasha-peek.png' });
+console.log('peek:', await page.evaluate(() => ({ phase: game.mini.phase, t: +game.mini.phaseT.toFixed(2), cam: game.camera.position.toArray().map((v) => +v.toFixed(2)), caption: document.getElementById('peek-caption').textContent })));
+await page.waitForFunction(() => game.mini?.phase === 'caught', null, { timeout: 6000 });
+await page.waitForTimeout(500);
+await page.screenshot({ path: 'shots/sasha-caught.png' });
+console.log('caught:', await page.evaluate(() => ({ phase: game.mini.phase, peeked: game.progress.sashaPeeked })));
+await page.waitForFunction(() => !game.mini, null, { timeout: 5000 });
+await page.waitForTimeout(500);
+console.log('after peek:', await page.evaluate(() => ({ peeked: game.progress.sashaPeeked, vibe: game.progress.vibe, prompt: document.getElementById('interact-prompt').innerText })));
+// move to hose anchor
+await page.evaluate(() => { game.leader.pos.set(9.1, 0, -19.0); game.leader.vx = game.leader.vz = 0; });
+await page.waitForFunction(() => game.near?.id === 'sasha-hose', null, { timeout: 3000 });
+await page.waitForTimeout(300);
+console.log('hose prompt:', await page.evaluate(() => document.getElementById('interact-prompt').innerText));
+await page.evaluate(() => game.interact(game.near));
+await page.waitForFunction(() => game.mini?.name === 'sasha' && game.mini?.mode === 'hose', null, { timeout: 4000 });
+await page.waitForTimeout(700);
+await page.screenshot({ path: 'shots/sasha-hose-0.png' });
+console.log('hose:', await page.evaluate(() => ({ phase: game.mini.phase, cam: game.camera.position.toArray().map((v) => +v.toFixed(2)), nozzle: !!game.mini.nozzleRig, water: !!game.mini.water })));
+await page.keyboard.down('Space');
+await page.waitForTimeout(700);
+await page.screenshot({ path: 'shots/sasha-hose-spray.png' });
+console.log('spraying:', await page.evaluate(() => ({ wet: +game.mini.wet.toFixed(2), spraying: game.mini.spraying, label: document.getElementById('hose-wet-label').textContent, waterVisible: game.mini.water.visible })));
+await page.keyboard.up('Space');
+await page.waitForTimeout(200);
+console.log('stopped:', await page.evaluate(() => ({ spraying: game.mini.spraying, wet: +game.mini.wet.toFixed(2), waterVisible: game.mini.water.visible })));
+await page.keyboard.down('Space');
+await page.waitForFunction(() => game.mini?.phase === 'soaked', null, { timeout: 6000 });
+await page.keyboard.up('Space');
+await page.waitForTimeout(350);
+await page.screenshot({ path: 'shots/sasha-soaked.png' });
+console.log('soaked:', await page.evaluate(() => ({ phase: game.mini.phase, wet: game.mini.wet, bubble: document.getElementById('hose-bubble').innerText, sasha: game.world.sasha.mode })));
+await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 5000 });
+await page.waitForTimeout(450);
+await page.screenshot({ path: 'shots/sasha-summary.png' });
+console.log('summary:', await page.evaluate(() => ({ done: game.progress.sashaSoaked, washes: game.progress.sashaWashes, vibe: game.progress.vibe, text: document.getElementById('hose-summary').innerText })));
+console.log('logs:', logs);
+await browser.close();

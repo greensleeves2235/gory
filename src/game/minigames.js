@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TRACKS } from './audio.js';
 import { BANDANA_DEFS, DINO_DEFS } from './items.js';
 import { formatTime, clamp, G, piece, mergeParts } from './utils.js';
+import { softDotTexture } from './textures.js';
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2272,6 +2273,458 @@ export class WindowMini extends MiniBase {
     this.ownedGeos.length = 0;
     this.ownedMats.length = 0;
     if (this.target) this.target.setDone(Boolean(this.progress.windowGame?.done));
+    if (this._savedVisible) {
+      this.game.characters.forEach((c, i) => {
+        c.root.visible = this._savedVisible[i] ?? true;
+      });
+      this._savedVisible = null;
+    }
+    super.dispose();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Пасхалка у дома №10 — Саша загорает. Подсмотреть? Или устроить душ шлангом?
+// ---------------------------------------------------------------------------
+export class SashaMini extends MiniBase {
+  constructor(game, { mode = 'peek' } = {}) {
+    super(game, 'sasha');
+    this.game = game;
+    this.mode = mode;
+    this.progress = game.progress;
+    this.sasha = game.world.sasha;
+    this.phase = mode === 'peek' ? 'peeking' : 'spray';
+    this.phaseT = 0;
+    this.caught = false;
+    this.finished = false;
+    this.wet = 0;
+    this.spraying = false;
+    this.ownedMats = [];
+    this.ownedGeos = [];
+    this._v = new THREE.Vector3();
+    this._q = new THREE.Quaternion();
+    this._e = new THREE.Euler();
+    this._savedVisible = game.characters.map((c) => c.root.visible);
+    game.characters.forEach((c) => {
+      c.root.visible = false;
+    });
+    this.el.classList.add(mode === 'peek' ? 'peek-mode' : 'hose-mode');
+    if (mode === 'peek') this.buildPeek();
+    else {
+      this.sasha.mode = 'idle';
+      this.sasha.react = 0;
+      this.buildHose();
+    }
+  }
+
+  // ------------------------------------------------------------------ peek
+  buildPeek() {
+    this.el.innerHTML = [
+      '<div class="peek-vignette" aria-hidden="true"></div>',
+      '<div class="peek-hud">',
+      '  <div class="peek-kicker">пасхалка · двор дома №10</div>',
+      '  <div class="peek-caption" id="peek-caption">Тише… Саша загорает и читает журнал.</div>',
+      '  <div class="peek-meter"><i id="peek-meter-fill"></i></div>',
+      '</div>',
+      '<button class="peek-leave" type="button" data-sasha-close>Отойти <kbd>Esc</kbd></button>',
+      '<div class="peek-caught" id="peek-caught" hidden>',
+      '  <div class="peek-bubble"><span>Саша опустила журнал</span><b>— Так-так… Кто там подглядывает?!</b><em>Кажется, пора улыбнуться и помахать: «Привет, Саша!»</em></div>',
+      '</div>',
+    ].join('\n');
+    this.captionEl = this.el.querySelector('#peek-caption');
+    this.meterEl = this.el.querySelector('#peek-meter-fill');
+    this.caughtEl = this.el.querySelector('#peek-caught');
+    this.el.querySelector('[data-sasha-close]')?.addEventListener('click', () => this.close());
+    this._cap = '';
+  }
+
+  // ------------------------------------------------------------------ hose
+  buildHose() {
+    this.el.innerHTML = [
+      '<div class="hose-hud">',
+      '  <div class="hose-top">',
+      '    <div><div class="hose-kicker">пасхалка · двор дома №10</div><h2>Освежающий душ</h2><p>Саша нежится на солнце. Пока она не видит — самое время для водных процедур.</p></div>',
+      '    <button class="hose-close" type="button" data-sasha-close>Уйти <kbd>Esc</kbd></button>',
+      '  </div>',
+      '  <div class="hose-bubble" id="hose-bubble" aria-live="polite"></div>',
+      '  <div class="hose-bottom">',
+      '    <div class="hose-meter">',
+      '      <div class="hose-meter-head"><span id="hose-status">Саша сухая</span><span id="hose-wet-label">0%</span></div>',
+      '      <div class="hose-meter-track"><i id="hose-wet-fill"></i></div>',
+      '      <div class="hose-meter-tip">Держи Пробел или кнопку — поливай. Отпустишь — струя иссякнет.</div>',
+      '    </div>',
+      '    <button class="btn primary hose-action" id="hose-action" type="button">ДЕРЖИ — ПОЛИВАЙ 💦</button>',
+      '  </div>',
+      '  <div class="fb-summary" id="hose-summary" hidden></div>',
+      '</div>',
+    ].join('\n');
+    this.bubbleEl = this.el.querySelector('#hose-bubble');
+    this.statusEl = this.el.querySelector('#hose-status');
+    this.wetLabel = this.el.querySelector('#hose-wet-label');
+    this.wetFill = this.el.querySelector('#hose-wet-fill');
+    this.actionBtn = this.el.querySelector('#hose-action');
+    this.summaryEl = this.el.querySelector('#hose-summary');
+    this.el.querySelector('[data-sasha-close]')?.addEventListener('click', () => this.close());
+    const down = (e) => {
+      e.preventDefault();
+      try {
+        this.actionBtn.setPointerCapture(e.pointerId);
+      } catch (err) {
+        /* synthetic pointers have no capture */
+      }
+      if (this.phase === 'spray') this.startSpray();
+    };
+    const up = (e) => {
+      try {
+        this.actionBtn.releasePointerCapture(e.pointerId);
+      } catch (err) {
+        /* ignore */
+      }
+      this.stopSpray();
+    };
+    this.actionBtn.addEventListener('pointerdown', down);
+    this.actionBtn.addEventListener('pointerup', up);
+    this.actionBtn.addEventListener('pointercancel', up);
+    this._onBlur = () => this.stopSpray();
+    window.addEventListener('blur', this._onBlur);
+    this.summaryEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-sasha-again]')) this.restartHose();
+      else if (e.target.closest('[data-sasha-done]')) this.close();
+    });
+    this.buildHoseProps();
+    this.updateHoseHud();
+  }
+
+  buildHoseProps() {
+    const scene = this.game.scene;
+    const gunMat = new THREE.MeshStandardMaterial({ color: '#24665a', roughness: 0.52, metalness: 0.1 });
+    const orangeMat = new THREE.MeshStandardMaterial({ color: '#e8893b', roughness: 0.48, metalness: 0.05 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#d7b45c', roughness: 0.32, metalness: 0.55 });
+    const hoseMat = new THREE.MeshStandardMaterial({ color: '#3f8b55', roughness: 0.64 });
+    this.ownedMats.push(gunMat, orangeMat, brassMat, hoseMat);
+    const rig = new THREE.Group();
+    rig.name = 'garden-hose-nozzle';
+    const add = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, rz);
+      m.frustumCulled = false;
+      rig.add(m);
+      return m;
+    };
+    add(G.box(0.075, 0.115, 0.21), gunMat, 0, 0, 0);
+    add(G.cyl(0.028, 0.041, 0.24, 10), orangeMat, 0, 0.03, -0.21, Math.PI / 2);
+    add(G.cyl(0.05, 0.05, 0.038, 12), brassMat, 0, 0.03, -0.335, Math.PI / 2);
+    add(G.box(0.06, 0.19, 0.08), gunMat, 0, -0.09, 0.065, -0.2);
+    add(G.box(0.03, 0.09, 0.032), orangeMat, 0, -0.04, -0.02, 0.24);
+    add(G.box(0.075, 0.03, 0.13), gunMat, 0, 0.078, 0.02);
+    add(G.cyl(0.038, 0.05, 0.12, 10), brassMat, 0, -0.05, 0.125, Math.PI / 2);
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.055, 0.16),
+      new THREE.Vector3(-0.1, -0.24, 0.22),
+      new THREE.Vector3(-0.28, -0.44, 0.28),
+      new THREE.Vector3(-0.55, -0.52, 0.35),
+      new THREE.Vector3(-0.82, -0.42, 0.44),
+    ]);
+    const tubeGeo = new THREE.TubeGeometry(curve, 28, 0.038, 8, false);
+    this.ownedGeos.push(tubeGeo);
+    const hose = new THREE.Mesh(tubeGeo, hoseMat);
+    hose.frustumCulled = false;
+    rig.add(hose);
+    this.nozzleTip = new THREE.Object3D();
+    this.nozzleTip.position.set(0, 0.03, -0.365);
+    rig.add(this.nozzleTip);
+    this.nozzleRig = rig;
+    scene.add(rig);
+
+    // water stream particles
+    const count = 96;
+    this.waterSeeds = new Float32Array(count);
+    this.waterJit = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      this.waterSeeds[i] = Math.random();
+      this.waterJit[i * 3] = (Math.random() - 0.5) * 0.5;
+      this.waterJit[i * 3 + 1] = (Math.random() - 0.5) * 0.46;
+      this.waterJit[i * 3 + 2] = (Math.random() - 0.5) * 0.6;
+    }
+    const waterGeo = new THREE.BufferGeometry();
+    waterGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    this.waterGeo = waterGeo;
+    this.waterMat = new THREE.PointsMaterial({
+      color: '#d3f5ff',
+      map: (this.waterTex = softDotTexture()),
+      size: 0.085,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      alphaTest: 0.02,
+      sizeAttenuation: true,
+    });
+    this.ownedGeos.push(waterGeo);
+    this.ownedMats.push(this.waterMat);
+    this.water = new THREE.Points(waterGeo, this.waterMat);
+    this.water.frustumCulled = false;
+    this.water.visible = false;
+    scene.add(this.water);
+  }
+
+  startSpray() {
+    if (this.mode !== 'hose' || this.phase !== 'spray' || this.spraying) return;
+    this.spraying = true;
+    this.actionBtn.classList.add('spraying');
+    if (this.water) this.water.visible = true;
+    this.game.audio.sfx('splash');
+  }
+
+  stopSpray() {
+    if (!this.spraying) return;
+    this.spraying = false;
+    if (this.actionBtn) this.actionBtn.classList.remove('spraying');
+    if (this.water) this.water.visible = false;
+  }
+
+  updateHoseHud() {
+    if (!this.wetLabel) return;
+    const pct = Math.round(this.wet * 100);
+    this.wetLabel.textContent = `${pct}%`;
+    this.wetFill.style.width = `${pct}%`;
+    this.statusEl.textContent = this.wet >= 1 ? 'Саша мокрая!' : this.wet > 0.45 ? 'Саша уже заметила прохладу…' : 'Саша сухая';
+  }
+
+  triggerSoak() {
+    if (this.phase !== 'spray') return;
+    this.wet = 1;
+    this.phase = 'soaked';
+    this.phaseT = 0;
+    this.stopSpray();
+    this.updateHoseHud();
+    this.sasha.mode = 'soaked';
+    this.sasha.react = 1.6;
+    this.game.audio.sfx('splash');
+    this.bubbleEl.innerHTML = '<span>— Ай! Холодно!</span><b>Ну, ребята… я же только легла!</b>';
+    this.bubbleEl.classList.add('show');
+    this.actionBtn.disabled = true;
+    this.actionBtn.textContent = 'ОТЛИЧНО! 💦';
+  }
+
+  finishHose() {
+    this.phase = 'done';
+    this.finished = true;
+    this.el.classList.add('done');
+    this.bubbleEl.classList.remove('show');
+    const first = !this.progress.sashaSoaked;
+    this.progress.sashaSoaked = true;
+    this.progress.sashaWashes = (Number(this.progress.sashaWashes) || 0) + 1;
+    this.game.addVibe(first ? 140 : 30);
+    this.game.audio.sfx('win');
+    if (first) {
+      this.game.ui.toast({ icon: '💦', title: 'Пасхалка: «Освежающий душ»!', text: '+140 вайба · Саша теперь знает, кто здесь водолей.' });
+    }
+    this.summaryEl.hidden = false;
+    this.summaryEl.innerHTML = [
+      '<div class="fb-summary-card">',
+      '  <div class="fb-summary-icon">💦</div>',
+      '  <div class="mini-kicker">пасхалка · двор дома №10</div>',
+      '  <h3>ОСВЕЖАЮЩИЙ ДУШ!</h3>',
+      `  <p class="fb-summary-score">Саша облита <b>${this.progress.sashaWashes}</b> ${this.progress.sashaWashes === 1 ? 'раз' : 'раза'} — струя из шланга нашла цель.</p>`,
+      '  <p class="fb-summary-note">«Ай! Холодно! Ну, ребята…» — Саша вскочила с лежака и смеётся. Кажется, теперь она знает, кто здесь главный водолей. Но от чая с мятой она всё равно не откажется.</p>',
+      '  <div class="fb-summary-actions">',
+      '    <button class="btn ghost" type="button" data-sasha-again>Повторить душ <kbd>R</kbd></button>',
+      '    <button class="btn primary" type="button" data-sasha-done>На Луговую <kbd>Пробел</kbd></button>',
+      '  </div>',
+      '</div>',
+    ].join('\n');
+    this.game.progressChanged();
+  }
+
+  restartHose() {
+    this.phase = 'spray';
+    this.phaseT = 0;
+    this.wet = 0;
+    this.spraying = false;
+    this.finished = false;
+    this.el.classList.remove('done');
+    this.summaryEl.hidden = true;
+    this.summaryEl.innerHTML = '';
+    this.bubbleEl.classList.remove('show');
+    this.bubbleEl.innerHTML = '';
+    this.actionBtn.disabled = false;
+    this.actionBtn.classList.remove('spraying');
+    this.actionBtn.innerHTML = 'ДЕРЖИ — ПОЛИВАЙ 💦';
+    if (this.water) this.water.visible = false;
+    this.sasha.mode = 'idle';
+    this.sasha.react = 0;
+    this.updateHoseHud();
+    this.game.audio.sfx('tick');
+  }
+
+  // --------------------------------------------------------------- controls
+  onKeyDown(e) {
+    const go = e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter';
+    if (this.mode === 'peek') {
+      if (go) {
+        e.preventDefault();
+        this.close();
+      }
+      return;
+    }
+    if (go) {
+      e.preventDefault();
+      if (this.phase === 'done') this.close();
+      else if (this.phase === 'spray') this.startSpray();
+    } else if (e.code === 'KeyR' && this.phase === 'done') {
+      e.preventDefault();
+      this.restartHose();
+    }
+  }
+
+  onKeyUp(e) {
+    if (this.mode !== 'hose') return;
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') this.stopSpray();
+  }
+
+  // --------------------------------------------------------------- camera
+  getCamera() {
+    const t = this.phaseT;
+    if (this.mode === 'peek') {
+      const caughtShake = this.phase === 'caught' ? Math.sin(t * 22) * 0.022 : 0;
+      return {
+        pos: new THREE.Vector3(10.26 + Math.sin(t * 0.8) * 0.025 + caughtShake, 1.82 + Math.sin(t * 1.1) * 0.016, -19.1 + Math.sin(t * 0.55) * 0.035),
+        target: new THREE.Vector3(11.88, 0.76, -20.95),
+        fov: 46,
+      };
+    }
+    if (window.innerWidth / Math.max(1, window.innerHeight) < 0.85) {
+      // portrait: step back and centre Sasha so the whole lounger fits
+      return {
+        pos: new THREE.Vector3(9.95 + Math.sin(t * 0.7) * 0.018, 1.86 + Math.sin(t * 0.9) * 0.012, -18.9),
+        target: new THREE.Vector3(11.9, 0.78, -20.9),
+        fov: 53,
+      };
+    }
+    return {
+      pos: new THREE.Vector3(10.1 + Math.sin(t * 0.7) * 0.018, 1.72 + Math.sin(t * 0.9) * 0.012, -18.82),
+      target: new THREE.Vector3(11.88, 0.82, -20.72),
+      fov: 46,
+    };
+  }
+
+  afterCamera() {
+    if (this.mode !== 'hose' || !this.nozzleRig) return;
+    const cam = this.game.camera;
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    let nx = -0.36;
+    let ny = -0.24;
+    let nz = -0.95;
+    let ns = 0.9;
+    if (aspect < 0.85) {
+      nx = -0.13;
+      ny = -0.2;
+      nz = -1.12;
+      ns = 0.62;
+    } else if (aspect < 1.35) {
+      nx = -0.26;
+      ny = -0.22;
+      nz = -1.0;
+      ns = 0.78;
+    }
+    this._v.set(nx, ny, nz).applyQuaternion(cam.quaternion).add(cam.position);
+    this.nozzleRig.position.copy(this._v);
+    this._e.set(0.05, -0.21, -0.08, 'XYZ');
+    this._q.setFromEuler(this._e);
+    this.nozzleRig.quaternion.copy(cam.quaternion).multiply(this._q);
+    this.nozzleRig.scale.setScalar(ns);
+    this.nozzleRig.updateMatrixWorld(true);
+    this.water.visible = this.spraying && this.phase === 'spray';
+    if (this.water.visible) {
+      this.nozzleTip.getWorldPosition(this._v);
+      const sx = this._v.x;
+      const sy = this._v.y;
+      const sz = this._v.z;
+      const pos = this.waterGeo.attributes.position;
+      for (let i = 0; i < this.waterSeeds.length; i++) {
+        const u = (this.phaseT * 1.85 + this.waterSeeds[i]) % 1;
+        const inv = 1 - u;
+        const tx = 11.87 + this.waterJit[i * 3];
+        const ty = 0.83 + this.waterJit[i * 3 + 1] * 0.65;
+        const tz = -20.62 + this.waterJit[i * 3 + 2];
+        const cx = sx + (tx - sx) * 0.5 - 0.08;
+        const cy = Math.max(sy, ty) + 0.62;
+        const cz = sz + (tz - sz) * 0.5;
+        const x = inv * inv * sx + 2 * inv * u * cx + u * u * tx;
+        const y = inv * inv * sy + 2 * inv * u * cy + u * u * ty;
+        const z = inv * inv * sz + 2 * inv * u * cz + u * u * tz;
+        pos.setXYZ(i, x, y, z);
+      }
+      pos.needsUpdate = true;
+    }
+  }
+
+  update(dt) {
+    this.phaseT += dt;
+    if (this.mode === 'peek') {
+      if (this.phase === 'peeking') {
+        const cap =
+          this.phaseT < 2.6
+            ? 'Тише… Саша загорает и читает журнал.'
+            : this.phaseT < 3.9
+              ? 'Кажется, она опустила журнал…'
+              : 'Ой… Кажется, она смотрит прямо на тебя!';
+        if (cap !== this._cap) {
+          this._cap = cap;
+          this.captionEl.textContent = cap;
+        }
+        this.meterEl.style.width = `${Math.min(100, (this.phaseT / 4.6) * 100)}%`;
+        if (this.phaseT >= 4.6) {
+          this.caught = true;
+          this.phase = 'caught';
+          this.phaseT = 0;
+          this.el.classList.add('caught');
+          this.caughtEl.hidden = false;
+          this.captionEl.textContent = '';
+          this.meterEl.style.width = '100%';
+          this.sasha.react = 1.4;
+          this.game.audio.sfx('pop');
+        }
+      } else if (this.phase === 'caught' && this.phaseT >= 2.25) {
+        this.close();
+      }
+      return;
+    }
+    if (this.phase === 'spray') {
+      if (this.spraying) {
+        this.wet = Math.min(1, this.wet + dt * 0.55);
+        this.updateHoseHud();
+        if (this.wet >= 1) this.triggerSoak();
+      }
+    } else if (this.phase === 'soaked') {
+      if (this.phaseT >= 1.7) this.finishHose();
+    }
+  }
+
+  dispose() {
+    if (this.mode === 'peek') {
+      if (this.caught) {
+        const first = !this.progress.sashaPeeked;
+        this.progress.sashaPeeked = true;
+        if (first) {
+          this.game.addVibe(25);
+          this.game.ui.toast({ icon: '👀', title: 'Саша заметила!', text: '+25 вайба · она смеётся и грозит пальцем: «Привет, Саша!»' });
+        }
+      }
+    } else {
+      this.spraying = false;
+      window.removeEventListener('blur', this._onBlur);
+      if (this.water) this.game.scene.remove(this.water);
+      if (this.nozzleRig) this.game.scene.remove(this.nozzleRig);
+      for (const g of this.ownedGeos) g.dispose?.();
+      for (const m of this.ownedMats) m.dispose?.();
+      this.waterTex?.dispose?.();
+    }
+    if (this.sasha) {
+      this.sasha.mode = 'idle';
+      this.sasha.react = 0;
+    }
     if (this._savedVisible) {
       this.game.characters.forEach((c, i) => {
         c.root.visible = this._savedVisible[i] ?? true;

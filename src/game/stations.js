@@ -833,6 +833,192 @@ export function buildWindowTarget() {
   return root;
 }
 
+// ---------------------------------------------------------------------------
+// Саша загорает — an adult neighbour sunbathing in the garden of house #10
+// ---------------------------------------------------------------------------
+export function buildSashaScene() {
+  const g = new THREE.Group();
+  g.name = 'sasha-lounger';
+  const woodMat = stdMat('#9b6b43', { rough: 0.88 });
+  const woodDark = stdMat('#6d482d', { rough: 0.9 });
+  const clothCream = stdMat('#f1e4c9', { rough: 0.92 });
+  const clothTeal = stdMat('#3b8b82', { rough: 0.9 });
+  const clothCoral = stdMat('#d96a50', { rough: 0.92 });
+  const skin = stdMat('#d59b74', { rough: 0.86 });
+  const skinShade = stdMat('#c58963', { rough: 0.88 });
+  const suit = stdMat('#236f6c', { rough: 0.8 });
+  const suitLight = stdMat('#f3e6cb', { rough: 0.82 });
+  const hairMat = stdMat('#8c5a33', { rough: 0.9 });
+  const straw = stdMat('#e5c16f', { rough: 0.88 });
+  const ribbon = stdMat('#d6523b', { rough: 0.8 });
+  const ink = stdMat('#262321', { rough: 0.65 });
+  const lensMat = stdMat('#2b3638', { rough: 0.22, metal: 0.15 });
+  const frameWhite = stdMat('#f6eedc', { rough: 0.55 });
+  const paper = stdMat('#f5ecd8', { rough: 0.9 });
+  const coverCoral = stdMat('#d96549', { rough: 0.86 });
+  const coverTeal = stdMat('#2d7b78', { rough: 0.86 });
+  const lemon = new THREE.MeshStandardMaterial({ color: '#f5d56f', roughness: 0.28, transparent: true, opacity: 0.82 });
+  const parasolCream = stdMat('#f3e9d1', { rough: 0.9 });
+  const parasolCoral = stdMat('#d76a4d', { rough: 0.88 });
+  const greenHose = stdMat('#3f8b55', { rough: 0.66 });
+  const brass = stdMat('#d7b45c', { rough: 0.35, metal: 0.55 });
+
+  // ---- wooden sun lounger ------------------------------------------------
+  add(g, RB(.74, .065, .96, .035, 2), clothCream, 0, .455, .44);
+  for (const x of [-.27, -.09, .09, .27]) add(g, RB(.11, .012, .92, .012, 2), clothTeal, x, .495, .44);
+  const backG = new THREE.Group();
+  backG.position.set(0, .80, -.65);
+  backG.rotation.x = .86;
+  g.add(backG);
+  add(backG, RB(.74, .065, 1.06, .035, 2), clothCream, 0, 0, 0);
+  for (const x of [-.27, -.09, .09, .27]) add(backG, RB(.11, .012, 1.0, .012, 2), clothTeal, x, .039, 0);
+  // wooden frame and legs
+  for (const x of [-.4, .4]) {
+    add(g, RB(.06, .075, 2.1, .025, 2), woodMat, x, .35, -.06);
+    add(g, RB(.06, .06, .08, .02, 2), woodMat, x, .54, -1.14);
+    add(g, RB(.06, .06, .08, .02, 2), woodMat, x, .54, -.54);
+    add(g, RB(.06, .06, .08, .02, 2), woodMat, x, .54, .82);
+    add(g, RB(.06, .06, .08, .02, 2), woodMat, x, .54, 1.33);
+    add(g, RB(.065, .065, 1.12, .02, 2), woodMat, x, .80, -.65, { rx: .86 });
+  }
+  for (const z of [-.84, -.08, .86, 1.3]) {
+    for (const x of [-.34, .34]) add(g, RB(.07, .32, .07, .025, 2), woodDark, x, .17, z);
+  }
+  add(g, RB(.88, .06, .06, .025, 2), woodDark, 0, .39, -.86);
+  add(g, RB(.88, .06, .06, .025, 2), woodDark, 0, .39, 1.32);
+  // a rolled towel at the foot end
+  add(g, G.cyl(.075, .075, .62, 16), clothCoral, 0, .55, 1.22, { rz: Math.PI / 2 });
+
+  // ---- Sasha, reclining on the backrest, reading a magazine ---------------
+  const sasha = new THREE.Group();
+  sasha.name = 'sasha';
+  sasha.position.set(0, .63, -.38);
+  sasha.rotation.x = -.70;
+  g.add(sasha);
+  const Y = new THREE.Vector3(0, 1, 0);
+  const limb = (parent, mat, a, b, r = .075, seg = 10) => {
+    const va = new THREE.Vector3(...a);
+    const vb = new THREE.Vector3(...b);
+    const dir = vb.clone().sub(va);
+    const len = dir.length();
+    const m = new THREE.Mesh(G.cyl(r * .9, r, len, seg), mat);
+    m.position.copy(va).add(vb).multiplyScalar(.5);
+    m.quaternion.setFromUnitVectors(Y, dir.normalize());
+    parent.add(m);
+    return m;
+  };
+  // torso in a modest retro one-piece swimsuit
+  add(sasha, RB(.42, .58, .275, .135, 3), suit, 0, .27, 0);
+  add(sasha, RB(.428, .055, .285, .027, 2), suitLight, 0, .035, 0);
+  add(sasha, RB(.045, .52, .285, .02, 2), suitLight, -.145, .27, .006);
+  add(sasha, RB(.045, .52, .285, .02, 2), suitLight, .145, .27, .006);
+  add(sasha, G.sphere(.3, 16, 10), suit, 0, .53, 0, { scale: [1.05, .5, .72] });
+  add(sasha, G.cyl(.075, .09, .15, 12), skin, 0, .61, .0);
+  // head
+  add(sasha, G.sphere(.19, 20, 14), skin, 0, .81, .005, { scale: [1, 1.12, 1] });
+  add(sasha, G.sphere(.212, 20, 14), hairMat, 0, .848, -.035, { scale: [1.0, .9, 1.0] });
+  add(sasha, G.sphere(.17, 16, 10), hairMat, 0, .66, -.09, { scale: [1.25, .8, .62] });
+  add(sasha, G.sphere(.06, 10, 8), hairMat, .15, .68, .03, { scale: [.7, 1.4, .8] });
+  add(sasha, G.sphere(.06, 10, 8), hairMat, -.15, .68, .03, { scale: [.7, 1.4, .8] });
+  // sun hat with a coral ribbon
+  const hat = new THREE.Group();
+  hat.position.set(0, .95, .005);
+  hat.rotation.x = .12;
+  sasha.add(hat);
+  add(hat, G.cyl(.39, .41, .035, 28), straw, 0, 0, 0);
+  add(hat, G.cyl(.19, .225, .17, 22), straw, 0, .095, 0);
+  add(hat, G.cyl(.229, .23, .045, 22), ribbon, 0, .035, 0);
+  add(hat, G.sphere(.04, 10, 8), ribbon, .17, .03, .16);
+  // sunglasses and a small smile
+  for (const sx of [-1, 1]) {
+    add(sasha, RB(.112, .07, .03, .028, 2), lensMat, sx * .074, .825, .182);
+    add(sasha, RB(.126, .08, .022, .03, 2), frameWhite, sx * .074, .825, .172);
+    add(sasha, RB(.13, .023, .025, .01, 2), frameWhite, sx * .075, .867, .176);
+  }
+  add(sasha, RB(.055, .018, .025, .008, 2), frameWhite, 0, .835, .18);
+  add(sasha, G.sphere(.03, 10, 8), skinShade, 0, .765, .18, { scale: [.8, 1, .8] });
+  add(sasha, RB(.085, .016, .02, .007, 2), stdMat('#9d4b41', { rough: 0.8 }), 0, .727, .175);
+  // arms holding the magazine
+  limb(sasha, skin, [-.235, .47, 0], [-.34, .23, .07], .075);
+  limb(sasha, skin, [-.34, .23, .07], [-.19, .15, .22], .062);
+  limb(sasha, skin, [.235, .47, 0], [.34, .23, .07], .075);
+  limb(sasha, skin, [.34, .23, .07], [.19, .15, .22], .062);
+  for (const sx of [-1, 1]) add(sasha, G.sphere(.07, 10, 8), skin, sx * .18, .14, .235, { scale: [1.0, .7, 1.05] });
+  // magazine with a colourful cover
+  const mag = new THREE.Group();
+  mag.position.set(0, .3, .2);
+  mag.rotation.x = .24;
+  sasha.add(mag);
+  add(mag, RB(.35, .44, .022, .012, 2), paper, 0, 0, 0);
+  add(mag, RB(.29, .115, .012, .01, 2), coverCoral, 0, .135, .017);
+  add(mag, RB(.29, .15, .012, .01, 2), coverTeal, 0, -.045, .017);
+  add(mag, G.sphere(.065, 12, 8), stdMat('#f0c55a', { rough: .8 }), -.065, .135, .026, { scale: [1, 1, .2] });
+  add(mag, RB(.19, .03, .012, .01, 2), paper, 0, .025, .025);
+  add(mag, RB(.15, .025, .012, .01, 2), paper, -.02, -.02, .025);
+  // pelvis, swimsuit bottom and bare legs stretched along the seat
+  add(sasha, RB(.43, .26, .3, .125, 3), suit, 0, .02, -.02);
+  const legs = new THREE.Group();
+  g.add(legs);
+  // one leg straight along the lounger, the other with a relaxed bent knee
+  limb(legs, skin, [-.13, .64, -.23], [-.15, .59, .26], .098);
+  limb(legs, skin, [-.15, .59, .26], [-.165, .57, .78], .076);
+  add(legs, RB(.145, .09, .24, .045, 3), skin, -.165, .565, .87);
+  limb(legs, skin, [.13, .65, -.24], [.18, .64, .18], .098);
+  limb(legs, skin, [.18, .64, .18], [.24, .76, .62], .076);
+  add(legs, RB(.145, .095, .23, .045, 3), skin, .25, .77, .71);
+  add(legs, RB(.46, .24, .3, .12, 3), suit, 0, .625, -.25);
+  // a bright pareo edge tucked under her, purely as a beach accessory
+  add(g, RB(.5, .02, .55, .01, 2), clothCoral, .02, .61, .27, { rz: .04 });
+
+  // ---- parasol and little garden table ------------------------------------
+  const parasol = new THREE.Group();
+  parasol.position.set(.95, 0, -.55);
+  g.add(parasol);
+  add(parasol, G.cyl(.035, .045, 2.55, 10), woodDark, 0, 1.275, 0);
+  const canopy = new THREE.Group();
+  canopy.position.set(0, 2.48, 0);
+  canopy.rotation.z = -.12;
+  parasol.add(canopy);
+  add(canopy, G.cone(1.1, .32, 16), parasolCoral, 0, .08, 0);
+  add(canopy, G.cone(1.115, .028, 16), parasolCream, 0, -.047, 0);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    add(canopy, RB(.06, .028, 1.06, .018, 1), parasolCream, Math.cos(a) * .55, -.105, Math.sin(a) * .55, { ry: -a + Math.PI / 2, rx: .2 });
+  }
+  add(canopy, G.sphere(.06, 10, 8), woodDark, 0, .27, 0);
+  // little round table with lemonade and sunscreen
+  add(parasol, RB(.5, .055, .5, .05, 3), woodMat, -.22, .42, -.56);
+  add(parasol, G.cyl(.045, .06, .42, 10), woodDark, -.22, .21, -.56);
+  add(parasol, G.cyl(.065, .075, .018, 16), woodDark, -.22, .04, -.56);
+  add(parasol, G.cyl(.045, .038, .12, 16), lemon, -.12, .51, -.55);
+  add(parasol, G.cyl(.038, .04, .012, 16), suitLight, -.12, .572, -.55);
+  add(parasol, G.cyl(.012, .012, .14, 6), ribbon, -.10, .64, -.55, { rz: -.2 });
+  add(parasol, G.cyl(.032, .04, .11, 12), stdMat('#e98b3a', { rough: .55 }), -.31, .50, -.65);
+  add(parasol, G.cyl(.022, .024, .035, 12), suitLight, -.31, .57, -.65);
+  // flip-flops and a green garden hose resting at the frame
+  for (const sx of [-1, 1]) {
+    add(g, RB(.105, .025, .25, .035, 3), ribbon, sx * .13, .03, 1.48, { ry: sx * .08 });
+    add(g, RB(.025, .035, .16, .012, 2), suitLight, sx * .13, .055, 1.45, { ry: sx * .08 });
+  }
+  const hose = new THREE.Mesh(new THREE.TorusGeometry(.22, .024, 7, 24), greenHose);
+  hose.position.set(.62, .035, 1.25);
+  hose.rotation.x = Math.PI / 2;
+  g.add(hose);
+  add(g, G.cyl(.024, .024, .7, 7), greenHose, .82, .035, 1.41, { rz: Math.PI / 2, ry: .12 });
+  add(g, G.cyl(.028, .028, .18, 8), brass, .5, .18, 1.42);
+
+  g.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+  sasha.userData.isSasha = true;
+  // things that need to be animated
+  g.userData = { sasha, legs, mag, hat, parasol, canopy, sofaBack: backG, skin, suit };
+  return g;
+}
+
 export function buildHq() {
   const g = new THREE.Group();
   g.name = 'turtle-hq';

@@ -3,7 +3,7 @@ import { buildWorld } from './world.js';
 import { createCharacters, makeBike, CHARACTER_DEFS } from './characters.js';
 import { AudioEngine, TRACKS } from './audio.js';
 import { UI } from './ui.js';
-import { RhythmMini, FootballMini, BoardMini, LegoMini, HQMini, WindowMini } from './minigames.js';
+import { RhythmMini, FootballMini, BoardMini, LegoMini, HQMini, WindowMini, SashaMini } from './minigames.js';
 import { clamp, damp, dampAngle, G } from './utils.js';
 import { softDotTexture as softDot } from './textures.js';
 
@@ -43,6 +43,9 @@ function defaultProgress() {
     hqSeen: false,
     cowPetted: false,
     windowGame: { done: false, wins: 0 },
+    sashaPeeked: false,
+    sashaSoaked: false,
+    sashaWashes: 0,
     finaleSeen: false,
     playTime: 0,
     pos: null,
@@ -189,6 +192,9 @@ export class Game {
       p.cowPetted = Boolean(data.cowPetted);
       p.windowGame.done = Boolean(data.windowGame?.done);
       p.windowGame.wins = Number(data.windowGame?.wins) || 0;
+      p.sashaPeeked = Boolean(data.sashaPeeked);
+      p.sashaSoaked = Boolean(data.sashaSoaked);
+      p.sashaWashes = Number(data.sashaWashes) || 0;
       // Old saves did not know about the window game: let them celebrate the new 21/21 finale.
       p.finaleSeen = Boolean(data.finaleSeen) && Boolean(data.windowGame?.done);
       p.playTime = Number(data.playTime) || 0;
@@ -235,6 +241,10 @@ export class Game {
       sp.healAvailable = true;
     });
     this.world.windowTarget?.setDone(Boolean(this.progress.windowGame?.done));
+    if (this.world.sasha) {
+      this.world.sasha.mode = 'idle';
+      this.world.sasha.react = 0;
+    }
     this.world.musicPlaying = false;
   }
 
@@ -328,7 +338,10 @@ export class Game {
   // ---------------------------------------------------------------------
   bindEvents() {
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+  window.addEventListener('keyup', (e) => {
+    this.keys.delete(e.code);
+    this.mini?.onKeyUp?.(e);
+  });
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.endPointerDrag();
@@ -978,6 +991,12 @@ export class Game {
         break;
       case 'window':
         this.startMini(new WindowMini(this));
+        break;
+      case 'peek':
+        this.startMini(new SashaMini(this, { mode: 'peek' }));
+        break;
+      case 'hose':
+        this.startMini(new SashaMini(this, { mode: 'hose' }));
         break;
       case 'dino':
       case 'bandana':

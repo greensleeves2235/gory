@@ -369,6 +369,14 @@ export class UI {
         icon = '🪟';
         title = 'Окно у дома №7';
         hint = p.windowGame.done ? 'Окно уже вдребезги · сыграть ещё раз' : 'Разбить 6 стёкол камнями из теннисной ракетки';
+      } else if (item.kind === 'peek') {
+        icon = '👀';
+        title = 'Щёлочка в заборе';
+        hint = p.sashaPeeked ? 'Проверить, не настороже ли Саша' : 'Тихонько подсмотреть, чем занята Саша';
+      } else if (item.kind === 'hose') {
+        icon = '💦';
+        title = 'Шланг у забора';
+        hint = p.sashaSoaked ? 'Устроить Саше ещё один освежающий душ' : 'Взять шланг и полить Сашу';
       } else if (item.kind === 'dino') {
         icon = '🦕';
         title = item.def.name;
@@ -406,6 +414,7 @@ export class UI {
     for (const el of this.markerEls.values()) el.remove();
     this.markerEls.clear();
     for (const item of this.game.world.interactables) {
+      if (item.secret) continue;
       const el = document.createElement('div');
       el.className = `world-marker kind-${item.kind} hidden`;
       el.dataset.id = item.id;
