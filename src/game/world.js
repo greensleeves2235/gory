@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { G, mesh, mergedMesh, piece, mergeParts, mulberry32, range, pick, clamp, damp, bakeStatic } from './utils.js';
 import * as TX from './textures.js';
 import { stdMat } from './characters.js';
-import { DINO_DEFS, BANDANA_DEFS, makeDino, makeBandana, makeEmptyBottle } from './items.js';
+import { DINO_DEFS, BANDANA_DEFS, makeDino, makeBandana, makeEmptyBottle, makeStillPart } from './items.js';
 import {
   buildSpeakerStation,
   buildFootballGoal,
@@ -19,6 +19,8 @@ import {
   buildUncleVasya,
   buildBottleCart,
   buildBugStump,
+  buildSeryozha,
+  buildSafe,
   buildClubHouse,
 } from './stations.js';
 
@@ -2132,6 +2134,148 @@ export function buildWorld(scene, renderer) {
     hint: 'Солнечная охота: выжечь лупой 10 жуков',
   });
 
+  // ---- Дядя Сережа, его сейф и детали самогонного аппарата ----------------
+  const seryozha = buildSeryozha();
+  seryozha.position.set(-8.15, 0, 20.15);
+  seryozha.rotation.y = Math.PI / 2;
+  group.add(seryozha);
+  world.seryozha = {
+    root: seryozha,
+    rig: seryozha.userData.rig,
+    torso: seryozha.userData.torso,
+    head: seryozha.userData.head,
+    armL: seryozha.userData.armL,
+    armR: seryozha.userData.armR,
+    mode: 'idle',
+  };
+  world.colliders.push({ type: 'circle', x: -8.15, z: 20.15, r: 0.52 });
+  world.interactables.push({
+    id: 'seryozha',
+    kind: 'seryozha',
+    pos: new THREE.Vector3(-6.75, 0, 20.2),
+    markerPos: new THREE.Vector3(-8.1, 2.5, 20.15),
+    radius: 2.85,
+    icon: '🍶',
+    title: 'Дядя Сережа',
+    hint: 'Поговорить с дядей Сережей',
+  });
+
+  const safe = buildSafe();
+  safe.position.set(8.9, 0, 58.6);
+  safe.rotation.y = -Math.PI / 2;
+  group.add(safe);
+  world.safe = {
+    root: safe,
+    door: safe.userData.door,
+    keyGroup: safe.userData.key,
+    x: 8.9,
+    z: 58.6,
+    open: false,
+    setOpen(value) {
+      this.open = Boolean(value);
+      this.door.rotation.y = this.open ? -1.95 : 0;
+      this.keyGroup.visible = this.open;
+    },
+  };
+  world.colliders.push({ type: 'circle', x: 8.9, z: 58.6, r: 0.78 });
+  world.interactables.push({
+    id: 'safe',
+    kind: 'safe',
+    pos: new THREE.Vector3(7.55, 0, 58.6),
+    markerPos: new THREE.Vector3(8.85, 1.95, 58.6),
+    radius: 2.45,
+    icon: '🔐',
+    title: 'Сейф дяди Сережи',
+    hint: 'Заперт на кодовый замок',
+  });
+
+  // the car that has always been parked at house #1 is now Seryozha's
+  world.interactables.push({
+    id: 'car',
+    kind: 'car',
+    pos: new THREE.Vector3(-5.5, 0, 61.8),
+    markerPos: new THREE.Vector3(-8.05, 2.75, 61.8),
+    radius: 3.15,
+    icon: '🚗',
+    title: 'Машина дяди Сережи',
+    hint: 'Заперта · ключи лежат в сейфе',
+  });
+
+  // four lost parts of the moonshine still — hidden until Seryozha asks
+  const partSpecs = [
+    { type: 'lid', name: 'Крышка с трубочкой', x: -7.55, z: 50.9 },
+    { type: 'tank', name: 'Бак от бидона', x: 7.45, z: 38.7 },
+    { type: 'burner', name: 'Горелка', x: -7.85, z: 0.7 },
+    { type: 'coil', name: 'Медный змеевик', x: 7.9, z: -73.7 },
+  ];
+  world.parts = [];
+  partSpecs.forEach((spec, index) => {
+    const root = new THREE.Group();
+    const baseY = 0.04;
+    root.position.set(spec.x, baseY, spec.z);
+    group.add(root);
+    const model = makeStillPart(spec.type);
+    model.scale.setScalar(0.92);
+    root.add(model);
+    const glow = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: TX.softDotTexture(), color: '#ffd98c', transparent: true, opacity: 0.5, depthWrite: false }),
+    );
+    glow.scale.set(1.4, 1.4, 1);
+    glow.position.set(0, 0.36, 0);
+    root.add(glow);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.27, 0.33, 26),
+      new THREE.MeshBasicMaterial({ color: '#ffd98c', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(spec.x, 0.03, spec.z);
+    group.add(ring);
+    root.visible = false;
+    ring.visible = false;
+    const part = {
+      id: `part-${index}`,
+      index,
+      kind: 'part',
+      isPickup: true,
+      isPart: true,
+      active: false,
+      collected: false,
+      def: { name: spec.name, color: '#ffd98c' },
+      x: spec.x,
+      z: spec.z,
+      root,
+      ring,
+      glow,
+      baseY,
+      phase: index * 1.4,
+      pos: new THREE.Vector3(spec.x, 0, spec.z),
+      markerPos: new THREE.Vector3(spec.x, 0.9, spec.z),
+      radius: 1.95,
+      icon: '⚙️',
+      title: spec.name,
+      hint: 'Деталь самогонного аппарата',
+    };
+    world.parts.push(part);
+    world.interactables.push(part);
+  });
+  world.refreshParts = (met, owned = []) => {
+    for (const part of world.parts) {
+      const show = Boolean(met) && !owned.includes(part.id);
+      part.active = show;
+      part.collected = Boolean(met) && owned.includes(part.id);
+      part.root.visible = show;
+      part.ring.visible = show;
+    }
+  };
+  world.collectPart = (id) => {
+    const part = world.parts.find((q) => q.id === id);
+    if (!part) return;
+    part.active = false;
+    part.collected = true;
+    part.root.visible = false;
+    part.ring.visible = false;
+  };
+
   // LEGO yard
   const legoRoot = new THREE.Group();
   legoRoot.name = 'lego-station';
@@ -2538,6 +2682,33 @@ export function buildWorld(scene, renderer) {
       } else {
         v.armR.rotation.x = Math.sin(time * 0.9) * 0.04;
         v.armR.rotation.z = 0.12;
+      }
+    }
+
+    // Uncle Seryozha — swaying peacefully by the bench, waving while talking
+    if (world.seryozha) {
+      const s = world.seryozha;
+      s.rig.position.y = Math.sin(time * 1.3) * 0.007;
+      s.rig.rotation.z = Math.sin(time * 0.7) * 0.022;
+      s.head.rotation.y = Math.sin(time * 0.55) * 0.11;
+      s.head.rotation.x = Math.sin(time * 0.8) * 0.035;
+      if (s.mode === 'talk') {
+        s.armR.rotation.x = -0.8 + Math.sin(time * 3.0) * 0.3;
+        s.armR.rotation.z = 0.3 + Math.sin(time * 1.7) * 0.16;
+      } else {
+        s.armR.rotation.x = Math.sin(time * 1.0) * 0.05;
+        s.armR.rotation.z = 0.12;
+      }
+    }
+
+    // the four lost moonshine-still parts (visible only once Seryozha asks)
+    if (world.parts) {
+      for (const part of world.parts) {
+        if (!part.active) continue;
+        part.root.rotation.y += dt * 0.85;
+        part.root.position.y = part.baseY + Math.sin(time * 2.2 + part.phase) * 0.045;
+        part.ring.material.opacity = 0.38 + Math.sin(time * 2.3 + part.phase) * 0.15;
+        part.glow.material.opacity = 0.36 + Math.sin(time * 2.7 + part.phase) * 0.13;
       }
     }
 

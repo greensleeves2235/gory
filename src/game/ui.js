@@ -258,6 +258,16 @@ export class UI {
 
   getGoalRows() {
     const p = this.game.progress;
+    const sr = p.seryozha || {};
+    const srParts = Array.isArray(sr.parts) ? sr.parts.length : 0;
+    let srHint = 'Найди дядю Сережу на лавочке у дома №5 — он попросит собрать детали самогонного аппарата.';
+    if (sr.met) {
+      if (srParts < 4) srHint = `Дядя Сережа просит 4 детали аппарата. Собрано ${srParts} из 4.`;
+      else if (!sr.codeGiven) srHint = 'Все детали собраны! Возвращайся к дяде Сереже за кодом от сейфа.';
+      else if (!sr.safeOpen) srHint = 'Код от сейфа — 1964. Сейф стоит у дома №2, рядом с машиной.';
+      else if (!sr.rides) srHint = 'Ключи от машины у тебя! Сядь в «Жигули» у дома №1 и прокатись по Луговой.';
+      else srHint = 'Готово! Можно прокатиться ещё раз — дядя Сережа разрешил.';
+    }
     return [
       { key: 'football', icon: '⚽', label: 'Забить два гола', short: 'Футбол', value: p.football.done ? 1 : 0, total: 1, hint: 'Ворота у дома №4 — три удара, нужно два гола.' },
       { key: 'speakers', icon: '📻', label: 'Завести три колонки', short: 'Колонки', value: p.speakers.filter(Boolean).length, total: 3, hint: 'Колонки у домов №3, №12 и №13. Они лечат и включают музыку.' },
@@ -270,6 +280,7 @@ export class UI {
       { key: 'gopnik', icon: '🥊', label: 'Навалять гопникам у ДК', short: 'Гопники', value: p.gopnik.done ? 1 : 0, total: 1, hint: 'Компания у Дома культуры: уклоняйся от ударов (A/D), бей в ответ (Пробел) и сбей тапки со всех троих.' },
       { key: 'bottles', icon: '🍾', label: 'Собрать бутылки дяде Васе', short: 'Бутылки', value: Math.min(6, p.bottles?.delivered || 0), total: 6, hint: 'Шесть пустых бутылок спрятаны по Луговой. Сдай их дяде Васе у дома №14 и получишь жвачки Dunkin.' },
       { key: 'bugHunt', icon: '🔍', label: 'Выжечь лупой 10 жуков', short: 'Жуки', value: p.bugHunt?.done ? 10 : 0, total: 10, hint: 'Старый пень на левой обочине: наведи лупу, держи Пробел или кнопку и выжги 10 муравьёв и жуков за 45 секунд.' },
+      { key: 'seryozha', icon: '🚗', label: 'Прокатиться на «Жигулях»', short: 'Машина', value: sr.rides > 0 ? 1 : 0, total: 1, hint: srHint },
     ];
   }
 
@@ -408,6 +419,34 @@ export class UI {
         icon = '🔍';
         title = 'Старый пень';
         hint = p.bugHunt.done ? 'Жуки уже выжжены · можно сыграть ещё раз' : 'Взять лупу и выжечь 10 муравьёв и жуков за 45 секунд';
+      } else if (item.kind === 'part') {
+        icon = '⚙️';
+        title = item.def.name;
+        hint = `Подобрать деталь для самогонного аппарата · ${p.seryozha.parts.length}/4`;
+      } else if (item.kind === 'seryozha') {
+        icon = '🍶';
+        title = 'Дядя Сережа';
+        const sr = p.seryozha;
+        if (!sr.met) hint = 'Поговорить: у дяди Сережи есть задание';
+        else if (sr.parts.length < 4) hint = `Принести детали для аппарата · собрано ${sr.parts.length}/4`;
+        else if (!sr.codeGiven) hint = 'Получить код от сейфа — все детали собраны!';
+        else if (!sr.safeOpen) hint = 'Код от сейфа: 1964 · сейф у дома №2';
+        else if (sr.rides <= 0) hint = 'Ключи от машины у тебя — прокатись по Луговой!';
+        else hint = 'Поблагодарить дядю Сережу';
+      } else if (item.kind === 'safe') {
+        icon = '🔐';
+        title = 'Сейф дяди Сережи';
+        const sr = p.seryozha;
+        if (!sr.codeGiven) hint = 'Заперт на кодовый замок · код даст дядя Сережа';
+        else if (!sr.safeOpen) hint = 'Ввести код из четырёх цифр';
+        else hint = 'Сейф открыт · ключи от машины у тебя';
+      } else if (item.kind === 'car') {
+        icon = '🚗';
+        title = 'Машина дяди Сережи';
+        const sr = p.seryozha;
+        if (!sr.safeOpen) hint = 'Заперта · ключи от машины лежат в сейфе';
+        else if (sr.rides <= 0) hint = 'Сесть за руль и прокатиться по Луговой!';
+        else hint = 'Прокатиться ещё раз по Луговой';
       } else if (item.kind === 'dino') {
         icon = '🦕';
         title = item.def.name;
@@ -464,6 +503,7 @@ export class UI {
 
   markerThreshold(item) {
     if (item.kind === 'bottle') return 11;
+    if (item.kind === 'part') return 16;
     if (item.kind === 'cow') return 14;
     if (item.kind === 'dino') return 15;
     if (item.kind === 'bandana') return 16;
@@ -485,6 +525,9 @@ export class UI {
     if (item.kind === 'gopnik') return p.gopnik.done;
     if (item.kind === 'vasya') return p.bottles.delivered >= 6;
     if (item.kind === 'bugs') return p.bugHunt.done;
+    if (item.kind === 'seryozha') return p.seryozha.rides > 0;
+    if (item.kind === 'safe') return p.seryozha.safeOpen;
+    if (item.kind === 'car') return p.seryozha.rides > 0;
     return false;
   }
 
@@ -506,6 +549,7 @@ export class UI {
       if (!el) continue;
       let show = true;
       if (item.isPickup && item.collected) show = false;
+      if (item.active === false) show = false;
       const dx = leaderPos.x - item.pos.x;
       const dz = leaderPos.z - item.pos.z;
       const dist = Math.hypot(dx, dz);
@@ -1089,10 +1133,10 @@ export class UI {
       [
         `<div class="finale-confetti" aria-hidden="true">${confetti}</div>`,
         '<div class="overlay-card finale-card">',
-        '  <div class="finale-stamp">38 / 38</div>',
+        '  <div class="finale-stamp">39 / 39</div>',
         '  <div class="mini-kicker">улица Луговая · лето удалось</div>',
         '  <h2 class="finale-title">ЛЕТО<br><span>УДАЛОСЬ!</span></h2>',
-        '  <p class="finale-lead">Четверо своих прошли Луговую вдоль и поперёк: забили гол, завели три колонки, оседлали велики, поставили мат, сложили домино и лего, собрали всех динозавриков, нашли четыре банданы, разбили окно камнями из теннисной ракетки, проучили гопников у ДК, сдали пустые бутылки дяде Васе за жвачки Dunkin и выжгли лупой десять жуков на старом пне. Штаб в сборе — каникулы удались.</p>',
+        '  <p class="finale-lead">Четверо своих прошли Луговую вдоль и поперёк: забили гол, завели три колонки, оседлали велики, поставили мат, сложили домино и лего, собрали всех динозавриков, нашли четыре банданы, разбили окно камнями из теннисной ракетки, проучили гопников у ДК, сдали пустые бутылки дяде Васе за жвачки Dunkin, выжгли лупой десять жуков на старом пне, а для дяди Сережи собрали самогонный аппарат и прокатились на его «Жигулях». Штаб в сборе — каникулы удались.</p>',
         '  <div class="finale-stats">',
         `    <div><b>${g.progress.vibe}</b><span>вайба</span></div>`,
         `    <div><b>${formatTime(g.playTime)}</b><span>в пути</span></div>`,

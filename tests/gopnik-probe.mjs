@@ -35,6 +35,7 @@ console.log('near:', await page.evaluate(() => ({ prompt: document.getElementByI
 await page.screenshot({ path: 'shots/gopnik-outside.png' });
 await page.keyboard.press('KeyE');
 await page.waitForFunction(() => game.mini?.name === 'gopnik', null, { timeout: 4000 });
+await page.evaluate(() => { game.mini.attackWindow = 2.8; game.mini.openingWindow = 2.2; });
 await page.waitForTimeout(650);
 await page.screenshot({ path: 'shots/gopnik-start.png' });
 console.log('mini:', await page.evaluate(() => { const m = game.mini; return { phase: m.phase, active: m.active, name: document.getElementById('gp-name').textContent, hearts: m.hearts, pips: m.punchesLeft, dodgeDir: m.dodgeDir, cam: game.camera.position.toArray().map((v) => +v.toFixed(2)), fov: +game.camera.fov.toFixed(1), charsHidden: game.characters.every((c) => !c.root.visible), slipperVisible: m.members.map((x) => [x.slipperL.visible, x.slipperR.visible]), loose: m.members.map((x) => x.loose.map((l) => l.visible)) }; }));

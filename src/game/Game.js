@@ -4,6 +4,7 @@ import { createCharacters, makeBike, CHARACTER_DEFS } from './characters.js';
 import { AudioEngine, TRACKS } from './audio.js';
 import { UI } from './ui.js';
 import { RhythmMini, FootballMini, BoardMini, LegoMini, HQMini, WindowMini, SashaMini, GopnikFightMini, VasyaMini, StumpMini } from './minigames.js';
+import { SeryozhaDialog, SafeMini, DriveMini, SERYOZHA_CODE } from './seryozha.js';
 import { clamp, damp, dampAngle, G } from './utils.js';
 import { softDotTexture as softDot } from './textures.js';
 
@@ -46,6 +47,7 @@ function defaultProgress() {
     gopnik: { done: false, wins: 0 },
     bottles: { collected: [], delivered: 0, gum: 0 },
     bugHunt: { done: false, wins: 0, best: 0 },
+    seryozha: { met: false, parts: [], codeGiven: false, safeOpen: false, rides: 0 },
     sashaPeeked: false,
     sashaSoaked: false,
     sashaWashes: 0,
@@ -203,11 +205,17 @@ export class Game {
       p.bugHunt.done = Boolean(data.bugHunt?.done);
       p.bugHunt.wins = Math.max(0, Number(data.bugHunt?.wins) || 0);
       p.bugHunt.best = clamp(Number(data.bugHunt?.best) || 0, 0, 10);
+      const sr = data.seryozha || {};
+      p.seryozha.parts = Array.isArray(sr.parts) ? [...new Set(sr.parts.filter((x) => typeof x === 'string' && /^part-[0-3]$/.test(x)))] : [];
+      p.seryozha.met = Boolean(sr.met) || p.seryozha.parts.length > 0 || Boolean(sr.codeGiven) || Boolean(sr.safeOpen) || Boolean(sr.rides);
+      p.seryozha.codeGiven = Boolean(sr.codeGiven) && p.seryozha.parts.length === 4;
+      p.seryozha.safeOpen = Boolean(sr.safeOpen) && p.seryozha.codeGiven;
+      p.seryozha.rides = Math.max(0, Number(sr.rides) || 0);
       p.sashaPeeked = Boolean(data.sashaPeeked);
       p.sashaSoaked = Boolean(data.sashaSoaked);
       p.sashaWashes = Number(data.sashaWashes) || 0;
       // Old saves did not know about the newer goals: let them celebrate the updated 22/22 finale.
-      p.finaleSeen = Boolean(data.finaleSeen) && Boolean(data.windowGame?.done) && Boolean(data.gopnik?.done) && p.bottles.delivered >= 6 && p.bugHunt.done;
+      p.finaleSeen = Boolean(data.finaleSeen) && Boolean(data.windowGame?.done) && Boolean(data.gopnik?.done) && p.bottles.delivered >= 6 && p.bugHunt.done && p.seryozha.rides > 0;
       p.playTime = Number(data.playTime) || 0;
       p.pos = data.pos && Number.isFinite(data.pos.x) && Number.isFinite(data.pos.z) ? data.pos : null;
       this.progress = p;
@@ -262,6 +270,9 @@ export class Game {
       this.world.sasha.mode = 'idle';
       this.world.sasha.react = 0;
     }
+    this.world.refreshParts?.(this.progress.seryozha.met, this.progress.seryozha.parts);
+    this.world.safe?.setOpen(Boolean(this.progress.seryozha.safeOpen));
+    if (this.world.seryozha) this.world.seryozha.mode = 'idle';
     this.world.musicPlaying = false;
   }
 
@@ -841,7 +852,7 @@ export class Game {
     });
 
     // selection ring
-    this.selectRing.visible = this.state === 'playing' && !['football', 'vasya', 'bugs'].includes(this.mini?.name);
+    this.selectRing.visible = this.state === 'playing' && !['football', 'vasya', 'bugs', 'seryozha', 'safe', 'car'].includes(this.mini?.name);
     if (this.selectRing.visible) {
       this.selectRing.position.set(L.pos.x, L.pos.y + 0.045, L.pos.z);
       this.selectRing.rotation.z = this.time * 0.35;
@@ -955,6 +966,7 @@ export class Game {
     let bestScore = Infinity;
     for (const item of this.world.interactables) {
       if (item.isPickup && item.collected) continue;
+      if (item.active === false) continue;
       if (item.kind === 'hq' && this.progress.hqSeen) {
         // still visitable, but a little lower priority than fresh finds
       }
@@ -1026,6 +1038,18 @@ export class Game {
         break;
       case 'bugs':
         this.startMini(new StumpMini(this));
+        break;
+      case 'seryozha':
+        this.talkToSeryozha();
+        break;
+      case 'part':
+        this.collectPart(item);
+        break;
+      case 'safe':
+        this.openSafe();
+        break;
+      case 'car':
+        this.enterCar();
         break;
       case 'dino':
       case 'bandana':
@@ -1159,6 +1183,113 @@ export class Game {
     }
   }
 
+  talkToSeryozha() {
+    const s = this.progress.seryozha;
+    let mode;
+    if (!s.met) mode = 'meet';
+    else if (s.parts.length < 4) mode = 'collect';
+    else if (!s.codeGiven) mode = 'code';
+    else if (!s.safeOpen) mode = 'waitSafe';
+    else if (s.rides <= 0) mode = 'ride';
+    else mode = 'done';
+    this.startMini(new SeryozhaDialog(this, mode));
+  }
+
+  onSeryozhaDialogDone(mode) {
+    const s = this.progress.seryozha;
+    if (mode === 'meet' && !s.met) {
+      s.met = true;
+      this.world.refreshParts(s.met, s.parts);
+      this.addVibe(10);
+      this.audio.sfx('pop');
+      this.ui.toast({
+        icon: '🍶',
+        title: 'Задание от дяди Сережи',
+        text: 'Найди 4 детали для самогонного аппарата: крышку с трубочкой, бак, горелку и медный змеевик.',
+      });
+    } else if (mode === 'code' && s.parts.length === 4 && !s.codeGiven) {
+      s.codeGiven = true;
+      this.addVibe(20);
+      this.audio.sfx('pop');
+      this.ui.toast({
+        icon: '🔐',
+        title: `Код от сейфа — ${SERYOZHA_CODE}`,
+        text: `Сейф дяди Сережи стоит у дома №2, рядом с его машиной. Введи код: ${SERYOZHA_CODE}.`,
+      });
+    }
+    this.setNearAfterChange();
+    this.progressChanged();
+    this.ui.refresh();
+  }
+
+  collectPart(item) {
+    if (!item || item.kind !== 'part' || item.active === false) return;
+    const s = this.progress.seryozha;
+    if (!s.met || s.parts.includes(item.id)) return;
+    s.parts.push(item.id);
+    this.world.collectPart(item.id);
+    this.addVibe(15);
+    this.audio.sfx('clink');
+    const n = s.parts.length;
+    this.ui.toast({
+      icon: '⚙️',
+      title: `Деталь аппарата: ${item.def.name}`,
+      text: n >= 4 ? 'Все 4 детали собраны! Возвращайся к дяде Сереже за кодом от сейфа.' : `Собрано ${n} из 4. Дядя Сережа ждёт на лавочке у дома №5.`,
+    });
+    this.setNearAfterChange();
+    this.progressChanged();
+    this.ui.refresh();
+  }
+
+  openSafe() {
+    const s = this.progress.seryozha;
+    if (!s.codeGiven) {
+      this.audio.sfx('tick');
+      this.ui.toast({ icon: '🔐', title: 'Сейф заперт', text: 'Дядя Сережа обещал код, когда принесу все четыре детали аппарата.' });
+      return;
+    }
+    if (s.safeOpen) {
+      this.audio.sfx('tick');
+      this.ui.toast({ icon: '🔑', title: 'Сейф уже открыт', text: 'Ключи от машины дяди Сережи у тебя — можно прокатиться.' });
+      return;
+    }
+    this.startMini(new SafeMini(this));
+  }
+
+  enterCar() {
+    const s = this.progress.seryozha;
+    if (!s.safeOpen) {
+      this.audio.sfx('tick');
+      this.ui.toast({ icon: '🚗', title: 'Машина заперта', text: 'Ключи от «Жигулей» лежат в сейфе у дома №2. Дядя Сережа даст код, когда соберёшь детали.' });
+      return;
+    }
+    this.startMini(new DriveMini(this));
+  }
+
+  onSafeOpened() {
+    const s = this.progress.seryozha;
+    s.safeOpen = true;
+    this.world.safe.setOpen(true);
+    this.addVibe(30);
+    this.audio.sfx('unlock');
+    this.ui.toast({ icon: '🔑', title: 'Ключи от машины у тебя!', text: 'Сейф открыт. «Жигули» дяди Сережи стоят у дома №1 — садись и прокатись по Луговой.' });
+    this.setNearAfterChange();
+    this.progressChanged();
+    this.ui.refresh();
+  }
+
+  onSeryozhaRideDone(first) {
+    const s = this.progress.seryozha;
+    s.rides = (s.rides || 0) + 1;
+    this.addVibe(first ? 180 : 40);
+    if (first) {
+      this.ui.toast({ icon: '🚗', title: 'Прокатился по Луговой!', text: '+180 вайба · «Жигули» дяди Сережи отлично идут. Можно кататься дальше или выйти.' });
+    }
+    this.setNearAfterChange();
+    this.progressChanged();
+    this.ui.refresh();
+  }
+
   petCow() {
     const cow = this.world.cow;
     if (!cow) return;
@@ -1263,6 +1394,7 @@ export class Game {
       (p.gopnik?.done ? 1 : 0) +
       Math.min(6, p.bottles?.delivered || 0) +
       (p.bugHunt?.done ? 10 : 0) +
+      (p.seryozha?.rides > 0 ? 1 : 0) +
       Math.min(8, p.dinos.length) +
       Math.min(4, p.bandanas.length)
     );
@@ -1276,7 +1408,7 @@ export class Game {
 
   maybeFinale() {
     if (this.progress.finaleSeen || this.state !== 'playing') return;
-    if (this.totalDone() < 38) return;
+    if (this.totalDone() < 39) return;
     if (this.mini || this.ui.isBlocking()) {
       this.pendingFinale = true;
       return;

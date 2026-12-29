@@ -16,6 +16,7 @@ const oldSave = {
   bandanas: ['bandana-leo', 'bandana-raph', 'bandana-don', 'bandana-mikey'], hqSeen: true, cowPetted: true,
   windowGame: { done: true, wins: 1 }, gopnik: { done: true, wins: 1 },
   bottles: { collected: ['bottle-0', 'bottle-1', 'bottle-2', 'bottle-3', 'bottle-4', 'bottle-5'], delivered: 6, gum: 6 },
+  seryozha: { met: true, parts: ['part-0', 'part-1', 'part-2', 'part-3'], codeGiven: true, safeOpen: true, rides: 1 },
   sashaPeeked: true, sashaSoaked: true, sashaWashes: 1,
   finaleSeen: true, playTime: 900, pos: { x: 0, z: 78.7, yaw: Math.PI },
 };
@@ -25,7 +26,7 @@ await page.waitForFunction(() => !!window.game);
 await page.waitForTimeout(600);
 let s = await page.evaluate(() => ({ total: game.totalDone(), finaleSeen: game.progress.finaleSeen, quest: document.getElementById('quest-count').textContent.trim(), bugRow: document.querySelector('#quest-list .quest[data-quest="bugHunt"]').innerText.replace(/\n/g, ' | '), done: game.progress.bugHunt.done, saved: game.progress.bottles.delivered, stomp: !!game.world.bugStump }));
 console.log('old save loaded:', s);
-console.log('PASS previous 28/28 save opens as 28/38: old stump is waiting, finale is re-armed', s.total === 28 && s.finaleSeen === false && s.quest === '28 / 38' && s.bugRow.includes('0/10') && s.done === false && s.saved === 6 && s.stomp);
+console.log('PASS previous save without the bug hunt opens as 29/39: old stump is waiting, finale is re-armed', s.total === 29 && s.finaleSeen === false && s.quest === '29 / 39' && s.bugRow.includes('0/10') && s.done === false && s.saved === 6 && s.stomp);
 await page.click('#start-btn');
 await page.waitForTimeout(900);
 s = await page.evaluate(() => ({ state: game.state, finale: !!document.querySelector('.finale-layer') }));
@@ -45,15 +46,15 @@ for (let guard = 0; guard < 340; guard++) {
 await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 6000 });
 await page.waitForTimeout(300);
 s = await page.evaluate(() => ({ total: game.totalDone(), pending: game.pendingFinale, finaleOpen: !!document.querySelector('.finale-layer'), mini: game.mini?.name, burned: game.mini.burned, done: game.progress.bugHunt.done, wins: game.progress.bugHunt.wins, summary: document.getElementById('st-summary').innerText.includes('ДЕСЯТЬ ВЫЖЖЕНЫ') }));
-console.log('38th goal unit just finished:', s);
-console.log('PASS finale waits until the bug-hunt summary is closed', s.total === 38 && s.pending === true && s.finaleOpen === false && s.mini === 'bugs' && s.burned === 10 && s.done === true && s.wins === 1 && s.summary);
+console.log('39th goal unit just finished:', s);
+console.log('PASS finale waits until the bug-hunt summary is closed', s.total === 39 && s.pending === true && s.finaleOpen === false && s.mini === 'bugs' && s.burned === 10 && s.done === true && s.wins === 1 && s.summary);
 await page.keyboard.press('Space');
 await page.waitForFunction(() => !game.mini);
 await page.waitForFunction(() => Boolean(document.querySelector('.finale-layer')), null, { timeout: 4000 });
 await page.waitForTimeout(700);
 s = await page.evaluate(() => ({ total: game.totalDone(), stamp: document.querySelector('.finale-stamp').innerText.replace(/\s/g, ''), lead: document.querySelector('.finale-lead').innerText, finaleSeen: game.progress.finaleSeen, saved: JSON.parse(localStorage.getItem('lugovaya-save-v3')).bugHunt }));
 console.log('new finale:', { total: s.total, stamp: s.stamp, finaleSeen: s.finaleSeen, saved: s.saved, mentionsBugs: s.lead.includes('жук'), mentionsLens: s.lead.includes('лупой') });
-console.log('PASS bug-hunt victory opens the updated 38/38 finale', s.total === 38 && s.stamp === '38/38' && s.finaleSeen === true && s.saved?.done === true && s.saved?.best === 10 && s.lead.includes('жук') && s.lead.includes('лупой'));
-await page.screenshot({ path: 'shots/finale-38.png' });
+console.log('PASS bug-hunt victory opens the updated 39/39 finale', s.total === 39 && s.stamp === '39/39' && s.finaleSeen === true && s.saved?.done === true && s.saved?.best === 10 && s.lead.includes('жук') && s.lead.includes('лупой') && s.lead.includes('Жигул'));
+await page.screenshot({ path: 'shots/finale-39-bugs.png' });
 console.log('logs:', logs);
 await browser.close();

@@ -708,6 +708,15 @@ export class AudioEngine {
         this._noiseBurst(t + 0.05, 0.12, 'bandpass', 4200, 0.05, out);
         this._osc('sine', 3200, t, 0.09, out, 0.022, { slideTo: 2100 });
         break;
+      case 'beep':
+        this._osc('square', 392, t, 0.26, out, 0.055);
+        this._osc('square', 494, t + 0.01, 0.24, out, 0.04);
+        break;
+      case 'unlock':
+        this._noiseBurst(t, 0.09, 'lowpass', 240, 0.2, out);
+        this._osc('triangle', 190, t, 0.13, out, 0.14, { slideTo: 72 });
+        this._osc('sine', 760, t + 0.13, 0.28, out, 0.055, { slideTo: 1180 });
+        break;
       default:
         break;
     }

@@ -197,6 +197,65 @@ await page.keyboard.press('Space');
 await page.waitForFunction(() => !game.mini);
 await sleep(250);
 
+// Seryozha: get the task, find four moonshine-still parts, learn the safe code, open the safe, drive
+await page.evaluate(() => { const g = game; g.leader.pos.set(-6.55, 0, 20.2); g.leader.vx = g.leader.vz = 0; g.leader.yaw = Math.PI / 2; g.cam.yaw = Math.PI / 2 - 0.05; g.cam.dist = 6.0; g.cam.pitch = 0.16; g.snapCamera(); });
+await page.waitForFunction(() => game.near?.id === 'seryozha', null, { timeout: 3000 });
+await page.keyboard.press('KeyE');
+await page.waitForFunction(() => game.mini?.name === 'seryozha');
+for (let i = 0; i < 10; i++) {
+  if (!(await page.evaluate(() => !!game.mini))) break;
+  await page.keyboard.press('Space');
+  await sleep(230);
+}
+await page.waitForFunction(() => !game.mini);
+await sleep(220);
+winState = await page.evaluate(() => ({ met: game.progress.seryozha.met, active: game.world.parts.filter((p) => p.active).length, total: game.totalDone() }));
+check('Seryozha gives the task: four moonshine-still parts appear in the world', winState.met && winState.active === 4 && winState.total === 33, JSON.stringify(winState));
+for (let i = 0; i < 4; i++) {
+  await page.evaluate((idx) => { const g = game; const p = g.world.parts[idx]; g.leader.pos.set(p.x + (p.x > 0 ? -1.05 : 1.05), 0, p.z); g.leader.vx = g.leader.vz = 0; }, i);
+  await page.waitForFunction((idx) => game.near?.id === `part-${idx}`, i, { timeout: 3000 });
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction((idx) => game.world.parts[idx].collected === true, i, { timeout: 3000 });
+  await sleep(100);
+}
+await page.evaluate(() => { const g = game; g.leader.pos.set(-6.55, 0, 20.2); g.leader.vx = g.leader.vz = 0; });
+await page.waitForFunction(() => game.near?.id === 'seryozha', null, { timeout: 3000 });
+await page.keyboard.press('KeyE');
+await page.waitForFunction(() => game.mini?.name === 'seryozha');
+for (let i = 0; i < 10; i++) {
+  if (!(await page.evaluate(() => !!game.mini))) break;
+  await page.keyboard.press('Space');
+  await sleep(230);
+}
+await page.waitForFunction(() => !game.mini);
+await sleep(220);
+winState = await page.evaluate(() => ({ parts: game.progress.seryozha.parts.length, codeGiven: game.progress.seryozha.codeGiven, total: game.totalDone() }));
+check('four parts returned, Seryozha gives the safe code 1964 — the goal is still open', winState.parts === 4 && winState.codeGiven === true && winState.total === 33, JSON.stringify(winState));
+await page.evaluate(() => { const g = game; g.leader.pos.set(7.0, 0, 58.6); g.leader.vx = g.leader.vz = 0; });
+await page.waitForFunction(() => game.near?.id === 'safe', null, { timeout: 3000 });
+await page.keyboard.press('KeyE');
+await page.waitForFunction(() => game.mini?.name === 'safe');
+for (const k of ['Digit1', 'Digit9', 'Digit6', 'Digit4']) { await page.keyboard.press(k); await sleep(70); }
+await page.keyboard.press('Enter');
+await page.waitForFunction(() => game.mini?.done === true, null, { timeout: 2500 });
+winState = await page.evaluate(() => ({ safeOpen: game.progress.seryozha.safeOpen, total: game.totalDone(), row: document.querySelector('#quest-list .quest[data-quest="seryozha"]').className }));
+check('safe code 1964 opens the safe and yields the car keys; daily goal is still pending', winState.safeOpen === true && winState.total === 33 && !winState.row.includes('done'), JSON.stringify(winState));
+await page.keyboard.press('Space');
+await page.waitForFunction(() => !game.mini);
+await sleep(220);
+await page.evaluate(() => { const g = game; g.leader.pos.set(-5.9, 0, 61.8); g.leader.vx = g.leader.vz = 0; });
+await page.waitForFunction(() => game.near?.id === 'car', null, { timeout: 3000 });
+await page.keyboard.press('KeyE');
+await page.waitForFunction(() => game.mini?.name === 'car');
+await page.keyboard.down('KeyW');
+await page.waitForFunction(() => game.mini?.credited === true, null, { timeout: 8000 });
+await page.keyboard.up('KeyW');
+winState = await page.evaluate(() => ({ rides: game.progress.seryozha.rides, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), row: document.querySelector('#quest-list .quest[data-quest="seryozha"]').className }));
+check('riding the Zhiguli 30 metres completes the Seryozha goal (34/39)', winState.rides === 1 && winState.total === 34 && winState.quest === '34 / 39' && winState.row.includes('done'), JSON.stringify(winState));
+await page.keyboard.press('Escape');
+await page.waitForFunction(() => !game.mini);
+await sleep(250);
+
 // football via direct calls to the mini controller after entering normally
 await page.evaluate(() => { const g = game; g.leader.pos.set(7.15, 0, 56.8); g.leader.vx = g.leader.vz = 0; });
 await page.waitForFunction(() => game.near?.id === 'football', null, { timeout: 3000 });
@@ -263,7 +322,7 @@ for (let s = 0; s < 2; s++) {
   await sleep(250);
 }
 state = await page.evaluate(() => ({ done: game.totalDone(), speakers: game.progress.speakers, finale: Boolean(document.querySelector('.finale-layer')) }));
-check('37 of 38 before final speaker, no premature finale', state.done === 37 && state.speakers.every(Boolean) === false && state.finale === false, JSON.stringify(state));
+check('38 of 39 before final speaker, no premature finale', state.done === 38 && state.speakers.every(Boolean) === false && state.finale === false, JSON.stringify(state));
 
 // final speaker triggers pending finale after the rhythm card closes
 await page.evaluate(() => { const g = game; g.leader.pos.set(-5.3, 0, -58.5); g.leader.vx = g.leader.vz = 0; });
@@ -274,7 +333,7 @@ await sleep(250);
 await page.click('#rhythm-skip');
 await page.waitForFunction(() => game.mini?.finished === true);
 state = await page.evaluate(() => ({ done: game.totalDone(), pending: game.pendingFinale, finale: Boolean(document.querySelector('.finale-layer')), mini: game.mini?.name }));
-check('38 of 38 reached, finale deferred while mini is open', state.done === 38 && state.finale === false && state.pending === true, JSON.stringify(state));
+check('39 of 39 reached, finale deferred while mini is open', state.done === 39 && state.finale === false && state.pending === true, JSON.stringify(state));
 await page.keyboard.press('Space');
 await page.waitForFunction(() => !game.mini);
 await page.waitForFunction(() => Boolean(document.querySelector('.finale-layer')), null, { timeout: 4000 });
@@ -293,7 +352,7 @@ await page.reload({ waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => !!window.game);
 await sleep(700);
 state = await page.evaluate(() => ({ startLabel: document.getElementById('start-btn-label').textContent, hasSave: game.hasSave, done: game.totalDone(), vibe: game.progress.vibe }));
-check('save persisted across reload', state.done === 38 && state.hasSave === true && state.startLabel.includes('Продолжить'), JSON.stringify(state));
+check('save persisted across reload', state.done === 39 && state.hasSave === true && state.startLabel.includes('Продолжить'), JSON.stringify(state));
 await page.screenshot({ path: 'shots/title-return.png' });
 await page.click('#title-album-btn');
 await page.waitForFunction(() => document.querySelector('.album-layer'));
@@ -303,8 +362,8 @@ await page.keyboard.press('Escape');
 await sleep(250);
 await page.click('#start-btn');
 await sleep(900);
-state = await page.evaluate(() => ({ state: game.state, active: game.active, done: game.totalDone(), dinos: game.progress.dinos.length, bandanas: game.progress.bandanas.length, pickupsVisible: game.world.pickups.filter((p) => !p.collected).length, windowDone: game.progress.windowGame.done, windowPanesHidden: game.world.windowTarget.panes.every((p) => !p.mesh.visible), gopnikDone: game.progress.gopnik.done, bottlesDelivered: game.progress.bottles.delivered, gum: game.progress.bottles.gum, bottlesHidden: game.world.bottles.every((b) => !b.root.visible), gumPocket: document.getElementById('gum-count').textContent, bugHuntDone: game.progress.bugHunt.done, bugHuntBest: game.progress.bugHunt.best, mini: game.mini?.name || null, vibe: game.progress.vibe }));
-check('continued game restored progress', state.state === 'playing' && state.done === 38 && state.pickupsVisible === 0 && state.windowDone === true && state.gopnikDone === true && state.bottlesDelivered === 6 && state.gum === 6 && state.bottlesHidden && state.gumPocket === '6' && state.bugHuntDone === true && state.bugHuntBest === 10, JSON.stringify(state));
+state = await page.evaluate(() => ({ state: game.state, active: game.active, done: game.totalDone(), dinos: game.progress.dinos.length, bandanas: game.progress.bandanas.length, pickupsVisible: game.world.pickups.filter((p) => !p.collected).length, windowDone: game.progress.windowGame.done, windowPanesHidden: game.world.windowTarget.panes.every((p) => !p.mesh.visible), gopnikDone: game.progress.gopnik.done, bottlesDelivered: game.progress.bottles.delivered, gum: game.progress.bottles.gum, bottlesHidden: game.world.bottles.every((b) => !b.root.visible), gumPocket: document.getElementById('gum-count').textContent, bugHuntDone: game.progress.bugHunt.done, bugHuntBest: game.progress.bugHunt.best, seryozha: game.progress.seryozha, mini: game.mini?.name || null, vibe: game.progress.vibe }));
+check('continued game restored progress', state.state === 'playing' && state.done === 39 && state.pickupsVisible === 0 && state.windowDone === true && state.gopnikDone === true && state.bottlesDelivered === 6 && state.gum === 6 && state.bottlesHidden && state.gumPocket === '6' && state.bugHuntDone === true && state.bugHuntBest === 10 && state.seryozha.rides === 1 && state.seryozha.parts.length === 4 && state.seryozha.safeOpen === true, JSON.stringify(state));
 await page.screenshot({ path: 'shots/continue.png' });
 console.log('VIBE', vibeBefore, '->', state.vibe);
 console.log('LOGS', JSON.stringify(logs));

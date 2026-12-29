@@ -17,6 +17,7 @@ const oldSave = {
   windowGame: { done: true, wins: 1 }, sashaPeeked: true, sashaSoaked: true, sashaWashes: 1,
   bottles: { collected: ['bottle-0', 'bottle-1', 'bottle-2', 'bottle-3', 'bottle-4', 'bottle-5'], delivered: 6, gum: 6 },
   bugHunt: { done: true, wins: 1, best: 10 },
+  seryozha: { met: true, parts: ['part-0', 'part-1', 'part-2', 'part-3'], codeGiven: true, safeOpen: true, rides: 1 },
   finaleSeen: true, playTime: 900, pos: { x: 0, z: 78.7, yaw: Math.PI },
 };
 await page.addInitScript((save) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('lugovaya-save-v3', JSON.stringify(save)); sessionStorage.setItem('seeded', '1'); } }, oldSave);
@@ -25,11 +26,11 @@ await page.waitForFunction(() => !!window.game);
 await page.waitForTimeout(600);
 let s = await page.evaluate(() => ({ total: game.totalDone(), gopnikDone: game.progress.gopnik.done, finaleSeen: game.progress.finaleSeen, quest: document.getElementById('quest-count').textContent.trim(), lastRow: document.querySelector('#quest-list .quest[data-quest="gopnik"]').innerText.replace(/\n/g, ' | '), crewMode: game.world.gopnik.mode }));
 console.log('old save:', s);
-console.log('PASS previous save without the brawl opens as 37/38, finale is re-armed and gopnik crew is waiting', s.total === 37 && s.gopnikDone === false && s.finaleSeen === false && s.quest === '37 / 38' && s.lastRow.includes('0/1') && s.crewMode === 'idle');
+console.log('PASS previous save without the brawl opens as 38/39, finale is re-armed and gopnik crew is waiting', s.total === 38 && s.gopnikDone === false && s.finaleSeen === false && s.quest === '38 / 39' && s.lastRow.includes('0/1') && s.crewMode === 'idle');
 await page.click('#start-btn');
 await page.waitForTimeout(900);
 s = await page.evaluate(() => ({ state: game.state, count: document.getElementById('quest-count').textContent.trim(), finale: !!document.querySelector('.finale-layer') }));
-console.log('PASS no premature finale before the brawl', s.state === 'playing' && s.count === '37 / 38' && s.finale === false);
+console.log('PASS no premature finale before the brawl', s.state === 'playing' && s.count === '38 / 39' && s.finale === false);
 await page.evaluate(() => { game.leader.pos.set(0, 0, -81.1); game.leader.vx = game.leader.vz = 0; });
 await page.waitForFunction(() => game.near?.id === 'gopnik', null, { timeout: 3000 });
 await page.keyboard.press('KeyE');
@@ -46,15 +47,15 @@ for (let member = 0; member < 3; member++) {
 await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 6000 });
 await page.waitForTimeout(300);
 s = await page.evaluate(() => ({ total: game.totalDone(), pending: game.pendingFinale, finaleOpen: !!document.querySelector('.finale-layer'), mini: game.mini?.name, summary: document.getElementById('gp-summary').innerText.includes('ТАПКИ СЛЕТЕЛИ') }));
-console.log('38th goal unit just finished:', s);
-console.log('PASS finale waits until the gopnik summary is closed', s.total === 38 && s.pending === true && s.finaleOpen === false && s.mini === 'gopnik' && s.summary);
+console.log('39th goal unit just finished:', s);
+console.log('PASS finale waits until the gopnik summary is closed', s.total === 39 && s.pending === true && s.finaleOpen === false && s.mini === 'gopnik' && s.summary);
 await page.keyboard.press('Space');
 await page.waitForFunction(() => !game.mini);
 await page.waitForFunction(() => Boolean(document.querySelector('.finale-layer')), null, { timeout: 4000 });
 await page.waitForTimeout(700);
 s = await page.evaluate(() => ({ total: game.totalDone(), stamp: document.querySelector('.finale-stamp').innerText.replace(/\s/g, ''), lead: document.querySelector('.finale-lead').innerText, finaleSeen: game.progress.finaleSeen, saved: JSON.parse(localStorage.getItem('lugovaya-save-v3')).gopnik }));
 console.log('new finale:', { total: s.total, stamp: s.stamp, finaleSeen: s.finaleSeen, saved: s.saved, mentionsGopnik: s.lead.includes('гопник') });
-console.log('PASS completing the brawl opens the updated 38/38 finale', s.total === 38 && s.stamp === '38/38' && s.finaleSeen === true && s.saved?.done === true && s.lead.includes('гопник'));
+console.log('PASS completing the brawl opens the updated 39/39 finale', s.total === 39 && s.stamp === '39/39' && s.finaleSeen === true && s.saved?.done === true && s.lead.includes('гопник') && s.lead.includes('Жигул'));
 await page.screenshot({ path: 'shots/finale-22.png' });
 console.log('logs:', logs);
 await browser.close();

@@ -16,6 +16,7 @@ const oldSave = {
   bandanas: ['bandana-leo', 'bandana-raph', 'bandana-don', 'bandana-mikey'], hqSeen: true, cowPetted: true,
   windowGame: { done: true, wins: 1 }, gopnik: { done: true, wins: 1 },
   bugHunt: { done: true, wins: 1, best: 10 },
+  seryozha: { met: true, parts: ['part-0', 'part-1', 'part-2', 'part-3'], codeGiven: true, safeOpen: true, rides: 1 },
   sashaPeeked: true, sashaSoaked: true, sashaWashes: 1,
   finaleSeen: true, playTime: 900, pos: { x: 0, z: 78.7, yaw: Math.PI },
 };
@@ -25,7 +26,7 @@ await page.waitForFunction(() => !!window.game);
 await page.waitForTimeout(600);
 let s = await page.evaluate(() => ({ total: game.totalDone(), finaleSeen: game.progress.finaleSeen, quest: document.getElementById('quest-count').textContent.trim(), bottlesRow: document.querySelector('#quest-list .quest[data-quest="bottles"]').innerText.replace(/\n/g, ' | '), bottlesVisible: game.world.bottles.every((b) => b.root.visible), gumHidden: document.getElementById('gum-pocket').classList.contains('hidden'), gopnikMode: game.world.gopnik.mode, windowDone: game.progress.windowGame.done, flag: Boolean(game.progress.bottles.delivered) }));
 console.log('old save loaded:', s);
-console.log('PASS previous save without bottles opens as 32/38: bottles are waiting, finale is re-armed', s.total === 32 && s.finaleSeen === false && s.quest === '32 / 38' && s.bottlesRow.includes('0/6') && s.bottlesVisible && s.gumHidden && s.gopnikMode === 'defeated' && s.windowDone === true && s.flag === false);
+console.log('PASS previous save without bottles opens as 33/39: bottles are waiting, finale is re-armed', s.total === 33 && s.finaleSeen === false && s.quest === '33 / 39' && s.bottlesRow.includes('0/6') && s.bottlesVisible && s.gumHidden && s.gopnikMode === 'defeated' && s.windowDone === true && s.flag === false);
 await page.click('#start-btn');
 await page.waitForTimeout(900);
 s = await page.evaluate(() => ({ state: game.state, finale: !!document.querySelector('.finale-layer') }));
@@ -39,7 +40,7 @@ for (let i = 0; i < 6; i++) {
   await page.waitForTimeout(90);
 }
 s = await page.evaluate(() => ({ collected: game.progress.bottles.collected.length, delivered: game.progress.bottles.delivered, total: game.totalDone() }));
-console.log('PASS six bottles found in the old save, daily count is still 32/38 until delivery', s.collected === 6 && s.delivered === 0 && s.total === 32);
+console.log('PASS six bottles found in the old save, daily count is still 33/39 until delivery', s.collected === 6 && s.delivered === 0 && s.total === 33);
 await page.evaluate(() => { const g = game; g.leader.pos.set(6.9, 0, -68.3); g.leader.vx = g.leader.vz = 0; });
 await page.waitForFunction(() => game.near?.id === 'vasya', null, { timeout: 3000 });
 await page.keyboard.press('KeyE');
@@ -51,15 +52,15 @@ for (let i = 0; i < 6; i++) {
 await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 5000 });
 await page.waitForTimeout(300);
 s = await page.evaluate(() => ({ total: game.totalDone(), pending: game.pendingFinale, finaleOpen: !!document.querySelector('.finale-layer'), mini: game.mini?.name, delivered: game.progress.bottles.delivered, gum: game.progress.bottles.gum, summary: document.getElementById('vx-summary').innerText.includes('DUNKIN') }));
-console.log('38th goal unit just finished:', s);
-console.log('PASS finale waits until the Vasya summary is closed', s.total === 38 && s.pending === true && s.finaleOpen === false && s.mini === 'vasya' && s.delivered === 6 && s.gum === 6 && s.summary);
+console.log('39th goal unit just finished:', s);
+console.log('PASS finale waits until the Vasya summary is closed', s.total === 39 && s.pending === true && s.finaleOpen === false && s.mini === 'vasya' && s.delivered === 6 && s.gum === 6 && s.summary);
 await page.keyboard.press('Space');
 await page.waitForFunction(() => !game.mini);
 await page.waitForFunction(() => Boolean(document.querySelector('.finale-layer')), null, { timeout: 4000 });
 await page.waitForTimeout(700);
 s = await page.evaluate(() => ({ total: game.totalDone(), stamp: document.querySelector('.finale-stamp').innerText.replace(/\s/g, ''), lead: document.querySelector('.finale-lead').innerText, finaleSeen: game.progress.finaleSeen, saved: JSON.parse(localStorage.getItem('lugovaya-save-v3')).bottles }));
 console.log('new finale:', { total: s.total, stamp: s.stamp, finaleSeen: s.finaleSeen, saved: s.saved, mentionsBottles: s.lead.includes('бутылк'), mentionsDunkin: s.lead.includes('Dunkin') });
-console.log('PASS final bottle delivery opens the updated 38/38 finale', s.total === 38 && s.stamp === '38/38' && s.finaleSeen === true && s.saved?.delivered === 6 && s.saved?.gum === 6 && s.lead.includes('бутылк') && s.lead.includes('Dunkin') && s.lead.includes('жук'));
-await page.screenshot({ path: 'shots/finale-38.png' });
+console.log('PASS final bottle delivery opens the updated 39/39 finale', s.total === 39 && s.stamp === '39/39' && s.finaleSeen === true && s.saved?.delivered === 6 && s.saved?.gum === 6 && s.lead.includes('бутылк') && s.lead.includes('Dunkin') && s.lead.includes('жук') && s.lead.includes('Жигул'));
+await page.screenshot({ path: 'shots/finale-39-bottles.png' });
 console.log('logs:', logs);
 await browser.close();

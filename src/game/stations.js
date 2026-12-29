@@ -1426,6 +1426,175 @@ export function buildBugStump() {
   return g;
 }
 
+// ---------------------------------------------------------------------------
+// Дядя Сережа — the kindly neighbourhood moonshine connoisseur
+// ---------------------------------------------------------------------------
+export function buildSeryozha() {
+  const g = new THREE.Group();
+  g.name = 'uncle-seryozha';
+  const rig = new THREE.Group();
+  g.add(rig);
+  const shirt = stdMat('#e3e1d3', { rough: 0.88 });
+  const stripe = stdMat('#4c6c84', { rough: 0.86 });
+  const vest = stdMat('#735b40', { rough: 0.9 });
+  const vestDark = stdMat('#55422f', { rough: 0.92 });
+  const pants = stdMat('#484d4e', { rough: 0.9 });
+  const boot = stdMat('#2d2a26', { rough: 0.8 });
+  const skin = stdMat('#d4a17e', { rough: 0.8 });
+  const skinDark = stdMat('#b88362', { rough: 0.84 });
+  const rosy = stdMat('#c87663', { rough: 0.8 });
+  const hair = stdMat('#948a7c', { rough: 0.94 });
+  const hairDark = stdMat('#6f665b', { rough: 0.94 });
+  const capMat = stdMat('#526b54', { rough: 0.9 });
+  const capPatch = stdMat('#87734e', { rough: 0.94 });
+  const ink = stdMat('#272320', { rough: 0.68 });
+  const brass = stdMat('#cfaa57', { rough: 0.35, metal: 0.5 });
+  const white = stdMat('#f1ead7', { rough: 0.7 });
+  const glass = stdMat('#b6d7d4', { rough: 0.12, transparent: true, opacity: 0.55 });
+  const hooch = stdMat('#e7dcae', { rough: 0.25, transparent: true, opacity: 0.82 });
+
+  add(rig, RB(.52, .25, .34, .11), pants, 0, .86, 0);
+  for (const s of [-1, 1]) {
+    add(rig, RB(.235, .62, .26, .085), pants, s * .135, .5, 0);
+    add(rig, RB(.25, .2, .37, .07, 3), boot, s * .135, .105, .045, { ry: s * .08 });
+    add(rig, RB(.26, .055, .38, .025, 2), stdMat('#1e1d1a', { rough: 0.86 }), s * .135, .02, .045);
+  }
+
+  const torso = new THREE.Group();
+  torso.position.y = .87;
+  rig.add(torso);
+  add(torso, RB(.59, .65, .36, .15, 3), shirt, 0, .31, 0);
+  add(torso, G.sphere(.265, 16, 11), shirt, 0, .26, .06, { scale: [1.04, .9, .67] });
+  for (const y of [.09, .22, .35, .48, .6]) {
+    add(torso, RB(.596, .035, .365, .02, 2), stripe, 0, y, 0);
+  }
+  // unbuttoned brown waistcoat
+  add(torso, RB(.17, .58, .055, .04, 2), vest, -.215, .32, .193);
+  add(torso, RB(.17, .58, .055, .04, 2), vest, .215, .32, .193);
+  add(torso, RB(.04, .02, .42, .01, 2), vestDark, 0, .6, 0);
+  add(torso, RB(.25, .1, .03, .02, 2), vestDark, -.21, .24, .225);
+  add(torso, RB(.25, .1, .035, .02, 2), vestDark, .18, .43, .225);
+  for (const y of [.16, .3, .44]) add(torso, G.sphere(.023, 8, 6), brass, 0, y, .183);
+  add(torso, RB(.29, .085, .28, .04, 2), stripe, 0, .662, 0);
+
+  const armGroup = (s) => {
+    const grp = new THREE.Group();
+    grp.position.set(s * .365, .575, 0);
+    torso.add(grp);
+    add(grp, RB(.195, .55, .23, .085), shirt, 0, -.255, 0);
+    for (const y of [-.12, -.26, -.4]) add(grp, RB(.2, .034, .235, .016, 2), stripe, 0, y, 0);
+    add(grp, RB(.2, .07, .235, .03), stripe, 0, -.53, 0);
+    add(grp, G.sphere(.09, 12, 9), skin, 0, -.61, 0, { scale: [.92, 1.04, 1.0] });
+    return grp;
+  };
+  const armR = armGroup(1);
+  armR.rotation.z = .12;
+  const armL = armGroup(-1);
+  armL.rotation.x = -.58;
+  armL.rotation.z = -.16;
+  // a small glass jar of "medicine" in his left hand
+  const jar = new THREE.Group();
+  jar.position.set(0, -.665, .04);
+  jar.rotation.x = .58;
+  armL.add(jar);
+  add(jar, G.cyl(.082, .09, .23, 12), glass, 0, .11, 0);
+  add(jar, G.cyl(.072, .078, .16, 12), hooch, 0, .085, 0);
+  add(jar, G.cyl(.06, .085, .055, 12), stdMat('#8e8c79', { rough: .45, metal: .4 }), 0, .245, 0);
+  add(jar, G.torus(.06, .012, 6, 14), stdMat('#b89945', { rough: .4, metal: .45 }), 0, .277, 0, { rx: Math.PI / 2 });
+  add(jar, RB(.085, .07, .008, .005, 2), white, 0, .11, .086);
+  add(jar, G.box(.065, .018, .009), stripe, 0, .12, .092);
+  add(jar, G.box(.04, .012, .009), stripe, 0, .095, .092);
+
+  const head = new THREE.Group();
+  head.position.set(0, .68, 0);
+  torso.add(head);
+  add(head, G.cyl(.085, .1, .14, 12), skin, 0, .06, 0);
+  add(head, G.sphere(.2, 20, 14), skin, 0, .29, 0, { scale: [1, 1.05, 1.0] });
+  for (const s of [-1, 1]) {
+    add(head, G.sphere(.057, 10, 8), skin, s * .192, .285, 0, { scale: [.52, 1, .8] });
+    add(head, G.sphere(.055, 12, 9), hair, s * .178, .365, -.03, { scale: [.6, .9, 1.05] });
+    add(head, G.sphere(.023, 8, 6), ink, s * .073, .322, .183, { scale: [1, 1.15, .6] });
+    add(head, RB(.105, .032, .036, .012), hairDark, s * .08, .375, .18, { rz: -s * .14 });
+    add(head, G.sphere(.05, 10, 8), rosy, s * .12, .235, .135, { scale: [1, .72, .44] });
+  }
+  add(head, G.sphere(.062, 12, 9), rosy, 0, .272, .196, { scale: [.9, 1, 1.05] });
+  add(head, G.sphere(.043, 10, 8), skinDark, -.025, .262, .225, { scale: [.85, .95, 1] });
+  // friendly stubble and a lopsided smile
+  for (const y of [.245, .22, .195]) {
+    for (const x of [-.085, -.045, 0, .045, .085]) {
+      if (y === .195 && Math.abs(x) < .04) continue;
+      add(head, G.sphere(.012, 6, 5), hairDark, x, y, .172 + (Math.abs(x) > .06 ? -.014 : 0));
+    }
+  }
+  add(head, RB(.125, .022, .032, .009), stdMat('#7e4c3f', { rough: 0.8 }), .01, .18, .186, { rz: .12 });
+  add(head, RB(.045, .026, .025, .008), white, .028, .182, .195);
+  // old green flat cap with a stitched patch
+  add(head, RB(.445, .15, .43, .1, 3), capMat, 0, .438, -.01);
+  add(head, RB(.425, .04, .33, .03, 2), capMat, 0, .462, .148, { rx: .09 });
+  add(head, G.sphere(.031, 8, 6), hairDark, 0, .517, -.01);
+  add(head, RB(.105, .075, .018, .015, 2), capPatch, .105, .445, .187, { rz: .12 });
+  add(head, RB(.095, .012, .02, .005), hairDark, .105, .46, .196, { rz: .12 });
+
+  g.scale.set(1.02, .97, 1.02);
+  g.userData = { rig, torso, head, armL, armR };
+  return g;
+}
+
+export function buildSafe() {
+  const g = new THREE.Group();
+  g.name = 'safe';
+  const bodyMat = stdMat('#4f5a52', { rough: 0.56, metal: 0.45 });
+  const bodyDark = stdMat('#333d37', { rough: 0.62, metal: 0.4 });
+  const steel = stdMat('#9da29b', { rough: 0.32, metal: 0.62 });
+  const brass = stdMat('#cfa955', { rough: 0.32, metal: 0.6 });
+  const red = stdMat('#9f3f32', { rough: 0.58, metal: 0.2 });
+  const ink = stdMat('#1f2321', { rough: 0.5 });
+  const concrete = stdMat('#9b978d', { rough: 0.96 });
+  const white = stdMat('#eee7d5', { rough: 0.7 });
+  add(g, RB(1.14, .14, .86, .04, 2), concrete, 0, .07, 0);
+  add(g, RB(.9, 1.02, .68, .08, 3), bodyMat, 0, .65, 0);
+  add(g, RB(.97, .09, .74, .04, 2), bodyDark, 0, 1.2, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(g, RB(.14, .07, .14, .025), bodyDark, sx * .35, .025, sz * .25);
+  for (const x of [-.38, .38]) for (const y of [.23, 1.08]) add(g, G.sphere(.028, 8, 6), steel, x, y, .345);
+  const door = new THREE.Group();
+  door.position.set(-.34, .65, .345);
+  g.add(door);
+  add(door, RB(.7, .92, .09, .055, 3), bodyMat, .35, 0, .035);
+  add(door, RB(.62, .84, .022, .04, 2), stdMat('#5a6a5e', { rough: 0.5, metal: 0.45 }), .35, 0, .087);
+  add(door, RB(.27, .36, .035, .025, 2), ink, .53, .05, .112);
+  add(door, RB(.2, .07, .014, .012, 2), stdMat('#c6d6b3', { rough: .3, emissive: '#66775c', emissiveIntensity: .25 }), .53, .18, .133);
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) add(door, G.box(.038, .038, .02), steel, .45 + col * .085, .035 - row * .06, .136);
+  add(door, RB(.06, .33, .055, .025, 2), steel, .1, -.08, .13);
+  add(door, RB(.1, .05, .08, .02, 2), steel, .1, .075, .13);
+  add(door, RB(.1, .05, .08, .02, 2), steel, .1, -.235, .13);
+  for (const y of [-.31, .31]) add(door, G.cyl(.035, .035, .13, 10), bodyDark, 0, y, .07);
+  add(door, RB(.2, .07, .015, .01, 2), red, .51, -.35, .102);
+  add(door, RB(.12, .017, .017, .006, 2), white, .51, -.35, .112);
+  const namePlate = labelPlane('СЕЙФ', { w: .24, h: .085, bg: '#d5c9a8', fg: '#4b4033', size: [300, 110], weight: 900 });
+  namePlate.position.set(.36, .34, .103);
+  door.add(namePlate);
+  const key = new THREE.Group();
+  key.position.set(.06, .74, .18);
+  key.visible = false;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.075, .019, 7, 18), brass);
+  ring.rotation.y = Math.PI / 2;
+  ring.castShadow = true;
+  key.add(ring);
+  const shaft = new THREE.Mesh(G.cyl(.018, .018, .27, 8), brass);
+  shaft.rotation.z = Math.PI / 2;
+  shaft.position.set(.15, 0, 0);
+  shaft.castShadow = true;
+  key.add(shaft);
+  for (const x of [.24, .28]) {
+    const tooth = new THREE.Mesh(G.box(.025, .08, .025), brass);
+    tooth.position.set(x, -.045, 0);
+    key.add(tooth);
+  }
+  g.add(key);
+  g.userData = { door, key };
+  return g;
+}
+
 export function buildHq() {
   const g = new THREE.Group();
   g.name = 'turtle-hq';

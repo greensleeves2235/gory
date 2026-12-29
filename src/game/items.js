@@ -368,3 +368,87 @@ export function makeEmptyBottle(color = '#4d8a54', label = '#efd79e', stripe = '
   });
   return g;
 }
+
+// ---------------------------------------------------------------------------
+// Детали самогонного аппарата дяди Сережи
+// ---------------------------------------------------------------------------
+export function makeStillPart(type) {
+  const g = new THREE.Group();
+  g.name = `still-part-${type}`;
+  const copper = stdMat('#c07a3e', { rough: 0.28, metal: 0.7 });
+  const copperDark = stdMat('#95582d', { rough: 0.36, metal: 0.62 });
+  const steel = stdMat('#b7b9b1', { rough: 0.32, metal: 0.62 });
+  const steelDark = stdMat('#727773', { rough: 0.4, metal: 0.55 });
+  const iron = stdMat('#42423d', { rough: 0.74, metal: 0.35 });
+  const brass = stdMat('#d2aa50', { rough: 0.32, metal: 0.65 });
+  const add = (geo, mat, x, y, z, opts = {}) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    if (opts.rx) m.rotation.x = opts.rx;
+    if (opts.ry) m.rotation.y = opts.ry;
+    if (opts.rz) m.rotation.z = opts.rz;
+    if (opts.scale) m.scale.set(...opts.scale);
+    m.castShadow = true;
+    m.receiveShadow = false;
+    g.add(m);
+    return m;
+  };
+  if (type === 'coil') {
+    // медный змеевик: несколько витков и две трубки-конца
+    for (let i = 0; i < 3; i++) {
+      const turn = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.034, 8, 24, Math.PI * 1.72), copper);
+      turn.rotation.x = Math.PI / 2;
+      turn.rotation.z = i * 2.05;
+      turn.position.y = 0.16 + i * 0.085;
+      turn.castShadow = true;
+      g.add(turn);
+    }
+    add(G.cyl(0.036, 0.036, 0.19, 8), copperDark, -0.2, 0.06, 0.02);
+    add(G.cyl(0.036, 0.036, 0.19, 8), copperDark, 0.16, 0.38, -0.05);
+    add(G.cyl(0.042, 0.058, 0.045, 8), brass, -0.2, 0.155, 0.02);
+  } else if (type === 'tank') {
+    // алюминиевый бидон с крышкой и ручками
+    add(G.cyl(0.225, 0.245, 0.45, 16), steel, 0, 0.245, 0);
+    add(G.torus(0.226, 0.022, 6, 20), steelDark, 0, 0.46, 0, { rx: Math.PI / 2 });
+    add(G.cyl(0.2, 0.225, 0.06, 16), steelDark, 0, 0.49, 0);
+    add(G.cyl(0.065, 0.08, 0.085, 12), steel, 0.09, 0.535, 0);
+    add(G.cyl(0.052, 0.052, 0.04, 12), brass, 0.09, 0.592, 0);
+    for (const s of [-1, 1]) {
+      add(G.torus(0.085, 0.023, 6, 12, Math.PI), steelDark, s * 0.245, 0.34, 0, { ry: Math.PI / 2, rz: s * -.25 });
+    }
+    add(G.box(0.2, 0.012, 0.27), steelDark, 0.03, 0.32, 0.224, { ry: 0.18, rx: -0.25, rz: 0.25 });
+    add(G.box(0.1, 0.1, 0.012), stdMat('#e8dbbb', { rough: 0.86 }), 0, 0.26, 0.247);
+    add(G.box(0.07, 0.015, 0.014), stdMat('#9b3e31', { rough: 0.8 }), 0, 0.275, 0.254);
+    add(G.box(0.055, 0.014, 0.014), stdMat('#9b3e31', { rough: 0.8 }), 0, 0.24, 0.254);
+  } else if (type === 'burner') {
+    // чугунная горелка с лапками и краником
+    add(G.torus(0.175, 0.04, 8, 22), iron, 0, 0.21, 0, { rx: Math.PI / 2 });
+    for (const a of [0, 1, 2, 3, 4, 5]) {
+      add(G.box(0.045, 0.025, 0.09), iron, Math.cos(a * Math.PI / 3) * 0.17, 0.25, Math.sin(a * Math.PI / 3) * 0.17, { ry: -a * Math.PI / 3 });
+    }
+    add(G.cyl(0.16, 0.185, 0.08, 16), iron, 0, 0.16, 0);
+    add(G.cyl(0.095, 0.12, 0.11, 12), steelDark, 0.02, 0.1, 0);
+    for (const s of [-1, 1]) {
+      add(G.box(0.035, 0.17, 0.035), iron, s * 0.2, 0.08, -0.03, { rz: s * .16 });
+    }
+    add(G.cyl(0.035, 0.035, 0.22, 8), brass, 0.27, 0.16, 0.06, { rz: Math.PI / 2 });
+    add(G.cyl(0.055, 0.055, 0.04, 12), stdMat('#b23d31', { rough: 0.52 }), 0.39, 0.16, 0.06, { rz: Math.PI / 2 });
+    add(G.cyl(0.035, 0.035, 0.11, 8), iron, -0.2, 0.12, 0.15, { rx: .9 });
+  } else {
+    // крышка с загогулиной-трубочкой
+    add(G.cyl(0.24, 0.24, 0.055, 22), steel, 0, 0.1, 0);
+    add(G.torus(0.232, 0.022, 6, 24), steelDark, 0, 0.13, 0, { rx: Math.PI / 2 });
+    add(G.cyl(0.065, 0.085, 0.06, 12), brass, 0, 0.145, 0);
+    const bend = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.033, 8, 22, Math.PI * 1.05), copper);
+    bend.position.set(0.01, 0.255, 0);
+    bend.rotation.z = -0.08;
+    bend.castShadow = true;
+    g.add(bend);
+    add(G.cyl(0.033, 0.033, 0.13, 8), copperDark, 0.135, 0.21, 0, { rz: .12 });
+    add(G.cyl(0.033, 0.033, 0.09, 8), copperDark, -0.11, 0.33, 0);
+    for (const s of [-1, 1]) {
+      add(G.cyl(0.018, 0.018, 0.04, 8), steelDark, s * 0.205, 0.1, 0.06);
+    }
+  }
+  return g;
+}
