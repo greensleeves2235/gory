@@ -10113,6 +10113,84 @@ body.overlay-open #controls-hint {
   }
 }
 
+/* «Жигули»: счётчик сбитых куриц под заданием поездки */
+.car-chickens {
+  position: absolute;
+  top: clamp(146px, 15.6vh, 160px);
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 99px;
+  transform: translateX(-50%);
+  background: linear-gradient(160deg, rgba(248, 241, 228, 0.95), rgba(238, 226, 205, 0.93));
+  color: #2b342c;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(7, 20, 13, 0.22);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.car-chicken-badge {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.car-chicken-label {
+  color: rgba(43, 52, 44, 0.62);
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.car-chickens b {
+  color: #b8522c;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.car-chickens.done {
+  border-color: rgba(255, 255, 255, 0.25);
+  background: #23412f;
+  color: #e8f5d9;
+}
+
+.car-chickens.done .car-chicken-label {
+  color: rgba(232, 245, 217, 0.75);
+}
+
+.car-chickens.done b {
+  color: #ffe08a;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .car-chickens {
+    top: 124px;
+    gap: 5px;
+    padding: 4px 10px;
+    font-size: 9px;
+  }
+
+  .car-chicken-badge {
+    font-size: 13px;
+  }
+
+  .car-chicken-label {
+    font-size: 7px;
+  }
+
+  .car-chickens b {
+    font-size: 12px;
+  }
+}
+
 /* ==========================================================================
    «Контра в лесу» — тёплая 3D-диорама Луговой вместо старого пиксельного канваса
    ========================================================================== */

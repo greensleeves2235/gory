@@ -734,6 +734,11 @@ export class AudioEngine {
         this._osc('square', 320, t, 0.06, out, 0.05, { slideTo: 140 });
         this._noiseBurst(t, 0.05, 'bandpass', 1100, 0.075, out);
         break;
+      case 'squawk':
+        this._osc('sawtooth', 1050, t, 0.07, out, 0.055, { slideTo: 520 });
+        this._osc('square', 760, t + 0.055, 0.1, out, 0.045, { slideTo: 260 });
+        this._noiseBurst(t, 0.13, 'highpass', 1900, 0.06, out);
+        break;
       default:
         break;
     }
