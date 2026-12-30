@@ -2330,6 +2330,7 @@ export function buildClubDancer() {
     react: 0,
     reactMax: 1,
     dances: 0,
+    super: false,
     signText: 'SHAKE IT, BABY!',
     homage: 'В ДУХЕ DUKE NUKEM 3D · 1996',
     menuText: '1 ЖВАЧКА DUNKIN = ТАНЕЦ',

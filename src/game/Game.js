@@ -47,7 +47,7 @@ function defaultProgress() {
     cowPetted: false,
     windowGame: { done: false, wins: 0 },
     gopnik: { done: false, wins: 0 },
-    bottles: { collected: [], delivered: 0, gum: 0 },
+    bottles: { collected: [], delivered: 0, handedNow: 0, gum: 0, rounds: 0 },
     bugHunt: { done: false, wins: 0, best: 0 },
     seryozha: { met: false, parts: [], codeGiven: false, safeOpen: false, rides: 0 },
     derby: { done: false, wins: 0 },
@@ -204,9 +204,17 @@ export class Game {
       p.windowGame.wins = Number(data.windowGame?.wins) || 0;
       p.gopnik.done = Boolean(data.gopnik?.done);
       p.gopnik.wins = Number(data.gopnik?.wins) || 0;
-      p.bottles.collected = Array.isArray(data.bottles?.collected) ? [...new Set(data.bottles.collected.filter((x) => typeof x === 'string' && /^bottle-[0-5]$/.test(x)))] : [];
-      p.bottles.delivered = clamp(Number(data.bottles?.delivered) || 0, 0, p.bottles.collected.length);
-      p.bottles.gum = Math.max(0, Number(data.bottles?.gum) || 0);
+    p.bottles.collected = Array.isArray(data.bottles?.collected) ? [...new Set(data.bottles.collected.filter((x) => typeof x === 'string' && /^bottle-[0-5]$/.test(x)))] : [];
+    p.bottles.delivered = clamp(Math.floor(Number(data.bottles?.delivered) || 0), 0, 6);
+    // Old saves did not have per-round counters: handedNow was equal to delivered.
+    const handedRaw = Number(data.bottles?.handedNow);
+    p.bottles.handedNow = clamp(
+      Number.isFinite(handedRaw) ? Math.floor(handedRaw) : Math.min(p.bottles.delivered, p.bottles.collected.length),
+      0,
+      p.bottles.collected.length,
+    );
+    p.bottles.gum = Math.max(0, Number(data.bottles?.gum) || 0);
+    p.bottles.rounds = Math.max(0, Math.floor(Number(data.bottles?.rounds) || 0));
       p.bugHunt.done = Boolean(data.bugHunt?.done);
       p.bugHunt.wins = Math.max(0, Number(data.bugHunt?.wins) || 0);
       p.bugHunt.best = clamp(Number(data.bugHunt?.best) || 0, 0, 10);
@@ -272,6 +280,8 @@ export class Game {
     this.world.windowTarget?.setDone(Boolean(this.progress.windowGame?.done));
     this.world.gopnik?.setDefeated(Boolean(this.progress.gopnik?.done));
     for (const b of this.world.bottles || []) this.world.setBottleCollected(b.id, this.progress.bottles.collected.includes(b.id));
+    // A save made after the last Dunkin gum was spent starts a fresh bottle round.
+    this.startNextBottleRound();
     if (this.world.vasya) {
       this.world.vasya.mode = 'idle';
       this.world.vasya.handT = 0;
@@ -1230,14 +1240,16 @@ export class Game {
 
   talkToVasya() {
     const b = this.progress.bottles;
-    const held = b.collected.length - b.delivered;
+    const held = Math.max(0, b.collected.length - (b.handedNow || 0));
     if (held > 0) {
       this.startMini(new VasyaMini(this));
       return;
     }
     this.audio.sfx('tick');
-    if (b.delivered >= 6) {
+    if (b.delivered >= 6 && b.handedNow >= 6) {
       this.ui.toast({ icon: '🍬', title: 'Дядя Вася: «Спасибо, внучок!»', text: 'Вся тара уже сдана, жвачки Dunkin — у тебя.' });
+    } else if (b.delivered >= 6) {
+      this.ui.toast({ icon: '🍾', title: 'Дядя Вася ждёт новую тару', text: '«Шесть бутылок — шесть свежих жвачек Dunkin. Собирай по Луговой — обменяю!»' });
     } else {
       this.ui.toast({ icon: '♻️', title: 'Дядя Вася разводит руками', text: '«Бутылок нет — нет и жвачек Dunkin. Поищи по Луговой!»' });
     }
@@ -1256,20 +1268,38 @@ export class Game {
       });
       return;
     }
+    const superShow = (this.progress.bottles.rounds || 0) > 0;
     this.progress.bottles.gum = gum - 1;
-    d.reactMax = 3.6;
-    d.react = 3.6;
+    d.super = superShow;
+    d.reactMax = superShow ? 5.2 : 3.6;
+    d.react = d.reactMax;
     d.dances = (d.dances || 0) + 1;
     this.audio.sfx('pop');
-    this.characters.forEach((c) => c.celebrate(2.4));
+    this.characters.forEach((c) => c.celebrate(superShow ? 4.8 : 2.4));
+    const restarted = this.startNextBottleRound();
+    let text = superShow
+      ? 'Супер-шоу за новую партию тары! Танцовщица из ДК зажигает в духе Duke Nukem 3D — отряд пустился в пляс, а жвачка Dunkin пошла в дело.'
+      : 'Танцовщица из ДК зажигает ретро-шоу в духе Duke Nukem 3D! Отряд пустился в пляс, а жвачка Dunkin пошла в дело.';
+    if (restarted) text += ' Жвачки закончились — шесть пустых бутылок снова спрятаны по Луговой: собирай новую партию!';
     this.ui.toast({
       icon: '💃',
-      title: 'Shake it, baby!',
-      text: 'Танцовщица из ДК зажигает ретро-шоу в духе Duke Nukem 3D! Отряд пустился в пляс, а жвачка Dunkin пошла в дело.',
+      title: superShow ? 'SUPER SHOW · Shake it, baby!' : 'Shake it, baby!',
+      text,
     });
     this.setNearAfterChange();
     this.progressChanged();
     this.save();
+  }
+
+  /** After the last Dunkin gum is spent (or loaded from such a save), the six bottles reappear. */
+  startNextBottleRound() {
+    const b = this.progress.bottles;
+    if (!(b.delivered >= 6 && b.gum <= 0 && b.handedNow >= 6)) return false;
+    b.collected = [];
+    b.handedNow = 0;
+    b.rounds = (b.rounds || 0) + 1;
+    for (const bottle of this.world.bottles || []) this.world.setBottleCollected(bottle.id, false);
+    return true;
   }
 
   talkToSeryozha() {

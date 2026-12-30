@@ -283,7 +283,7 @@ export class UI {
       { key: 'lego', icon: '🧱', label: 'Собрать лего-динозаврика', short: 'Лего', value: p.lego ? 1 : 0, total: 1, hint: 'Лего-двор у дома №8: шесть деталей по инструкции.' },
       { key: 'window', icon: '🪟', label: 'Разбить окно камнями', short: 'Окно', value: p.windowGame.done ? 1 : 0, total: 1, hint: 'Окно у дома №7: семь камней, теннисная ракетка и шесть стёкол. Бей, когда прицел зелёный.' },
       { key: 'gopnik', icon: '🥊', label: 'Навалять гопникам у ДК', short: 'Гопники', value: p.gopnik.done ? 1 : 0, total: 1, hint: 'Компания у Дома культуры: уклоняйся от ударов (A/D), бей в ответ (Пробел) и сбей тапки со всех троих.' },
-      { key: 'bottles', icon: '🍾', label: 'Собрать бутылки дяде Васе', short: 'Бутылки', value: Math.min(6, p.bottles?.delivered || 0), total: 6, hint: 'Шесть пустых бутылок спрятаны по Луговой. Сдай их дяде Васе у дома №14 и получишь жвачки Dunkin.' },
+      { key: 'bottles', icon: '🍾', label: 'Собрать бутылки дяде Васе', short: 'Бутылки', value: Math.min(6, p.bottles?.delivered || 0), total: 6, hint: 'Шесть пустых бутылок спрятаны по Луговой. Сдай их дяде Васе у дома №14 и получишь жвачки Dunkin. Когда жвачки закончатся, тара снова появится на улице — можно собрать новую партию.' },
       { key: 'bugHunt', icon: '🔍', label: 'Выжечь лупой 10 жуков', short: 'Жуки', value: p.bugHunt?.done ? 10 : 0, total: 10, hint: 'Старый пень на левой обочине: наведи лупу, держи Пробел или кнопку и выжги 10 муравьёв и жуков за 45 секунд.' },
       { key: 'seryozha', icon: '🚗', label: 'Прокатиться на «Жигулях»', short: 'Машина', value: sr.rides > 0 ? 1 : 0, total: 1, hint: srHint },
       { key: 'derby', icon: '🔥', label: 'Выиграть дерби у Бабурино', short: 'Дерби', value: p.derby?.done ? 1 : 0, total: 1, hint: 'Футбольное поле слева от ДК: полноценный матч 4 на 4 с деревней Бабурино до 5 голов. Жёсткие подкаты разрешены!' },
@@ -427,23 +427,25 @@ export class UI {
       title = 'Танцовщица из ДК';
       const gum = p.bottles.gum || 0;
       hint = gum > 0
-        ? `Shake it, baby! Отдать жвачку Dunkin за танец · у тебя ${gum} 🍬`
+        ? `${(p.bottles.rounds || 0) > 0 ? 'SUPER SHOW! ' : ''}Shake it, baby! Отдать жвачку Dunkin за танец · у тебя ${gum} 🍬`
         : 'Shake it, baby! Жвачки Dunkin нет — дядя Вася обменяет их на пустые бутылки';
     } else if (item.kind === 'bottle') {
-        icon = '🍾';
-        title = 'Пустая бутылка';
-        const held = p.bottles.collected.length - p.bottles.delivered;
-        hint = `Подобрать · найдено ${p.bottles.collected.length}/6 · в руках ${held}`;
-      } else if (item.kind === 'vasya') {
-        icon = '♻️';
-        title = 'Дядя Вася';
-        const held = p.bottles.collected.length - p.bottles.delivered;
-        hint =
-          held > 0
-            ? `Сдать бутылки (${held} шт.) и получить жвачки Dunkin`
-            : p.bottles.delivered >= 6
-              ? 'Тара сдана, жвачки Dunkin у тебя'
-              : 'Приноси пустые бутылки — обменяю на жвачки Dunkin';
+      icon = '🍾';
+      title = 'Пустая бутылка';
+      const held = Math.max(0, p.bottles.collected.length - (p.bottles.handedNow || 0));
+      hint = `Подобрать · найдено ${p.bottles.collected.length}/6 · в руках ${held}`;
+    } else if (item.kind === 'vasya') {
+      icon = '♻️';
+      title = 'Дядя Вася';
+      const held = Math.max(0, p.bottles.collected.length - (p.bottles.handedNow || 0));
+      hint =
+        held > 0
+        ? `Сдать бутылки (${held} шт.) и получить жвачки Dunkin`
+        : p.bottles.delivered >= 6 && p.bottles.handedNow >= 6
+        ? 'Тара сдана, жвачки Dunkin у тебя'
+        : p.bottles.delivered >= 6
+        ? 'Приноси ещё 6 бутылок — обменяю на новые жвачки Dunkin'
+        : 'Приноси пустые бутылки — обменяю на жвачки Dunkin';
       } else if (item.kind === 'bugs') {
         icon = '🔍';
         title = 'Старый пень';

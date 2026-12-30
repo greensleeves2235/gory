@@ -3335,7 +3335,7 @@ export class VasyaMini extends MiniBase {
     this.progress = game.progress;
     this.b = this.progress.bottles;
     this.vasya = game.world.vasya;
-    this.toDeliver = Math.max(0, this.b.collected.length - this.b.delivered);
+    this.toDeliver = Math.max(0, this.b.collected.length - (this.b.handedNow || 0));
     this.left = this.toDeliver;
     this.handed = 0;
     this.phase = 'hand';
@@ -3469,10 +3469,12 @@ export class VasyaMini extends MiniBase {
     this.actionBtn.disabled = true;
     const before = this.b.delivered;
     const handed = this.handed;
+    this.b.handedNow = Math.min(this.b.collected.length, (this.b.handedNow || 0) + handed);
     this.b.delivered = Math.min(6, before + handed);
     this.b.gum += handed;
     const completedNow = before < 6 && this.b.delivered >= 6;
-    const gain = handed * 15 + (completedNow ? 90 : 0);
+    const roundComplete = this.b.handedNow >= 6;
+    const gain = handed * 15 + (roundComplete ? (completedNow ? 90 : 45) : 0);
     this.game.addVibe(gain);
     this.game.audio.sfx('win');
     const gumWord = handed === 1 ? 'жвачка' : handed < 5 ? 'жвачки' : 'жвачек';
@@ -3480,7 +3482,7 @@ export class VasyaMini extends MiniBase {
     this.game.ui.toast({
       icon: '🍬',
       title: `${handed} ${gumWord} Dunkin получено!`,
-      text: `+${gain} вайба · дядя Вася принял ${handed} ${bWord}${completedNow ? ' · задание выполнено!' : `. Осталось найти ещё ${6 - this.b.delivered}.`}`,
+      text: `+${gain} вайба · дядя Вася принял ${handed} ${bWord}${completedNow ? ' · задание выполнено!' : roundComplete ? ' · новая партия принята!' : `. Осталось найти ещё ${Math.max(0, 6 - this.b.handedNow)}.`}`,
     });
     const packs = Array.from({ length: handed }, (_, i) => `<span class="gum-pack" style="--tilt:${i % 2 ? 4 : -5}deg"><i>🍬</i><b>DUNKIN</b><small>жвачка</small></span>`).join('');
     this.summaryEl.hidden = false;
@@ -3488,9 +3490,9 @@ export class VasyaMini extends MiniBase {
       '<div class="fb-summary-card vx-summary-card">',
       '  <div class="fb-summary-icon">🍬</div>',
       '  <div class="mini-kicker">дядя Вася · приём стеклотары</div>',
-      `  <h3>${completedNow ? 'ВСЯ ТАРА СДАНА!' : 'ТАРА СДАНА!'}</h3>`,
+      `  <h3>${completedNow ? 'ВСЯ ТАРА СДАНА!' : roundComplete ? 'НОВАЯ ПАРТИЯ ПРИНЯТА!' : 'ТАРА СДАНА!'}</h3>`,
       `  <p class="fb-summary-score"><b>${handed}</b> ${bWord} → <b>${handed}</b> ${gumWord} <strong>Dunkin</strong></p>`,
-      `  <p class="fb-summary-note">${completedNow ? 'Дядя Вася: «Вот это по-нашему! Все бутылки в ящике, жвачки — твои. Теперь вся Луговая знает, кто здесь лучший сборщик тары!»' : `Дядя Вася: «Спасибо! Осталось найти ещё ${6 - this.b.delivered} ${6 - this.b.delivered === 1 ? 'бутылку' : 'бутылок'} — и вся тара будет сдана».`}</p>`,
+      `  <p class="fb-summary-note">${completedNow ? 'Дядя Вася: «Вот это по-нашему! Все бутылки в ящике, жвачки — твои. Теперь вся Луговая знает, кто здесь лучший сборщик тары!»' : roundComplete ? 'Дядя Вася: «Вот это по-нашему! Новая партия тары — снова шесть жвачек. Приходи ещё — тара не переводится!»' : `Дядя Вася: «Спасибо! Осталось найти ещё ${Math.max(0, 6 - this.b.handedNow)} ${Math.max(0, 6 - this.b.handedNow) === 1 ? 'бутылку' : 'бутылок'} — и новая партия будет сдана».`}</p>`,
       `  <div class="gum-row">${packs}</div>`,
       '  <div class="fb-summary-actions">',
       '    <button class="btn primary" type="button" data-vx-done>Забрать жвачки <kbd>Пробел</kbd></button>',

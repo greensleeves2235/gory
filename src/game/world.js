@@ -2731,15 +2731,16 @@ if (world.dancer) {
   const d = world.dancer;
   d.react = Math.max(0, d.react - dt);
   const hot = d.react > 0;
+  const superHot = hot && d.super;
   const beat = time * (hot ? 8.6 : 3.7);
   const sw = Math.sin(beat);
   const bob = Math.abs(Math.sin(beat));
-  const spin = hot ? (1 - d.react / d.reactMax) * Math.PI * 2 : 0;
-  d.rig.position.y = 0.175 + bob * (hot ? 0.085 : 0.028) + Math.sin(time * 1.1) * 0.006;
+  const spin = hot ? (1 - d.react / d.reactMax) * Math.PI * 2 * (superHot ? 2 : 1) : 0;
+  d.rig.position.y = 0.175 + bob * (hot ? (superHot ? 0.12 : 0.085) : 0.028) + Math.sin(time * 1.1) * 0.006;
   d.rig.rotation.set(hot ? Math.sin(beat * 0.5) * 0.045 : 0, spin + Math.sin(time * 0.6) * 0.17, sw * (hot ? 0.085 : 0.03));
   d.head.rotation.set(hot ? Math.sin(beat) * 0.035 : Math.sin(time * 0.7) * 0.018, Math.sin(time * 0.9 + 1) * 0.13 + sw * 0.05, -sw * (hot ? 0.08 : 0.035));
-  d.armL.rotation.set(hot ? sw * 0.25 : -0.18 + sw * 0.1, 0, hot ? -2.15 - sw * 0.28 : -0.28 + sw * 0.16);
-  d.armR.rotation.set(hot ? -sw * 0.25 : -0.18 - sw * 0.1, 0, hot ? 2.15 - sw * 0.28 : 0.28 + sw * 0.16);
+  d.armL.rotation.set(hot ? sw * 0.25 : -0.18 + sw * 0.1, 0, hot ? -2.15 - sw * 0.28 - (superHot ? 0.25 : 0) : -0.28 + sw * 0.16);
+  d.armR.rotation.set(hot ? -sw * 0.25 : -0.18 - sw * 0.1, 0, hot ? 2.15 - sw * 0.28 + (superHot ? 0.25 : 0) : 0.28 + sw * 0.16);
   d.elbowL.rotation.set(hot ? -0.35 + sw * 0.22 : -0.4 + sw * 0.08, 0, 0);
   d.elbowR.rotation.set(hot ? -0.35 - sw * 0.22 : -0.4 - sw * 0.08, 0, 0);
   d.legL.rotation.set(sw * (hot ? 0.22 : 0.035), 0, sw * (hot ? 0.08 : 0.02));
@@ -2747,9 +2748,9 @@ if (world.dancer) {
   d.kneeL.rotation.x = Math.max(0, sw) * (hot ? 0.55 : 0.15);
   d.kneeR.rotation.x = Math.max(0, -sw) * (hot ? 0.55 : 0.15);
   d.ponytail.rotation.set(sw * (hot ? 0.4 : 0.12), 0, sw * (hot ? 0.25 : 0.08));
-  d.signMat.color.setScalar(1 + Math.sin(time * (hot ? 9 : 2.6)) * (hot ? 0.2 : 0.07));
-  d.pinkLight.intensity = 9 + Math.sin(time * (hot ? 7 : 2.2)) * (hot ? 4 : 1.2);
-  d.cyanLight.intensity = 6 + Math.cos(time * (hot ? 6 : 1.9)) * (hot ? 2.5 : 0.8);
+  d.signMat.color.setScalar(1 + Math.sin(time * (hot ? 9 : 2.6)) * (hot ? (superHot ? 0.32 : 0.2) : 0.07));
+  d.pinkLight.intensity = 9 + Math.sin(time * (hot ? 7 : 2.2)) * (hot ? (superHot ? 6 : 4) : 1.2);
+  d.cyanLight.intensity = 6 + Math.cos(time * (hot ? 6 : 1.9)) * (hot ? (superHot ? 3.8 : 2.5) : 0.8);
 }
 
 // hidden empty bottles glinting in the grass
