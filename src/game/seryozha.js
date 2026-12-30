@@ -418,6 +418,7 @@ export class DriveMini extends MiniBase {
     this.speed = 0;
     this.dist = 0;
     this.credited = false;
+    this.creditFeedback = '';
     this.roll = 0;
     this.hornCd = 0;
     this.finished = false;
@@ -538,7 +539,9 @@ export class DriveMini extends MiniBase {
     this.speed = clamp(this.speed, -4.6, 16.5);
     const steer = (right ? 1 : 0) - (left ? 1 : 0);
     const sp = Math.abs(this.speed);
-    this.yaw += steer * 1.0 * clamp(sp / 5, 0, 1) * dt * (this.speed >= 0 ? 1 : -1);
+    // Positive steer = right on screen: the camera looks along -yaw, so a right
+    // turn decreases the heading angle (and a reverse turn mirrors it).
+    this.yaw -= steer * 1.0 * clamp(sp / 5, 0, 1) * dt * (this.speed >= 0 ? 1 : -1);
     this.x += Math.sin(this.yaw) * this.speed * dt;
     this.z += Math.cos(this.yaw) * this.speed * dt;
     let bumped = false;
@@ -571,7 +574,8 @@ export class DriveMini extends MiniBase {
       this.game.onSeryozhaRideDone(first);
       this.game.audio.sfx('win');
       this._refreshDriveTask();
-      this.feedbackEl.textContent = first ? 'Прокатился! +180 вайба' : 'Ещё один заезд! +40 вайба';
+      this.creditFeedback = first ? 'Прокатился! +180 вайба' : 'Ещё один заезд! +40 вайба';
+      this.feedbackEl.textContent = this.creditFeedback;
       this.feedbackEl.classList.add('show');
     }
   }
@@ -632,7 +636,8 @@ export class DriveMini extends MiniBase {
     this.speed *= 0.94;
     this.chickenEl.textContent = String(this.chickensHit);
     this.chickenHudEl.classList.toggle('done', this.chickensHit >= this.chickenGoal);
-    this.feedbackEl.textContent = `💥 БУМ! Курица №${this.chickensHit} — в пух и прах!`;
+    const boom = `💥 БУМ! Курица №${this.chickensHit} — в пух и прах!`;
+    this.feedbackEl.textContent = this.credited && this.creditFeedback ? `${this.creditFeedback} · ${boom}` : boom;
     this.feedbackEl.classList.add('show');
     this._refreshDriveTask();
     if (this.chickensHit >= this.chickenGoal) this._finishChickenChallenge();
@@ -644,7 +649,8 @@ export class DriveMini extends MiniBase {
     this.game.addVibe(120);
     this.game.save();
     this.game.audio.sfx('win');
-    this.feedbackEl.textContent = '🏆 ВСЕ 10 КУРИЦ — ПЕРЬЕВОЙ САЛЮТ! +120 вайба';
+    const trophy = '🏆 ВСЕ 10 КУРИЦ — ПЕРЬЕВОЙ САЛЮТ! +120 вайба';
+    this.feedbackEl.textContent = this.credited && this.creditFeedback ? `${this.creditFeedback} · ${trophy}` : trophy;
     this.feedbackEl.classList.add('show');
     this.game.ui.toast({
       icon: '🐔',
