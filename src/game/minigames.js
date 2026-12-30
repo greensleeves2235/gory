@@ -87,6 +87,7 @@ export class RhythmMini extends MiniBase {
       '      <div class="rhythm-dots" id="rhythm-dots"></div>',
       '      <p class="rhythm-help">Жми <kbd>Пробел</kbd>, <kbd>Enter</kbd> или тапай по дорожке, когда нота пересекает линию. Каждое попадание: <b>+4 здоровья</b> и <b>+10 вайба</b>.</p>',
       '      <button class="btn ghost compact" id="rhythm-skip" type="button">Закончить</button>',
+      '      <button class="btn ghost compact rhythm-mute" id="rhythm-mute-music" type="button">🔇 Выключить музыку</button>',
       '    </div>',
       '  </div>',
       '  <div class="rhythm-result" id="rhythm-result" hidden></div>',
@@ -99,6 +100,7 @@ export class RhythmMini extends MiniBase {
     this.hitsEl = this.el.querySelector('#rhythm-hits');
     this.resultEl = this.el.querySelector('#rhythm-result');
     this.skipBtn = this.el.querySelector('#rhythm-skip');
+    this.muteBtn = this.el.querySelector('#rhythm-mute-music');
     this.notes.forEach((n, i) => {
       const el = document.createElement('span');
       el.className = 'rhythm-note';
@@ -116,6 +118,10 @@ export class RhythmMini extends MiniBase {
       this.strike();
     });
     this.skipBtn.addEventListener('click', () => this.finish());
+    this.muteBtn?.addEventListener('click', () => {
+      this.game.stopSpeakerMusic?.(this.speakerIndex);
+      this.close();
+    });
     this.resultEl.addEventListener('click', (e) => {
       if (e.target.closest('[data-rhythm-done]')) this.close();
     });

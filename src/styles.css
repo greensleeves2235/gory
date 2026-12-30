@@ -1045,8 +1045,15 @@ body.mini-open #hud {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   padding: 0 3px 7px 2px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.quest-head > div:first-child {
+  margin-right: auto;
 }
 
 .quest-head b {
@@ -1070,6 +1077,83 @@ body.mini-open #hud {
   font-size: 11px;
   line-height: 1.1;
   white-space: nowrap;
+}
+
+.quest-toggle {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border: 1px solid rgba(194, 74, 53, 0.25);
+  border-radius: 8px;
+  background: #fff7e8;
+  color: var(--brick);
+  font: 900 11px/1 var(--font-display);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.quest-toggle:hover {
+  background: #f4e5c8;
+  color: #20332a;
+}
+
+.quest-toggle:focus-visible {
+  outline: 2px solid #2f6291;
+  outline-offset: 2px;
+}
+
+.quest-toggle-icon {
+  display: block;
+  transition: transform 0.18s ease;
+}
+
+.quest-card.collapsed .quest-toggle-icon {
+  transform: rotate(180deg);
+}
+
+.quest-body {
+  max-height: clamp(180px, calc(100vh - 365px), 447px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 3px;
+  border-radius: 8px;
+  scrollbar-color: rgba(73, 100, 80, 0.55) transparent;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+}
+
+.quest-body:focus-visible {
+  outline: 2px solid #2f6291;
+  outline-offset: 2px;
+}
+
+.quest-body::-webkit-scrollbar {
+  width: 7px;
+}
+
+.quest-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.quest-body::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: rgba(73, 100, 80, 0.42);
+}
+
+.quest-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(73, 100, 80, 0.68);
+}
+
+.quest-card.collapsed .quest-body,
+.quest-card.collapsed .quest-foot {
+  display: none;
+}
+
+.quest-card.collapsed .quest-head {
+  padding-bottom: 4px;
 }
 
 #quest-list {
@@ -2626,6 +2710,16 @@ body.overlay-open #controls-hint {
 
 .mini-card.rhythm-card .btn.ghost:hover {
   background: rgba(255, 255, 255, 0.12);
+}
+
+.mini-card.rhythm-card #rhythm-mute-music {
+  margin-top: 0;
+  color: #ffd6a0;
+  border-color: rgba(255, 194, 130, 0.4);
+}
+
+.mini-card.rhythm-card #rhythm-mute-music:hover {
+  background: rgba(255, 180, 110, 0.13);
 }
 
 .rhythm-result {
@@ -8641,6 +8735,9 @@ body.overlay-open #controls-hint {
   }
   .quest-foot {
     display: none;
+  }
+  .quest-body {
+    max-height: clamp(180px, calc(100vh - 320px), 447px);
   }
   .chess-wrap {
     gap: 17px;

@@ -44,6 +44,9 @@ await page.keyboard.press('Space'); await page.waitForFunction(() => !game.mini)
 const cd = await page.evaluate(() => ({ healAvailable: game.world.speakers[0].healAvailable, cool: document.querySelector('[data-id="speaker-0"]')?.classList.contains('cooling'), marker: document.querySelector('[data-id="speaker-0"]')?.className, prompt: document.getElementById('interact-prompt').innerText }));
 check('speaker enters cooldown and marker shows cooling', cd.healAvailable === false && cd.cool === true, JSON.stringify(cd));
 await page.keyboard.press('KeyE');
+await page.waitForFunction(() => !game.audio.musicPlaying);
+await sleep(120);
+await page.keyboard.press('KeyE');
 await page.waitForFunction(() => game.mini?.name === 'rhythm');
 const healed2 = await page.evaluate(() => game.mini.healedBase);
 check('second use during cooldown heals 0 but still plays', healed2 === 0, JSON.stringify({ healed2 }));

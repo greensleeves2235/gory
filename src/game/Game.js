@@ -77,6 +77,7 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.08, 480);
     this.world = buildWorld(this.scene, this.renderer);
     this.world.musicPlaying = false;
+    this.musicSpeakerIndex = null;
 
     this.characters = createCharacters();
     for (const c of this.characters) this.scene.add(c.root);
@@ -283,6 +284,8 @@ export class Game {
     this.world.safe?.setOpen(Boolean(this.progress.seryozha.safeOpen));
     if (this.world.seryozha) this.world.seryozha.mode = 'idle';
     this.world.musicPlaying = false;
+    this.world.musicSpeakerIndex = null;
+    this.musicSpeakerIndex = null;
   }
 
   // ---------------------------------------------------------------------
@@ -544,6 +547,7 @@ export class Game {
     this.mini?.afterCamera?.(dt);
     this.audio.update(dt);
     this.world.musicPlaying = this.audio.musicPlaying;
+    this.world.musicSpeakerIndex = this.musicSpeakerIndex;
     this.world.update(dt, this.time, this.state === 'title' ? null : this.leader.pos);
     this.ui.tick(dt, this.time, sim);
     this.ui.updateMarkers(this.camera, this.leader.pos, sim);
@@ -1098,6 +1102,12 @@ export class Game {
   useSpeaker(index) {
     const sp = this.world.speakers[index];
     if (!sp) return;
+    // Being at the playing speaker: E switches its music off instead of restarting the rhythm.
+    if (this.audio.musicPlaying && this.musicSpeakerIndex === index) {
+      this.stopSpeakerMusic(index);
+      this.ui.toast({ icon: '🔇', title: 'Музыка выключена', text: 'Слышно птиц и шорох ветра, а ребята больше не танцуют. Включить музыку снова — E у колонки.' });
+      return;
+    }
     const now = this.time;
     const wasActivated = sp.activated;
     const ready = now >= sp.healReadyAt || !wasActivated;
@@ -1110,8 +1120,10 @@ export class Game {
     this.addVibe(first ? 80 : 20);
     this.audio.init();
     this.audio.resume();
+    this.musicSpeakerIndex = index;
     this.audio.startMusic(sp.trackIndex);
     this.world.musicPlaying = this.audio.musicPlaying;
+    this.world.musicSpeakerIndex = index;
     this.characters.forEach((c) => c.celebrate(2.6));
     if (ready && healed > 0) {
       this.audio.sfx('heal');
@@ -1128,6 +1140,21 @@ export class Game {
     this.startMini(new RhythmMini(this, { speakerIndex: index, trackIndex: sp.trackIndex, healed }));
     this.progressChanged();
     this.save();
+  }
+
+  stopSpeakerMusic(index = this.musicSpeakerIndex) {
+    if (index === null || index === undefined) return false;
+    this.audio.stopMusic();
+    this.audio.sfx('click');
+    this.musicSpeakerIndex = null;
+    this.world.musicPlaying = false;
+    this.world.musicSpeakerIndex = null;
+    for (const sp of this.world.speakers) sp.playing = false;
+    // The music is off — the squad stops dancing at once, leaving only birds and wind.
+    for (const c of this.characters) c.danceTimer = 0;
+    this.ui.refresh();
+    this.save();
+    return true;
   }
 
   collectPickup(p) {

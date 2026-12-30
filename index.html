@@ -123,15 +123,18 @@
               <span id="health-text" class="health-num">100</span>
             </div>
           </div>
-          <div class="quest-card">
-            <div class="quest-head">
+          <div class="quest-card" id="quest-card">
+            <div class="quest-head" id="quest-head">
               <div>
                 <span class="micro">план на день</span>
                 <b>Летний дневник</b>
               </div>
               <span id="quest-count" class="quest-count">0 / 41</span>
+              <button id="quest-toggle" class="quest-toggle" type="button" aria-controls="quest-body" aria-expanded="true" aria-label="Свернуть план на день" title="Свернуть план на день"><span class="quest-toggle-icon" aria-hidden="true">▲</span></button>
             </div>
-            <ul id="quest-list"></ul>
+            <div class="quest-body" id="quest-body" tabindex="0" aria-label="Список летних дел — прокрутите, чтобы увидеть все">
+              <ul id="quest-list"></ul>
+            </div>
             <div class="quest-foot"><kbd>J</kbd> открыть дневник целиком</div>
           </div>
         </div>

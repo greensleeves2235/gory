@@ -63,8 +63,12 @@ export class UI {
       healthText: $('health-text'),
       healthTrack: $('health-track'),
       vibeCount: $('vibe-count'),
-      questList: $('quest-list'),
-      questCount: $('quest-count'),
+    questList: $('quest-list'),
+    questCount: $('quest-count'),
+    questCard: $('quest-card'),
+    questHead: $('quest-head'),
+    questBody: $('quest-body'),
+    questToggle: $('quest-toggle'),
       minimap: $('minimap'),
       diaryBtn: $('diary-btn'),
       pauseBtn: $('pause-btn'),
@@ -135,6 +139,7 @@ export class UI {
     this.el.questList.addEventListener('click', () => {
       if (this.game.state === 'playing' && !this.game.mini && this.overlays.length === 0) this.openDiary();
     });
+    this.el.questHead?.addEventListener('click', () => this.toggleQuestList());
     this.el.overlayRoot.addEventListener('click', (e) => this.onOverlayClick(e));
     // show touch controls as soon as a finger touches the screen
     window.addEventListener(
@@ -286,6 +291,18 @@ export class UI {
     ];
   }
 
+  toggleQuestList(force = null) {
+    const card = this.el.questCard;
+    const btn = this.el.questToggle;
+    if (!card || !btn) return;
+    const collapsed = typeof force === 'boolean' ? force : !card.classList.contains('collapsed');
+    card.classList.toggle('collapsed', collapsed);
+    btn.setAttribute('aria-expanded', String(!collapsed));
+    const label = collapsed ? 'Развернуть план на день' : 'Свернуть план на день';
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+  }
+
   doneCount() {
     return this.getGoalRows().reduce((sum, r) => sum + r.value, 0);
   }
@@ -356,7 +373,10 @@ export class UI {
         const sp = g.world.speakers[item.index];
         const ready = sp?.healAvailable ?? true;
         const full = p.health >= p.maxHealth;
-        if (ready && !full) hint = 'Подлечиться (+35) и включить кассету';
+                if (g.audio.musicPlaying && g.musicSpeakerIndex === item.index) {
+          icon = '🔇';
+          hint = 'Выключить музыку · ребята перестанут танцевать';
+        } else if (ready && !full) hint = 'Подлечиться (+35) и включить кассету';
         else if (ready && full) hint = 'Включить кассету и поймать ритм';
         else hint = 'Колонка остывает · включить музыку и поймать ритм';
       } else if (item.kind === 'football') {

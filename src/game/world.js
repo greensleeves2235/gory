@@ -2558,6 +2558,7 @@ addTree(makePoplar, -38.4, -84.8, 0.94);
 
   // ---- update loop -----------------------------------------------------
   world.musicPlaying = false;
+  world.musicSpeakerIndex = null;
   world.update = (dt, time, playerPos = null) => {
     world.time = time;
     // the sun's shadow frustum follows the hero
@@ -2569,7 +2570,7 @@ addTree(makePoplar, -38.4, -84.8, 0.94);
 
     // speakers
     for (const sp of world.speakers) {
-      sp.playing = Boolean(world.musicPlaying && sp.activated);
+      sp.playing = Boolean(world.musicPlaying && sp.activated && world.musicSpeakerIndex === sp.index);
       sp.healAvailable = time >= sp.healReadyAt;
       const live = sp.playing;
       for (const c of sp.cones) {
