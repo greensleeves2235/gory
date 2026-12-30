@@ -23,77 +23,60 @@ await sleep(650);
 await page.click('#start-btn');
 await sleep(900);
 
-// 1. The battles are locked until all eight dinosaurs are collected.
+// 1. Dino battles live on the street bench on the right side of Lugovaya (near house #2).
+// The bench is locked until all eight dinosaur figurines are collected.
 await page.evaluate(() => {
   const g = game;
   const ids = g.world.pickups.filter((p) => p.kind === 'dino').map((p) => p.id);
   g.progress.dinos = ids.slice(0, 7);
   g.ui.refresh();
-  g.leader.pos.set(7.55, 0, 26.5);
+  g.leader.pos.set(7.25, 0, 70.3);
   g.leader.vx = g.leader.vz = 0;
   g.leader.yaw = -Math.PI / 2;
   g.snapCamera();
 });
-await page.waitForFunction(() => game.near?.id === 'hq', null, { timeout: 3000 });
+await page.waitForFunction(() => game.near?.id === 'dino-bench', null, { timeout: 3000 });
 await sleep(450);
 let s = await page.evaluate(() => ({
   prompt: document.getElementById('interact-prompt').innerText.replace(/\n/g, ' | '),
   dinos: game.progress.dinos.length,
+  bench: game.world.interactables.find((x) => x.kind === 'dino-bench') ? { id: 'dino-bench', x: game.world.interactables.find((x) => x.kind === 'dino-bench').pos.x, z: game.world.interactables.find((x) => x.kind === 'dino-bench').pos.z } : null,
 }));
-check('с семью динозаврами штаб ещё не зовёт на бои: в подсказке только «проверить банданы»', s.prompt.includes('Штаб черепашек') && !s.prompt.includes('Динозавровые бои') && s.dinos === 7, JSON.stringify(s));
+check('с семью динозаврами на скамейке: подсказка «Скамейка динозавровых боёв» и прогресс 7/8, игра ещё не открыта', s.prompt.includes('Скамейка динозавровых боёв') && s.prompt.includes('собрано 7/8') && s.dinos === 7 && s.bench?.id === 'dino-bench' && s.bench.x === 7.25 && s.bench.z === 70.3, JSON.stringify(s));
 await page.keyboard.press('KeyE');
-await page.waitForFunction(() => game.mini?.name === 'hq', null, { timeout: 3000 });
-await sleep(250);
-s = await page.evaluate(() => ({
-  hasButton: Boolean(document.querySelector('[data-dino-battle]')),
-  panel: document.querySelector('.hq-dino-panel')?.innerText.replace(/\n/g, ' | '),
-  mini: game.mini?.name,
-}));
-check('в штабе с семью фигурками кнопки боёв нет, табличка показывает 7/8 и обещает открыть их после сбора всех', !s.hasButton && s.panel.includes('7/8') && s.panel.includes('откроются') && s.mini === 'hq', JSON.stringify(s));
-await page.keyboard.press('KeyL');
-await sleep(250);
-s = await page.evaluate(() => ({ mini: game.mini?.name }));
-check('клавиша L при неполной коллекции не запускает бои', s.mini === 'hq', JSON.stringify(s));
-await page.keyboard.press('Escape');
-await page.waitForFunction(() => !game.mini);
-await sleep(250);
-
+await sleep(350);
+s = await page.evaluate(() => ({ mini: game.mini?.name || null, toast: document.getElementById('toast-root').innerText.replace(/\n/g, ' | ') }));
+check('E на скамейке без полной коллекции не запускает бой: звучит подсказка «Собери всех динозавриков — 7/8» и совет садиться на скамейку позже', s.mini === null && s.toast.includes('Скамейка динозавровых боёв') && s.toast.includes('Собери всех динозавриков — 7/8') && s.toast.includes('садись на скамейку'), JSON.stringify(s));
 await page.evaluate(() => {
   const g = game;
   g.progress.dinos = g.world.pickups.filter((p) => p.kind === 'dino').map((p) => p.id);
   g.ui.refresh();
-  g.leader.pos.set(7.55, 0, 26.5);
-  g.leader.vx = g.leader.vz = 0;
-  g.leader.yaw = -Math.PI / 2;
-  g.snapCamera();
 });
-await page.waitForFunction(() => game.near?.id === 'hq', null, { timeout: 3000 });
-await sleep(450);
+await sleep(400);
 s = await page.evaluate(() => ({ prompt: document.getElementById('interact-prompt').innerText.replace(/\n/g, ' | '), dinos: game.progress.dinos.length }));
-check('со всеми восемью динозаврами подсказка штаба сообщает: открылись «Динозавровые бои»', s.prompt.includes('открылись «Динозавровые бои»') && s.dinos === 8, JSON.stringify(s));
+check('когда все восемь динозавриков собраны, скамейка зовёт на «Динозавровые бои» — нажми E', s.prompt.includes('Скамейка зовёт: «Динозавровые бои»! Нажми E') && s.dinos === 8, JSON.stringify(s));
+await page.screenshot({ path: 'shots/dino-bench-world.png' });
 await page.keyboard.press('KeyE');
-await page.waitForFunction(() => game.mini?.name === 'hq', null, { timeout: 3000 });
-await sleep(250);
-s = await page.evaluate(() => ({
-  hasButton: Boolean(document.querySelector('[data-dino-battle]')),
-  panel: document.querySelector('.hq-dino-panel')?.innerText.replace(/\n/g, ' | '),
-  button: document.querySelector('[data-dino-battle]')?.innerText.replace(/\n/g, ' | '),
-}));
-check('когда коллекция собрана, в штабе появляется большая кнопка «ДИНОЗАВРОВЫЕ БОИ» и кнопка L', s.hasButton && s.panel.includes('Коллекция собрана') && s.button.includes('ДИНОЗАВРОВЫЕ БОИ') && s.button.includes('L'), JSON.stringify(s));
-await page.screenshot({ path: 'shots/dino-battles-hq.png' });
-await page.click('[data-dino-battle]');
 await page.waitForFunction(() => game.mini?.name === 'dino-battles', null, { timeout: 4000 });
-await sleep(450);
+await sleep(400);
 
-// 2. Arena, two dinosaur figs and two kids' hands.
+// 2. The fight is staged on the real Lugovaya bench: real street behind, two detailed
+// figs held by two child palms (to the wrist) gripping their torsos from the screen edges.
 s = await page.evaluate(() => {
   const m = game.mini;
   return {
     phase: m.phase,
     round: m.round,
-    fighters: m.fighters.map((f) => ({ name: f.def.name, id: f.def.id, hp: f.hp, actor: f.actor.name, model: f.model.name, hand: f.hand.name, handScaleX: f.hand.scale.x })),
+    fighters: m.fighters.map((f) => {
+      let modelMeshes = 0;
+      f.model.traverse((o) => { if (o.isMesh) modelMeshes++; });
+      return { name: f.def.name, id: f.def.id, hp: f.hp, actor: f.actor.name, model: f.model.name, hand: f.hand.name, handScaleX: f.hand.scale.x, holds: f.hand.userData.holds, pose: f.hand.userData.pose, handParts: f.hand.children.length, modelMeshes, handParent: f.hand.parent === f.actor, modelOnActor: f.model.parent === f.actor };
+    }),
     stage: Boolean(m.stageRoot),
-    worldHidden: game.world.group.visible === false,
+    stagePos: m.stageRoot.position.toArray().map((v) => +v.toFixed(2)),
+    stageRot: +m.stageRoot.rotation.y.toFixed(3),
+    stageScale: m.stageRoot.scale.x,
+    worldVisible: game.world.group.visible,
     charsHidden: game.characters.every((c) => !c.root.visible),
     ringHidden: game.selectRing.visible === false,
     banner: document.getElementById('dn-banner-main').textContent,
@@ -101,13 +84,16 @@ s = await page.evaluate(() => {
     rightName: document.querySelector('.dn-fighter-right .dn-name b')?.textContent,
     timer: document.getElementById('dn-timer').textContent,
     help: document.querySelector('.dn-help')?.textContent,
-    cameraX: game.camera.position.x,
-    cameraZ: game.camera.position.z,
+    cameraX: +game.camera.position.x.toFixed(2),
+    cameraY: +game.camera.position.y.toFixed(2),
+    cameraZ: +game.camera.position.z.toFixed(2),
+    camFov: +game.camera.fov.toFixed(1),
+    bgVisible: Boolean(game.world.sky?.visible),
   };
 });
 check(
-  '«Динозавровые бои» открыты: на сцене две фигурки — Тираннозавр и Спинозавр — и две детские руки (левая в жёлтом рукаве, правая в синем), мир и герои спрятаны, камера сбоку',
-  s.phase === 'announce' && s.round === 1 && s.fighters.length === 2 && s.fighters[0].id === 'rex' && s.fighters[1].id === 'spino' && s.fighters[0].model === 'dino-trex' && s.fighters[1].model === 'dino-spino' && s.fighters[0].hand === 'child-hand-left' && s.fighters[1].hand === 'child-hand-right' && s.fighters[0].handScaleX === -1 && s.fighters[1].handScaleX === 1 && s.stage && s.worldHidden && s.charsHidden && s.ringHidden && s.banner === 'ROUND 1' && s.leftName === 'ТИРАННОЗАВР' && s.rightName === 'СПИНОЗАВР' && s.timer === '60' && s.help.includes('J — укус') && s.help.includes('K — удар хвостом') && s.help.includes('L — ярость'),
+  '«Динозавровые бои» идут на скамейке в реальной Луговой: мир и дом №2 видны, герои спрятаны; две детальные фигурки — Тираннозавр и Спинозавр — в руках-ладонях до запястья, левая рука держит за туловище слева, правая справа',
+  s.phase === 'announce' && s.round === 1 && s.fighters.length === 2 && s.fighters[0].id === 'rex' && s.fighters[1].id === 'spino' && s.fighters[0].model === 'dino-trex' && s.fighters[1].model === 'dino-spino' && s.fighters[0].hand === 'child-hand-left' && s.fighters[1].hand === 'child-hand-right' && s.fighters[0].handScaleX === -1 && s.fighters[1].handScaleX === 1 && s.fighters[0].holds === 'torso' && s.fighters[1].holds === 'torso' && s.fighters[0].pose === 'palm-to-wrist' && s.fighters[1].pose === 'palm-to-wrist' && s.fighters[0].handParts >= 20 && s.fighters[1].handParts >= 20 && s.fighters[0].modelMeshes >= 30 && s.fighters[1].modelMeshes >= 30 && s.fighters[0].handParent && s.fighters[1].handParent && s.fighters[0].modelOnActor && s.fighters[1].modelOnActor && s.stage && s.stagePos.join(',') === '8.85,0.51,70.3' && Math.abs(s.stageRot + Math.PI / 2) < 0.001 && s.stageScale === 0.36 && s.worldVisible && s.bgVisible && s.charsHidden && s.ringHidden && s.banner === 'ROUND 1' && s.leftName === 'ТИРАННОЗАВР' && s.rightName === 'СПИНОЗАВР' && s.timer === '60' && s.help.includes('J — укус') && s.help.includes('K — удар хвостом') && s.help.includes('L — ярость'),
   JSON.stringify(s),
 );
 await page.screenshot({ path: 'shots/dino-battles-round.png' });
@@ -120,9 +106,10 @@ s = await page.evaluate(() => ({
   fov: game.camera.fov,
   timer: game.mini.timer,
   round: game.mini.round,
+  worldAgain: game.world.group.visible,
   banner: document.getElementById('dn-banner-main').textContent,
 }));
-check('после гонга ROUND 1 → FIGHT!: бой начинается, таймер пошёл, камера встала в боковую позицию', s.phase === 'fight' && s.timer < 60 && Math.abs(s.camX) < 0.15 && s.camZ > 7 && Math.abs(s.fov - 38) < 0.1, JSON.stringify(s));
+check('после гонга ROUND 1 → FIGHT!: бой начинается, таймер пошёл, камера стоит сбоку у скамейки (Луговая видна за боем)', s.phase === 'fight' && s.timer < 60 && s.camX > 6.6 && s.camX < 7.5 && Math.abs(s.camZ - 70.3) < 0.25 && s.worldAgain && Math.abs(s.fov - 38) < 0.1, JSON.stringify(s));
 await page.screenshot({ path: 'shots/dino-battles-fight.png' });
 
 // 3. Deterministic control/mechanics checks: the AI still moves and attacks in real play,
@@ -317,7 +304,7 @@ s = await page.evaluate(() => {
     savedVibe: JSON.parse(localStorage.getItem('lugovaya-save-v3')).vibe,
   };
 });
-check('Esc закрывает бои: мир и герои снова видны, сцена и HUD убраны, вайб +150 сохранён; можно вернуться в штаб и начать снова', s.state === 'playing' && s.worldVisible && s.chars && !s.stage && !s.bests && s.vibe >= 150 && s.savedVibe === s.vibe, JSON.stringify(s));
+check('Esc закрывает бои: мир и герои снова видны, сцена и HUD убраны, вайб +150 сохранён; можно вернуться к скамейке и начать снова', s.state === 'playing' && s.worldVisible && s.chars && !s.stage && !s.bests && s.vibe >= 150 && s.savedVibe === s.vibe, JSON.stringify(s));
 
 console.log('LOGS', JSON.stringify(logs));
 await browser.close();

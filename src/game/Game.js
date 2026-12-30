@@ -1051,9 +1051,23 @@ export class Game {
       case 'lego':
         this.startMini(new LegoMini(this));
         break;
-      case 'hq':
-        this.startMini(new HQMini(this));
-        break;
+    case 'hq':
+      this.startMini(new HQMini(this));
+      break;
+    case 'dino-bench': {
+      const n = this.progress.dinos?.length || 0;
+      if (n >= 8) {
+        this.startMini(new DinoBattlesMini(this));
+      } else {
+        this.audio.sfx('tick');
+        this.ui.toast({
+          icon: '🦖',
+          title: 'Скамейка динозавровых боёв',
+          text: `Собери всех динозавриков — ${n}/8. Потом садись на скамейку и устраивай бой!`,
+        });
+      }
+      break;
+    }
       case 'cow':
         this.petCow();
         break;
@@ -1185,7 +1199,7 @@ export class Game {
     if (n === 8) {
       bonus = 150;
       bonusTitle = 'Дино-коллекция собрана!';
-      bonusText = '+150 вайба бонусом · в штабе открылись «Динозавровые бои»!';
+      bonusText = '+150 вайба бонусом · на скамейке справа у старта открылись «Динозавровые бои»!';
     }
       this.audio.sfx(n === 8 ? 'win' : 'pickup');
       this.ui.toast({

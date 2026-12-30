@@ -8,8 +8,12 @@ import { makeCanvas, softDotTexture } from './textures.js';
 // «Динозавровые бои» — a side-view toy fighting game in the spirit of the
 // 90s tournament fighters. Two original dino figurines are gripped by two
 // children's hands; the whole figure is the fighter, as if kids are playing.
-const FIGHT_HALF = 2.45;
+const FIGHT_HALF = 2.15;
 const MIN_GAP = 0.82;
+const STAGE_SCALE = 0.36;
+const VIEW_WIDTH = 1.95;
+// The bench near the start of Lugovaya, on the right side of the street (house #3 side).
+const BENCH = { x: 8.85, z: 70.3, ry: -Math.PI / 2, seatY: 0.51 };
 const MOVES = {
   light: { dur: 0.34, hitAt: 0.15, dmg: 7, reach: 1.02, cd: 0.42, lunge: 0.46, knock: 0.34, stun: 0.22, rage: 12, blockFactor: 0.25, name: 'УКУС' },
   heavy: { dur: 0.63, hitAt: 0.3, dmg: 14, reach: 1.13, cd: 0.8, lunge: 0.86, knock: 0.72, stun: 0.4, rage: 20, blockFactor: 0.35, name: 'ХВОСТ' },
@@ -56,34 +60,57 @@ function canvasTex(w, h, draw) {
 }
 
 function makeChildHand(side) {
+  // A child's hand only: palm, fingers, thumb and a short wrist — no forearm or sleeve.
+  // The hand enters from the outer edge of its fighter, grips the dinosaur around the
+  // torso, and is mirrored for the left side. Local +X is the outer (screen) side.
   const hand = new THREE.Group();
   hand.name = side < 0 ? 'child-hand-left' : 'child-hand-right';
   hand.scale.x = side;
-  const skin = stdMat('#efbf99', { rough: 0.64 });
-  const skinDark = stdMat('#dba882', { rough: 0.72 });
-  const nail = stdMat('#f9ddc5', { rough: 0.42 });
-  const sleeve = stdMat(side < 0 ? '#d8a23c' : '#4a7898', { rough: 0.88 });
-  const cuff = stdMat(side < 0 ? '#b9852d' : '#375d76', { rough: 0.85 });
+  hand.userData = { holds: 'torso', pose: 'palm-to-wrist', side };
+  const skin = stdMat('#efc19a', { rough: 0.56 });
+  const skinWarm = stdMat('#dfad86', { rough: 0.64 });
+  const skinCrease = stdMat('#c99370', { rough: 0.72 });
+  const nail = stdMat('#f8ddc6', { rough: 0.38 });
 
-  // back of the palm sits in front of the toy's base
-  add(hand, G.sphere(0.235, 16, 11), skin, 0, 0.02, 0.32, { scale: [1.15, 0.86, 0.72] });
-  add(hand, G.sphere(0.16, 14, 9), skinDark, 0, -0.04, 0.27, { scale: [1.05, 0.72, 0.65] });
-  // four fingers wrapped around the front of the base
-  for (let i = 0; i < 4; i++) {
-    const x = -0.192 + i * 0.128;
-    const lift = i === 1 || i === 2 ? 0.016 : 0;
-    add(hand, G.sphere(0.071, 11, 8), skin, x, 0.115 + lift, 0.405, { scale: [0.74, 1.2, 0.72], rx: -0.45, rz: (i - 1.5) * -0.03 });
-    add(hand, G.sphere(0.061, 10, 7), skin, x, 0.255 + lift, 0.372, { scale: [0.74, 0.96, 0.72], rx: -0.72 });
-    add(hand, G.sphere(0.037, 9, 6), nail, x, 0.306 + lift, 0.395, { scale: [0.72, 0.44, 0.62], rx: -0.72 });
-  }
-  // thumb presses from the inner side
-  add(hand, G.sphere(0.074, 11, 8), skin, -0.285, 0.066, 0.36, { scale: [0.7, 1.24, 0.74], rz: 0.56 });
-  add(hand, G.sphere(0.055, 10, 7), skin, -0.315, 0.185, 0.4, { scale: [0.7, 0.85, 0.7], rz: 0.68 });
-  add(hand, G.sphere(0.034, 8, 6), nail, -0.325, 0.235, 0.425, { scale: [0.68, 0.42, 0.6], rz: 0.68 });
-  // wrist and forearm, with the sleeve of each kid
-  tubeBetween(hand, [0, -0.09, 0.35], [0.17, -0.4, 0.44], 0.16, 0.13, skin);
-  tubeBetween(hand, [0.13, -0.32, 0.425], [0.75, -1.38, 0.64], 0.2, 0.235, sleeve);
-  add(hand, G.torus(0.18, 0.032, 7, 18), cuff, 0.15, -0.385, 0.432, { rx: Math.PI / 2, rz: 0.34 });
+  // short wrist ending just before the screen edge — no forearm, no sleeve
+  tubeBetween(hand, [0.42, 0.665, 0.045], [0.93, 0.685, 0.022], 0.083, 0.105, skin);
+  add(hand, G.sphere(0.105, 18, 12), skin, 0.93, 0.685, 0.022, { scale: [0.7, 0.9, 0.96] });
+  // back of the palm with a soft heel pad and a rounded knuckle ridge
+  add(hand, G.sphere(0.215, 22, 16), skin, 0.35, 0.66, 0.04, { scale: [0.82, 1.12, 0.72] });
+  add(hand, G.sphere(0.14, 18, 12), skinWarm, 0.39, 0.55, 0.095, { scale: [0.7, 0.82, 0.63] });
+  add(hand, G.sphere(0.12, 16, 11), skinWarm, 0.35, 0.785, 0.078, { scale: [0.84, 0.6, 0.62] });
+
+  const addFinger = (points, radii) => {
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i], b = points[i + 1];
+      tubeBetween(hand, a, b, radii[i + 1], radii[i], skin);
+      add(hand, G.sphere(radii[i + 1] * 1.06, 14, 10), skin, b[0], b[1], b[2]);
+    }
+    const tip = points[points.length - 1];
+    const prev = points[points.length - 2];
+    const dir = new THREE.Vector3(tip[0] - prev[0], tip[1] - prev[1], tip[2] - prev[2]).normalize();
+    add(hand, G.sphere(0.034, 12, 8), nail, tip[0] + dir.x * 0.018, tip[1] + dir.y * 0.018, tip[2] + 0.034, { scale: [1.05, 0.76, 0.32] });
+    add(hand, G.sphere(0.037, 10, 7), skinCrease, prev[0] + 0.012, prev[1] - 0.028, prev[2] + 0.022, { scale: [1.25, 0.35, 0.55] });
+  };
+  // index → little finger, each curling from the side around the front of the torso
+  const fingers = [0.825, 0.737, 0.649, 0.561];
+  fingers.forEach((y, i) => {
+    const x = 0.37 - Math.abs(i - 1.3) * 0.012;
+    addFinger([
+      [x, y, 0.07],
+      [x - 0.11, y + 0.005, 0.17],
+      [x - 0.29, y - 0.004, 0.245],
+      [x - 0.43, y - 0.022, 0.17],
+    ], [0.051, 0.046, 0.041, 0.035]);
+    add(hand, G.sphere(0.055, 14, 10), skinWarm, x - 0.02, y + 0.015, 0.115, { scale: [0.86, 0.78, 0.72] });
+  });
+  // thumb wraps over the top of the torso and locks the grip
+  addFinger([
+    [0.34, 0.795, 0.13],
+    [0.225, 0.865, 0.21],
+    [0.075, 0.845, 0.25],
+    [-0.025, 0.795, 0.185],
+  ], [0.06, 0.055, 0.046, 0.038]);
   return hand;
 }
 
@@ -124,6 +151,14 @@ export class DinoBattlesMini extends MiniBase {
     this._setupStage();
     this.fighters = [this._buildFighter(0, this.leftDef), this._buildFighter(1, this.rightDef)];
     this._buildHud();
+    // Snap straight to the bench view so the very first ROUND 1 frame is already composed.
+    const cam = this.getCamera();
+    this.game.camera.position.copy(cam.pos);
+    this.game.camera.fov = cam.fov;
+    this.game.camera.updateProjectionMatrix();
+    this.game.camera.lookAt(cam.target);
+    this.game.cam.look.copy(cam.target);
+    this.game.cam.fov = cam.fov;
     this._bindControls();
     this._startRound(1);
     this.game.audio.sfx('bell');
@@ -131,223 +166,51 @@ export class DinoBattlesMini extends MiniBase {
 
   _setupStage() {
     const g = this.game;
-    const lights = [g.world.sun, g.world.hemi, g.world.fill].filter(Boolean);
-    this._savedStage = {
-      worldVisible: g.world.group.visible,
-      chars: g.characters.map((c) => c.root.visible),
-      background: g.scene.background,
-      fog: g.scene.fog,
-      lights: lights.map((l) => ({ l, visible: l.visible })),
-    };
-    g.world.group.visible = false;
+    // The real Lugovaya street stays visible — the bout takes place on a street bench.
+    this._savedStage = { chars: g.characters.map((c) => c.root.visible) };
     g.characters.forEach((c) => { c.root.visible = false; });
-    g.scene.background = new THREE.Color('#08040d');
-    g.scene.fog = null;
-    for (const l of lights) l.visible = false;
-
     this.stageRoot = new THREE.Group();
     this.stageRoot.name = 'dino-battles-stage';
+    this.stageRoot.position.set(BENCH.x, BENCH.seatY, BENCH.z);
+    this.stageRoot.rotation.y = BENCH.ry;
+    this.stageRoot.scale.setScalar(STAGE_SCALE);
     g.scene.add(this.stageRoot);
+    this.stageRoot.updateMatrixWorld(true);
     this.fxGroup = new THREE.Group();
     this.stageRoot.add(this.fxGroup);
+    this.torches = [];
     this._buildArena();
   }
 
   _buildArena() {
+    // Everything around the bench (street, houses, fence, sky) is the actual village.
+    // We only chalk a little tournament ring onto the bench seat and add tiny toy blocks.
     const root = this.stageRoot;
-    const arenaShape = stdMat('#170c16', { rough: 0.92 });
-    const gold = stdMat('#d6a548', { rough: 0.42, metal: 0.35 });
-    const bronze = stdMat('#8d6637', { rough: 0.55, metal: 0.28 });
-    const charcoal = stdMat('#2d1c25', { rough: 0.88 });
-    const stone = stdMat('#392c33', { rough: 0.95 });
-    const crimson = stdMat('#6c1c2c', { rough: 0.82 });
-    const wood = stdMat('#3c2419', { rough: 0.88 });
-    const woodDark = stdMat('#24130f', { rough: 0.9 });
-
-    // --- dramatic painted back wall --------------------------------------
-    const backTex = canvasTex(1024, 512, (ctx, w, h) => {
-      const sky = ctx.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, '#090511');
-      sky.addColorStop(0.52, '#21101e');
-      sky.addColorStop(1, '#140a10');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, w, h);
-      const glow = ctx.createRadialGradient(w / 2, h * 0.52, 20, w / 2, h * 0.52, 430);
-      glow.addColorStop(0, 'rgba(211, 75, 49, 0.5)');
-      glow.addColorStop(0.45, 'rgba(126, 35, 70, 0.22)');
-      glow.addColorStop(1, 'rgba(15, 6, 12, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, w, h);
-      // a blood-red eclipse behind the arena
-      ctx.fillStyle = 'rgba(6, 2, 8, 0.7)';
+    const ringTex = canvasTex(512, 256, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(255, 237, 190, 0.9)';
+      ctx.lineWidth = 8;
       ctx.beginPath();
-      ctx.arc(w / 2, h * 0.49, 156, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(205, 113, 52, 0.5)';
-      ctx.lineWidth = 18;
-      ctx.beginPath();
-      ctx.arc(w / 2, h * 0.49, 158, 0, Math.PI * 2);
+      ctx.ellipse(w / 2, h / 2, w / 2 - 24, h / 2 - 22, 0, 0, Math.PI * 2);
       ctx.stroke();
-      // ancient stone blocks
-      for (let row = 0; row < 14; row++) {
-        const yy = row * 36;
-        for (let col = -1; col < 22; col++) {
-          const xx = col * 52 + (row % 2 ? 26 : 0);
-          ctx.fillStyle = `rgba(${18 + (row % 3) * 3}, ${11 + (col % 3) * 2}, ${16 + (row % 2) * 4}, ${0.24 + ((row + col) % 3) * 0.05})`;
-          ctx.fillRect(xx + 1, yy + 1, 49, 33);
-        }
-      }
-      // carved dino-claw marks either side of the eclipse
-      ctx.strokeStyle = 'rgba(219, 161, 80, 0.23)';
-      ctx.lineWidth = 7;
-      ctx.lineCap = 'round';
-      for (const sx of [210, 814]) {
-        for (let k = -2; k <= 2; k++) {
-          ctx.beginPath();
-          ctx.moveTo(sx + k * 28, 190);
-          ctx.quadraticCurveTo(sx + k * 34, 290, sx + k * 44, 392);
-          ctx.stroke();
-        }
-      }
-    });
-    this._textures.add(backTex);
-    const backMat = new THREE.MeshBasicMaterial({ map: backTex, fog: false, toneMapped: false });
-    this._ownMats.add(backMat);
-    add(root, G.plane(18, 9), backMat, 0, 4.0, -5.2, { cast: false, receive: false });
-
-    // --- stage / tabletop ------------------------------------------------
-    add(root, G.box(15, 0.24, 3.4), wood, 0, -0.12, -1.4, { receive: true });
-    add(root, G.box(15, 0.11, 0.18), woodDark, 0, -0.06, 0.21, { receive: true });
-    add(root, G.box(15, 0.06, 0.06), gold, 0, 0.02, 0.13, { cast: false });
-    // front legs of the table (only slightly visible below the stage edge)
-    for (const s of [-1, 1]) add(root, G.cyl(0.16, 0.2, 1.5, 8), woodDark, s * 5.7, -0.85, 0.02);
-
-    const matTex = canvasTex(1024, 384, (ctx, w, h) => {
-      const g = ctx.createLinearGradient(0, 0, w, h);
-      g.addColorStop(0, '#521622');
-      g.addColorStop(0.5, '#34101b');
-      g.addColorStop(1, '#4c1420');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#d5a54a';
-      ctx.lineWidth = 12;
-      ctx.strokeRect(16, 14, w - 32, h - 28);
+      ctx.strokeStyle = 'rgba(254, 212, 130, 0.55)';
       ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(245, 211, 133, 0.7)';
-      ctx.strokeRect(32, 28, w - 64, h - 56);
-      ctx.save();
-      ctx.translate(w / 2, h / 2);
-      ctx.strokeStyle = 'rgba(243, 204, 120, 0.5)';
-      ctx.lineWidth = 9;
-      ctx.lineCap = 'round';
-      for (let k = -2; k <= 2; k++) {
-        ctx.beginPath();
-        ctx.moveTo(-46 + k * 28, -78);
-        ctx.quadraticCurveTo(-30 + k * 30, -5, -70 + k * 30, 80);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = 'rgba(243, 204, 120, 0.32)';
-      ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.arc(0, 0, 128, 0, Math.PI * 2);
+      ctx.ellipse(w / 2, h / 2, w / 2 - 47, h / 2 - 45, 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.restore();
-    });
-    this._textures.add(matTex);
-    const matMat = new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.82 });
-    this._ownMats.add(matMat);
-    add(root, G.plane(7.2, 2.35), matMat, 0, 0.006, -0.78, { rx: -Math.PI / 2, receive: true, cast: false });
-    // gold edge strips of the mat
-    for (const s of [-1, 1]) add(root, G.box(0.045, 0.015, 2.35), gold, s * 3.6, 0.018, -0.78, { cast: false });
-    add(root, G.box(7.2, 0.015, 0.045), gold, 0, 0.018, 0.395, { cast: false });
-
-    // --- pillars, banners, torches --------------------------------------
-    this.torches = [];
-    for (const s of [-1, 1]) {
-      add(root, G.cyl(0.26, 0.34, 4.8, 10), stone, s * 3.42, 2.4, -3.02);
-      add(root, G.box(0.78, 0.23, 0.78), charcoal, s * 3.42, 0.115, -3.02);
-      add(root, G.box(0.9, 0.22, 0.84), gold, s * 3.42, 4.78, -3.02);
-      add(root, G.box(0.84, 0.1, 0.8), charcoal, s * 3.42, 4.98, -3.02);
-      // long crimson banner with a gold diamond
-      add(root, G.box(0.46, 1.65, 0.055), crimson, s * 3.05, 3.7, -2.96, { rz: s * -0.035 });
-      add(root, G.box(0.06, 1.5, 0.07), gold, s * 2.81, 3.7, -2.92);
-      add(root, G.box(0.06, 1.5, 0.07), gold, s * 3.29, 3.7, -2.92);
-      add(root, G.box(0.26, 0.26, 0.08), gold, s * 3.05, 3.78, -2.9, { rz: Math.PI / 4 });
-      add(root, G.sphere(0.09, 8, 6), crimson, s * 3.05, 3.78, -2.84);
-      // sconce & flame
-      const bx = s * 2.62;
-      add(root, G.cyl(0.12, 0.2, 0.11, 10), bronze, bx, 2.98, -2.66);
-      add(root, G.cyl(0.045, 0.06, 0.4, 7), bronze, bx, 2.78, -2.68, { rx: -0.2 });
-      add(root, G.sphere(0.22, 9, 7), new THREE.MeshBasicMaterial({ color: '#ff6b2b', toneMapped: false }), bx, 3.17, -2.62, { scale: [0.8, 1.5, 0.8], cast: false, receive: false });
-      const flame = add(root, G.cone(0.14, 0.48, 7), new THREE.MeshBasicMaterial({ color: '#ffd05e', toneMapped: false }), bx, 3.39, -2.6, { cast: false, receive: false });
-      const light = new THREE.PointLight('#ff7a3d', 9, 6.5, 2);
-      light.position.set(bx, 3.3, -2.2);
-      root.add(light);
-      this.torches.push({ flame, light, phase: s * 1.7 });
-    }
-    // top beam + old tournament sign
-    add(root, G.box(8.4, 0.26, 0.4), charcoal, 0, 4.84, -3.04);
-    add(root, G.box(8.6, 0.07, 0.44), gold, 0, 4.66, -3.0);
-    const signTex = canvasTex(1024, 256, (ctx, w, h) => {
-      ctx.fillStyle = '#1b0a13';
-      ctx.fillRect(0, 0, w, h);
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, 'rgba(101, 25, 35, 0.95)');
-      grad.addColorStop(1, 'rgba(30, 8, 18, 0.92)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#d4a54c';
-      ctx.lineWidth = 9;
-      ctx.strokeRect(12, 12, w - 24, h - 24);
+      ctx.fillStyle = 'rgba(255, 247, 219, 0.7)';
+      ctx.font = '700 25px Arial, sans-serif';
       ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '900 78px "Arial Black", Impact, sans-serif';
-      ctx.lineWidth = 10;
-      ctx.strokeStyle = '#3d0e19';
-      ctx.strokeText('ДИНОЗАВРОВЫЕ БОИ', w / 2, 96);
-      ctx.fillStyle = '#f1c361';
-      ctx.fillText('ДИНОЗАВРОВЫЕ БОИ', w / 2, 96);
-      ctx.font = '800 28px Arial, sans-serif';
-      ctx.fillStyle = '#d99366';
-      ctx.fillText('ТУРНИР ИГРУШЕК  ·  DINO KOMBAT', w / 2, 180);
+      ctx.fillText('ДИНО · БОИ', w / 2, h / 2 + 9);
     });
-    this._textures.add(signTex);
-    const signMat = new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false });
-    this._ownMats.add(signMat);
-    add(root, G.box(4.75, 1.28, 0.1), charcoal, 0, 3.98, -3.04);
-    add(root, G.box(4.9, 1.42, 0.07), gold, 0, 3.98, -3.08);
-    add(root, G.plane(4.65, 1.17), signMat, 0, 3.98, -2.97, { cast: false, receive: false });
-
-    // small toy-box & juice carton props at the far edges of the tabletop
-    add(root, G.box(0.48, 0.48, 0.48), stdMat('#3d7a62', { rough: 0.85 }), -4.2, 0.24, 0.02, { ry: 0.25 });
-    add(root, G.box(0.36, 0.36, 0.36), stdMat('#b64c3c', { rough: 0.85 }), -4.05, 0.66, -0.12, { ry: -0.18 });
-    add(root, G.box(0.22, 0.44, 0.22), stdMat('#f1e5c8', { rough: 0.82 }), 4.18, 0.22, 0.03, { ry: 0.15 });
-    add(root, G.cyl(0.055, 0.055, 0.08, 8), stdMat('#60a878', { rough: 0.7 }), 4.18, 0.48, 0.03);
-
-    // --- lights ---------------------------------------------------------
-    const hemi = new THREE.HemisphereLight('#b7a0e0', '#2a1318', 0.82);
-    root.add(hemi);
-    this.arenaHemi = hemi;
-    const key = new THREE.DirectionalLight('#ffe2b7', 2.1);
-    key.position.set(1.5, 6, 5);
-    key.target.position.set(0, 0.7, 0);
-    key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
-    key.shadow.camera.left = -5;
-    key.shadow.camera.right = 5;
-    key.shadow.camera.top = 5;
-    key.shadow.camera.bottom = -3;
-    key.shadow.camera.near = 0.5;
-    key.shadow.camera.far = 22;
-    key.shadow.bias = -0.0004;
-    key.shadow.normalBias = 0.035;
-    root.add(key);
-    root.add(key.target);
-    this.arenaKey = key;
-    const rim = new THREE.DirectionalLight('#7567d9', 1.15);
-    rim.position.set(-4, 3, -4);
-    root.add(rim);
-    this.arenaRim = rim;
+    this._textures.add(ringTex);
+    const ringMat = new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, depthWrite: false, toneMapped: false, opacity: 0.82 });
+    this._ownMats.add(ringMat);
+    add(root, G.plane(4.8, 1.0), ringMat, 0, 0.012, 0.02, { rx: -Math.PI / 2, cast: false, receive: false });
+    // a couple of toy blocks lying at the ends of the bench
+    add(root, G.box(0.36, 0.36, 0.36), stdMat('#3d7a62', { rough: 0.85 }), -2.52, 0.18, 0.01, { ry: 0.2 });
+    add(root, G.box(0.28, 0.28, 0.28), stdMat('#b64c3c', { rough: 0.85 }), -2.45, 0.5, -0.09, { ry: -0.2 });
+    add(root, G.box(0.22, 0.22, 0.22), stdMat('#d9ac4e', { rough: 0.8 }), 2.5, 0.11, 0.04, { ry: 0.1 });
   }
 
   _buildFighter(idx, def) {
@@ -376,7 +239,7 @@ export class DinoBattlesMini extends MiniBase {
       hand,
       hp: 100,
       maxHp: 100,
-      x: idx === 0 ? -1.42 : 1.42,
+      x: idx === 0 ? -1.85 : 1.85,
       y: 0,
       vy: 0,
       onGround: true,
@@ -488,7 +351,7 @@ export class DinoBattlesMini extends MiniBase {
     this.bestCombo = this.bestCombo || 0;
     for (const f of this.fighters) {
       f.hp = f.maxHp;
-      f.x = f.idx === 0 ? -1.42 : 1.42;
+      f.x = f.idx === 0 ? -1.85 : 1.85;
       f.y = 0;
       f.vy = 0;
       f.onGround = true;
@@ -991,15 +854,22 @@ export class DinoBattlesMini extends MiniBase {
 
   getCamera() {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    const portrait = aspect < 0.85;
-    const pos = new THREE.Vector3(0, portrait ? 2.7 : 1.95, portrait ? 11.4 : 7.65);
-    const target = new THREE.Vector3(0, portrait ? 1.0 : 0.95, 0);
+    const fov = 38;
+    const halfTan = Math.tan((fov * Math.PI) / 360);
+    // Keep the same world-space view width on any screen: the bench fills the frame,
+    // the street and houses stay behind it, and the wrists reach the screen edges.
+    const worldDist = VIEW_WIDTH / 2 / (halfTan * Math.max(0.35, aspect));
+    const localDist = worldDist / STAGE_SCALE;
+    const camLocal = new THREE.Vector3(0, 1.42, localDist);
+    const targetLocal = new THREE.Vector3(0, 0.89, 0.02);
     if (this.shake > 0) {
-      pos.x += Math.sin(this.elapsed * 87) * this.shake * 0.17;
-      pos.y += Math.cos(this.elapsed * 71) * this.shake * 0.11;
-      target.x += Math.sin(this.elapsed * 87) * this.shake * 0.05;
+      camLocal.x += Math.sin(this.elapsed * 87) * this.shake * 0.55;
+      camLocal.y += Math.cos(this.elapsed * 71) * this.shake * 0.35;
+      targetLocal.x += Math.sin(this.elapsed * 87) * this.shake * 0.12;
     }
-    return { pos, target, fov: portrait ? 44 : 38 };
+    const pos = this.stageRoot.localToWorld(camLocal);
+    const target = this.stageRoot.localToWorld(targetLocal);
+    return { pos, target, fov };
   }
 
   dispose() {
@@ -1013,11 +883,7 @@ export class DinoBattlesMini extends MiniBase {
     this._textures = new Set();
     this.stageRoot = null;
     if (this._savedStage) {
-      g.world.group.visible = this._savedStage.worldVisible;
       g.characters.forEach((c, i) => { c.root.visible = this._savedStage.chars[i] ?? true; });
-      g.scene.background = this._savedStage.background;
-      g.scene.fog = this._savedStage.fog;
-      for (const item of this._savedStage.lights) item.l.visible = item.visible;
       this._savedStage = null;
     }
     super.dispose();

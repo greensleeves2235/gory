@@ -1684,14 +1684,26 @@ addTree(makePoplar, -38.4, -84.8, 0.94);
     { x: 5.2, z: -86.5, ry: 0 },
     { x: -5.2, z: -86.5, ry: 0 },
   ];
-  for (const b of benchDefs) {
-    const bench = makeBench();
-    bench.position.set(b.x, 0, b.z);
-    bench.rotation.y = b.ry;
-    group.add(bench);
-    world.colliders.push({ type: 'circle', x: b.x, z: b.z, r: 0.58 });
-  }
-  const well = makeWell();
+for (const b of benchDefs) {
+  const bench = makeBench();
+  bench.position.set(b.x, 0, b.z);
+  bench.rotation.y = b.ry;
+  group.add(bench);
+  world.colliders.push({ type: 'circle', x: b.x, z: b.z, r: 0.58 });
+}
+// The bench near the start of Lugovaya doubles as the toy-dinosaur arena once the
+// whole dino collection has been gathered (see DinoBattlesMini).
+world.interactables.push({
+  id: 'dino-bench',
+  kind: 'dino-bench',
+  pos: new THREE.Vector3(7.25, 0, 70.3),
+  markerPos: new THREE.Vector3(8.85, 1.95, 70.3),
+  radius: 2.4,
+  icon: '🦖',
+  title: 'Скамейка динозавровых боёв',
+  hint: 'Скамейка для динозавровых боёв',
+});
+const well = makeWell();
   well.position.set(-8.55, 0, -12.8);
   well.rotation.y = 0.2;
   group.add(well);
