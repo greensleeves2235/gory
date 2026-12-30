@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { G, mulberry32, range } from './utils.js';
 import { softDotTexture } from './textures.js';
+import { Character, CHARACTER_DEFS } from './characters.js';
 
 // 3D-диорама для «Контры в лесу». Игровая логика и координаты остались старыми
 // (пиксели 480×270), а здесь они переводятся в тёплый низкополигональный мир Луговой:
@@ -455,68 +456,42 @@ export const contra3dMethods = {
     });
   },
 
-  _buildHeroView(hero) {
-    const grp = new THREE.Group();
-    const body = new THREE.Group();
-    grp.add(body);
-    const skin = this._mat(hero.skin, { rough: 0.82 });
-    const hair = this._mat(hero.hair, { rough: 0.9 });
-    const shirt = this._mat(hero.shirt, { rough: 0.86 });
-    const shirt2 = this._mat(hero.shirt2, { rough: 0.86 });
-    const pants = this._mat(hero.pants || '#39485a', { rough: 0.88 });
-    const boot = this._mat('#eee6d3', { rough: 0.8 });
-    const sole = this._mat('#5b5147', { rough: 0.95 });
-    const band = this._mat(hero.bandana, { rough: 0.84 });
-    const dark = this._mat('#27231f', { rough: 0.7 });
-    const legL = new THREE.Group();
-    const legR = new THREE.Group();
-    legL.position.set(-0.11, 0.56, 0);
-    legR.position.set(0.11, 0.56, 0);
-    body.add(legL, legR);
-    for (const lg of [legL, legR]) {
-      this._add(lg, this._rb(0.16, 0.46, 0.2, 0.055), pants, 0, -0.23, 0);
-      this._add(lg, this._rb(0.18, 0.11, 0.32, 0.045), boot, 0, -0.485, 0.065);
-      this._add(lg, G.box(0.185, 0.035, 0.32), sole, 0, -0.545, 0.065, { cast: false });
-    }
-    this._add(body, this._rb(0.46, 0.5, 0.3, 0.095), shirt, 0, 0.86, 0);
-    if (hero.stripe) {
-      for (const yy of [0.72, 0.86, 1.0]) this._add(body, this._rb(0.475, 0.07, 0.31, 0.02), shirt2, 0, yy, 0);
-    } else {
-      this._add(body, G.box(0.47, 0.055, 0.31), shirt2, 0, 0.64, 0, { cast: false });
-    }
-    this._add(body, this._rb(0.17, 0.06, 0.285, 0.02), dark, 0, 0.605, 0.01);
-    const armL = new THREE.Group();
-    armL.position.set(-0.3, 1.06, 0);
-    body.add(armL);
-    this._add(armL, this._rb(0.14, 0.36, 0.16, 0.055), hero.stripe ? shirt2 : shirt, 0, -0.16, 0);
-    this._add(armL, G.sphere(0.075, 9, 6), skin, 0, -0.36, 0);
-    const armR = new THREE.Group();
-    armR.position.set(0.3, 1.06, 0);
-    body.add(armR);
-    this._add(armR, this._rb(0.14, 0.32, 0.16, 0.055), hero.stripe ? shirt2 : shirt, 0, -0.14, 0);
-    this._add(armR, G.sphere(0.075, 9, 6), skin, 0, -0.31, 0);
-    this._add(armR, this._rb(0.46, 0.09, 0.11, 0.027), this._mat('#343936', { rough: 0.6, metal: 0.25 }), 0.25, -0.3, 0.06);
-    this._add(armR, this._rb(0.12, 0.13, 0.13, 0.025), this._mat('#d4a64d', { rough: 0.55, metal: 0.25 }), 0.42, -0.3, 0.06);
-    this._add(armR, G.cyl(0.04, 0.045, 0.08, 8), dark, 0.5, -0.3, 0.06, { rz: Math.PI / 2 });
-    const head = new THREE.Group();
-    head.position.set(0, 1.28, 0);
-    body.add(head);
-    this._add(head, this._rb(0.42, 0.42, 0.4, 0.15), skin, 0, 0, 0);
-    this._add(head, G.sphere(0.235, 11, 8), hair, 0, 0.105, -0.035, { s: [1, 0.76, 1.0] });
-    this._add(head, G.torus(0.213, 0.038, 6, 18), band, 0, 0.06, 0, { rx: Math.PI / 2 });
-    this._add(head, this._rb(0.19, 0.075, 0.035, 0.012), band, -0.24, 0.05, -0.04, { rz: 0.2 });
-    for (const s of [-1, 1]) {
-      this._add(head, G.sphere(0.028, 7, 5), dark, s * 0.08, 0, 0.2);
-      this._add(head, G.sphere(0.062, 8, 6), skin, s * 0.21, 0, 0);
-    }
-    this._add(head, G.sphere(0.035, 7, 5), skin, 0, -0.045, 0.215);
-    this.stageRoot.add(grp);
-    return { group: grp, body, legL, legR, armL, armR, head, hero };
+  _makeHeroGun() {
+    const g = new THREE.Group();
+    const wood = this._mat('#6f4c2f', { rough: 0.8 });
+    const metal = this._mat('#343a37', { rough: 0.52, metal: 0.35 });
+    const brass = this._mat('#d5a64d', { rough: 0.5, metal: 0.3 });
+    this._add(g, G.cyl(0.04, 0.048, 0.44, 10), metal, 0, 0, 0.36, { rx: Math.PI / 2 });
+    this._add(g, G.cyl(0.055, 0.055, 0.075, 10), brass, 0, 0, 0.6, { rx: Math.PI / 2 });
+    this._add(g, this._rb(0.13, 0.15, 0.32, 0.035), wood, 0, -0.01, 0.14);
+    this._add(g, this._rb(0.095, 0.2, 0.14, 0.03), wood, 0, -0.1, 0.02, { rx: -0.18 });
+    this._add(g, G.box(0.035, 0.065, 0.04), metal, 0, 0.095, 0.3);
+    this._add(g, G.box(0.04, 0.03, 0.05), brass, 0, 0, 0.68);
+    return g;
   },
 
   _buildHeroViews() {
-    this.heroViews = this.squadOrder.map((h) => this._buildHeroView(h));
-    this.heroViews.forEach((v) => { v.group.visible = false; });
+    // Same Character models as the main game (faces, hair, bandanas, headphones, jackets, glasses).
+    this.heroViews = this.squadOrder.map((hero) => {
+      const defIdx = CHARACTER_DEFS.findIndex((d) => d.id === hero.id);
+      const idx = defIdx >= 0 ? defIdx : 0;
+      const def = CHARACTER_DEFS[idx];
+      const ch = new Character(def, idx);
+      // Character faces +Z; turn him towards the running direction but keep a 3/4 view of the face.
+      const turn = new THREE.Group();
+      turn.rotation.y = 1.05;
+      turn.add(ch.root);
+      const group = new THREE.Group();
+      group.add(turn);
+      const gun = this._makeHeroGun();
+      // The hand mesh is merged by bakeStatic; attach the gun to the elbow joint near the palm.
+      ch.parts.armR.elbow.add(gun);
+      gun.position.set(0, -0.305, 0.03);
+      gun.rotation.x = Math.PI / 2;
+      group.visible = false;
+      this.stageRoot.add(group);
+      return { group, turn, char: ch, gun, def };
+    });
   },
 
   _buildBossView() {
@@ -606,23 +581,25 @@ export const contra3dMethods = {
 
   _syncHeroes(t) {
     const p = this.player;
+    const dt = this.lastDt ?? 1 / 60;
+    const moving = Math.abs(p.vx) > 1 && p.onGround;
+    const speed = Math.abs(p.vx) * S;
+    const airborne = !p.onGround;
+    const aimE = p.aim === 'up' ? Math.PI / 2 : p.aim === 'diagUp' ? Math.PI / 4 : p.aim === 'down' ? -Math.PI / 2 : p.aim === 'diagDown' ? -Math.PI / 4 : 0;
     this.heroViews.forEach((h, i) => {
-      const show = i === this.heroIdx && this.phase !== 'done';
-      if (!show) { h.group.visible = false; return; }
-      h.group.visible = !(this.invincible > 0 && Math.floor(t * 24) % 2 === 0);
-      h.group.position.set(WX(p.x), WY(p.y), 0.46);
-      h.group.scale.set(p.facing * (p.crouch ? 1.06 : 1), p.crouch ? 0.8 : 1, 1);
-      const moving = Math.abs(p.vx) > 1 && p.onGround;
-      const airborne = !p.onGround;
-      const swing = moving ? Math.sin(p.walkT) : 0;
-      h.legL.rotation.x = airborne ? 0.42 : swing * 0.72;
-      h.legR.rotation.x = airborne ? -0.3 : -swing * 0.72;
-      h.armL.rotation.x = airborne ? -1.05 : -swing * 0.6;
-      h.armR.rotation.x = airborne ? -0.25 : swing * 0.08;
-      const aimZ = p.aim === 'up' ? 1.28 : p.aim === 'diagUp' ? 0.74 : p.aim === 'down' ? -1.18 : p.aim === 'diagDown' ? -0.7 : 0;
-      h.armR.rotation.z = aimZ;
-      h.body.position.y = moving ? Math.abs(swing) * 0.035 : 0;
-      h.head.rotation.z = moving ? swing * 0.035 : 0;
+      const isActive = i === this.heroIdx;
+      // Animate every hero so that switching the active fighter is seamless; hidden ones idle.
+      h.char.update(isActive ? dt : dt, isActive ? { moving, speed, airborne, riding: false } : { moving: false, speed: 0, airborne: false, riding: false });
+      const show = isActive && this.phase !== 'done';
+      h.group.visible = show && !(this.invincible > 0 && Math.floor(t * 24) % 2 === 0);
+      if (show) {
+        // Contra pose: the right arm holds the самопал towards the crosshair, the left arm keeps running.
+        const armR = h.char.parts.armR;
+        armR.arm.rotation.set(-(Math.PI / 2 + aimE), 0, -0.08);
+        armR.elbow.rotation.set(0, 0, 0);
+        h.group.position.set(WX(p.x), WY(p.y), 0.46);
+        h.group.scale.set(p.facing, p.crouch ? 0.82 : 1, 1);
+      }
     });
   },
 
@@ -774,6 +751,16 @@ export const contra3dMethods = {
           if (o.isInstancedMesh) o.dispose?.();
         }
       });
+    }
+    if (this.heroViews) {
+      const shared = new Set();
+      this.game.characters.forEach((c) => c.root.traverse((o) => { if (o.isMesh && o.geometry) shared.add(o.geometry); }));
+      const mine = new Set();
+      this.heroViews.forEach((h) => {
+        if (h.gun && h.gun.parent) h.gun.parent.remove(h.gun);
+        h.char.root.traverse((o) => { if (o.isMesh && o.geometry && !shared.has(o.geometry)) mine.add(o.geometry); });
+      });
+      for (const geo of mine) geo.dispose?.();
     }
     for (const m of this._ownMats || []) m.dispose?.();
     for (const geo of this._ownGeos || []) geo.dispose?.();

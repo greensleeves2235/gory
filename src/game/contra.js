@@ -272,6 +272,7 @@ export class ContraMini extends MiniBase {
 
   update(dt) {
     dt = Math.min(dt, 0.05);
+    this.lastDt = dt;
     this.bannerT = Math.max(0, this.bannerT - dt);
     if (this.bannerT === 0) this.bannerEl.classList.remove('show');
     if (this.phase !== 'play') return;
