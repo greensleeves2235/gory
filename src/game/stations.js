@@ -2034,3 +2034,305 @@ export function buildClubHouse({ woodMat, roofMat, trimMat, accentMat, glassMat,
   });
   return g;
 }
+
+// ---------------------------------------------------------------------------
+// Club dancer — a fully-clothed, original 90s action-game showgirl at the ДК.
+// The neon "SHAKE IT, BABY!" stage is an unmistakable homage to Duke Nukem 3D
+// (1996) and its iconic line, but the character herself is our own design.
+// ---------------------------------------------------------------------------
+export function buildClubDancer() {
+  const g = new THREE.Group();
+  g.name = 'club-dancer';
+
+  const skin = stdMat('#e3ad8a', { rough: 0.76 });
+  const skinDark = stdMat('#c58b70', { rough: 0.8 });
+  const hair = stdMat('#7c2b4c', { rough: 0.9 });
+  const hairDark = stdMat('#53203c', { rough: 0.92 });
+  const dress = stdMat('#c33258', { rough: 0.62, metal: 0.06 });
+  const dressDark = stdMat('#7f1e3f', { rough: 0.78 });
+  const tights = stdMat('#36283e', { rough: 0.9 });
+  const glove = stdMat('#2b2034', { rough: 0.78 });
+  const boot = stdMat('#211a29', { rough: 0.68 });
+  const gold = stdMat('#f0bd58', { rough: 0.38, metal: 0.5 });
+  const dark = stdMat('#2c1d38', { rough: 0.8 });
+  const white = stdMat('#f8f1e6', { rough: 0.42 });
+  const iris = stdMat('#4b2d34', { rough: 0.45 });
+  const lips = stdMat('#a82c45', { rough: 0.55 });
+
+  const neonPink = new THREE.MeshBasicMaterial({ color: '#ff5aa5', toneMapped: false });
+  const neonCyan = new THREE.MeshBasicMaterial({ color: '#62e0ef', toneMapped: false });
+  const neonGold = new THREE.MeshBasicMaterial({ color: '#ffd06b', toneMapped: false });
+
+  // ---- little corner stage with a dance-floor ring -----------------------
+  add(g, G.cyl(1.08, 1.16, 0.16, 28), stdMat('#2a1d3f', { rough: 0.82 }), 0, 0.08, 0);
+  add(g, G.cyl(1.0, 1.0, 0.035, 28), stdMat('#422b5d', { rough: 0.62 }), 0, 0.168, 0);
+  add(g, G.torus(1.068, 0.038, 6, 36), neonPink, 0, 0.175, 0, { rx: Math.PI / 2, cast: false, receive: false });
+  add(g, G.torus(0.84, 0.018, 5, 28), neonCyan, 0, 0.19, 0, { rx: Math.PI / 2, cast: false, receive: false });
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    add(
+      g,
+      G.box(0.24, 0.014, 0.15),
+      stdMat(i % 2 ? '#f3c95e' : '#c93875', { rough: 0.5 }),
+      Math.sin(a) * 0.93,
+      0.192,
+      Math.cos(a) * 0.93,
+      { ry: a, cast: false },
+    );
+  }
+  // a few step-lights at the front edge
+  for (const x of [-0.55, -0.18, 0.18, 0.55]) {
+    add(g, G.sphere(0.06, 10, 6), neonGold, x, 0.13, 1.02, { cast: false, receive: false });
+  }
+
+  // ---- colour-changing "SHAKE IT, BABY!" sign -----------------------------
+  const signCanvas = makeCanvas(1024, 420, (ctx, w, h) => {
+    ctx.fillStyle = '#1a0e2a';
+    ctx.fillRect(0, 0, w, h);
+    const bloom = ctx.createRadialGradient(w / 2, h * 0.46, 30, w / 2, h * 0.48, w * 0.64);
+    bloom.addColorStop(0, 'rgba(142, 44, 150, 0.95)');
+    bloom.addColorStop(0.55, 'rgba(74, 27, 105, 0.55)');
+    bloom.addColorStop(1, 'rgba(14, 8, 28, 0)');
+    ctx.fillStyle = bloom;
+    ctx.fillRect(0, 0, w, h);
+    // retro sunburst rays
+    ctx.save();
+    ctx.translate(w / 2, h * 0.46);
+    ctx.strokeStyle = 'rgba(255, 116, 169, 0.23)';
+    ctx.lineWidth = 5;
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 120, Math.sin(a) * 70);
+      ctx.lineTo(Math.cos(a) * 740, Math.sin(a) * 440);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // neon frame
+    ctx.strokeStyle = '#ff5aa5';
+    ctx.lineWidth = 11;
+    ctx.strokeRect(14, 14, w - 28, h - 28);
+    ctx.strokeStyle = '#62e0ef';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(29, 29, w - 58, h - 58);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // headline
+    ctx.font = '900 106px Impact, "Arial Black", Arial, sans-serif';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 18;
+    ctx.strokeStyle = '#175f73';
+    ctx.strokeText('SHAKE IT, BABY!', w / 2, 166);
+    ctx.shadowColor = '#ff5aa5';
+    ctx.shadowBlur = 26;
+    ctx.fillStyle = '#ffe6a2';
+    ctx.fillText('SHAKE IT, BABY!', w / 2, 166);
+    ctx.shadowBlur = 0;
+    // subtitle — the homage is meant to be recognised
+    ctx.font = '800 35px "Arial Black", Arial, sans-serif';
+    ctx.fillStyle = '#ff9bc8';
+    ctx.fillText('В ДУХЕ DUKE NUKEM 3D · 1996', w / 2, 284);
+    ctx.font = '700 26px Arial, sans-serif';
+    ctx.fillStyle = '#98eaf2';
+    ctx.fillText('ДОМ КУЛЬТУРЫ · РЕТРО-ШОУ 90-Х', w / 2, 340);
+    // little stars
+    ctx.fillStyle = '#ffd16d';
+    for (const [sx, sy, sr] of [[92, 80, 12], [928, 86, 10], [70, 330, 8], [950, 330, 12]]) {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const rr = i % 2 ? sr * 0.42 : sr;
+        const px = sx + Math.cos(a) * rr;
+        const py = sy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+  });
+  const signTex = cvTex(signCanvas);
+  const signMat = new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false });
+
+  for (const s of [-1, 1]) {
+    add(g, G.cyl(0.065, 0.09, 3.72, 8), dark, s * 1.54, 1.86, -0.74);
+    add(g, G.sphere(0.13, 10, 7), gold, s * 1.54, 3.73, -0.74);
+    add(g, G.torus(0.15, 0.035, 6, 14), s < 0 ? neonPink : neonCyan, s * 1.54, 4.02, -0.74, { rx: Math.PI / 2, cast: false, receive: false });
+  }
+  add(g, G.box(3.25, 0.14, 0.16), dark, 0, 4.02, -0.74);
+  add(g, G.box(3.12, 0.075, 0.1), neonPink, 0, 4.1, -0.69, { cast: false, receive: false });
+  add(g, RB(3.12, 1.37, 0.1, 0.035), dark, 0, 3.02, -0.74);
+  const sign = add(g, G.plane(2.97, 1.22), signMat, 0, 3.02, -0.68, { cast: false, receive: false });
+  sign.renderOrder = 2;
+  // marquee bulbs along the top
+  for (let i = 0; i < 9; i++) {
+    add(g, G.sphere(0.07, 8, 6), i % 2 ? neonCyan : neonGold, -1.36 + i * 0.34, 3.74, -0.64, { cast: false, receive: false });
+  }
+
+  // hanging mirror ball
+  add(g, G.cyl(0.012, 0.012, 0.8, 5), dark, 0, 4.65, -0.36, { cast: false });
+  add(g, G.sphere(0.31, 18, 12), stdMat('#9c95ba', { rough: 0.14, metal: 0.8, emissive: '#34244f', emissiveIntensity: 0.32 }), 0, 4.2, -0.36, { ry: 0.3 });
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    add(g, G.box(0.1, 0.035, 0.03), i % 2 ? neonPink : neonCyan, Math.sin(a) * 0.27, 4.05 + (i % 3) * 0.12, -0.36 + Math.cos(a) * 0.2, { ry: a, rz: 0.4, cast: false, receive: false });
+  }
+
+  // little cassette boombox at the left of the stage
+  const box = new THREE.Group();
+  box.position.set(-0.95, 0.38, 0.06);
+  box.rotation.y = 0.25;
+  g.add(box);
+  add(box, RB(0.62, 0.32, 0.24, 0.055), dark, 0, 0, 0);
+  add(box, RB(0.5, 0.075, 0.04, 0.02), stdMat('#d9bf93', { rough: 0.7 }), 0, 0.11, 0.125);
+  add(box, G.torus(0.24, 0.025, 5, 12, Math.PI), gold, 0, 0.16, -0.08, { rx: 0, rz: Math.PI });
+  for (const s of [-1, 1]) {
+    add(box, G.cyl(0.115, 0.115, 0.035, 16), stdMat('#17141e', { rough: 0.6 }), s * 0.2, -0.02, 0.125, { rx: Math.PI / 2 });
+    add(box, G.cyl(0.065, 0.065, 0.04, 14), gold, s * 0.2, -0.02, 0.138, { rx: Math.PI / 2 });
+    add(box, G.sphere(0.035, 8, 6), s < 0 ? neonPink : neonCyan, s * 0.265, 0.095, 0.14, { cast: false, receive: false });
+  }
+  add(box, RB(0.17, 0.085, 0.025, 0.015), stdMat('#3b2a53', { rough: 0.45 }), 0, -0.035, 0.13);
+
+  // menu board: the tongue-in-cheek "price" of the dance
+  const menu = new THREE.Group();
+  menu.position.set(1.22, 0, 0.27);
+  menu.rotation.y = -0.32;
+  g.add(menu);
+  add(menu, RB(0.055, 0.82, 0.055, 0.02), dark, 0, 0.41, 0);
+  add(menu, RB(1.7, 0.46, 0.065, 0.04), dark, 0, 1.05, 0);
+  const menuLabel = labelPlane('1 ЖВАЧКА DUNKIN = ТАНЕЦ', { w: 1.56, h: 0.33, bg: '#f8eedb', fg: '#2c203b', size: [1792, 180] });
+  menuLabel.position.set(0, 1.05, 0.037);
+  menu.add(menuLabel);
+  add(menu, G.sphere(0.075, 9, 6), neonGold, 0, 1.34, 0, { cast: false, receive: false });
+
+  // soft neon glow lights
+  const pinkLight = new THREE.PointLight('#ff4fa3', 9, 4.5, 2);
+  pinkLight.position.set(0, 2.7, 0.9);
+  g.add(pinkLight);
+  const cyanLight = new THREE.PointLight('#56dbea', 6, 4, 2);
+  cyanLight.position.set(-0.9, 2.3, 0.55);
+  g.add(cyanLight);
+
+  // ---- the dancer ---------------------------------------------------------
+  const rig = new THREE.Group();
+  rig.position.set(0, 0.175, 0.06);
+  rig.scale.setScalar(0.94);
+  g.add(rig);
+
+  const makeLeg = (side) => {
+    const hip = new THREE.Group();
+    hip.position.set(side * 0.105, 0.89, 0);
+    rig.add(hip);
+    add(hip, RB(0.155, 0.4, 0.17, 0.065), tights, 0, -0.2, 0);
+    const knee = new THREE.Group();
+    knee.position.set(0, -0.41, 0);
+    hip.add(knee);
+    add(knee, RB(0.13, 0.33, 0.145, 0.055), tights, 0, -0.16, 0);
+    add(knee, RB(0.16, 0.34, 0.19, 0.06), boot, 0, -0.29, 0.005);
+    add(knee, RB(0.175, 0.14, 0.29, 0.06), boot, 0, -0.42, 0.045);
+    add(knee, RB(0.18, 0.045, 0.3, 0.02), stdMat('#4a3956', { rough: 0.7 }), 0, -0.505, 0.045);
+    add(knee, G.box(0.11, 0.09, 0.09), boot, 0, -0.51, -0.085);
+    add(knee, RB(0.165, 0.065, 0.2, 0.025), gold, 0, -0.135, 0.005);
+    return { hip, knee };
+  };
+  const legL = makeLeg(-1);
+  const legR = makeLeg(1);
+
+  // flared crimson skirt with a gold belt
+  add(rig, G.cyl(0.23, 0.37, 0.35, 16), dress, 0, 0.945, 0);
+  add(rig, G.torus(0.31, 0.045, 8, 20), dressDark, 0, 0.79, 0, { rx: Math.PI / 2 });
+  add(rig, G.cyl(0.245, 0.245, 0.075, 16), dressDark, 0, 1.115, 0);
+  add(rig, RB(0.11, 0.09, 0.045, 0.02), gold, 0, 1.115, 0.235);
+
+  // fitted top
+  add(rig, RB(0.37, 0.44, 0.235, 0.115), dress, 0, 1.29, 0);
+  add(rig, RB(0.385, 0.08, 0.25, 0.035), dressDark, 0, 1.13, 0);
+  for (const s of [-1, 1]) {
+    add(rig, G.box(0.035, 0.3, 0.02), gold, s * 0.105, 1.38, 0.128, { rz: s * -0.3 });
+    add(rig, G.sphere(0.04, 8, 6), gold, s * 0.2, 1.44, 0.03);
+  }
+  add(rig, G.sphere(0.045, 9, 6), gold, 0, 1.5, 0.13);
+  // collar & neck
+  add(rig, G.cyl(0.065, 0.075, 0.12, 12), skin, 0, 1.515, 0);
+  add(rig, G.torus(0.091, 0.018, 6, 16), gold, 0, 1.51, 0, { rx: Math.PI / 2 });
+
+  const makeArm = (side) => {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.25, 1.44, 0);
+    rig.add(arm);
+    add(arm, RB(0.115, 0.28, 0.125, 0.05), skin, 0, -0.14, 0);
+    const elbow = new THREE.Group();
+    elbow.position.set(0, -0.28, 0);
+    arm.add(elbow);
+    add(elbow, RB(0.098, 0.26, 0.108, 0.045), glove, 0, -0.13, 0);
+    add(elbow, G.torus(0.075, 0.018, 6, 14), gold, 0, -0.02, 0, { rx: Math.PI / 2 });
+    add(elbow, G.sphere(0.072, 10, 8), glove, 0, -0.29, 0.01);
+    return { arm, elbow };
+  };
+  const armL = makeArm(-1);
+  const armR = makeArm(1);
+
+  const head = new THREE.Group();
+  head.position.set(0, 1.635, 0.012);
+  rig.add(head);
+  add(head, G.sphere(0.185, 20, 14), skin, 0, 0, 0, { scale: [0.95, 1.06, 0.96] });
+  add(head, G.sphere(0.13, 16, 10), skin, 0, -0.085, 0.055, { scale: [1.02, 0.82, 0.8] });
+  add(head, G.sphere(0.032, 9, 7), skinDark, 0, -0.035, 0.183, { scale: [0.8, 1, 1.15] });
+
+  // eyes, lashes and brows
+  for (const s of [-1, 1]) {
+    add(head, G.sphere(0.05, 14, 10), white, s * 0.068, 0.027, 0.158, { scale: [1, 0.92, 0.34] });
+    add(head, G.sphere(0.023, 12, 8), iris, s * 0.068, 0.027, 0.181, { scale: [1, 1.04, 0.42] });
+    add(head, G.sphere(0.009, 8, 6), stdMat('#ffffff', { rough: 0.25 }), s * 0.075, 0.038, 0.195, { scale: [1, 1, 0.5] });
+    add(head, G.box(0.07, 0.014, 0.02), hairDark, s * 0.067, 0.086, 0.172, { rz: s * -0.15, ry: s * 0.15 });
+    add(head, G.box(0.055, 0.013, 0.02), hairDark, s * 0.06, 0.061, 0.17, { rz: s * 0.22 });
+    add(head, G.box(0.03, 0.025, 0.02), hairDark, s * 0.11, 0.047, 0.158, { rz: s * 0.5 });
+    add(head, G.sphere(0.045, 10, 8), skin, s * 0.18, -0.005, 0, { scale: [0.45, 1, 0.7] });
+    add(head, G.torus(0.05, 0.013, 6, 14), gold, s * 0.195, -0.075, 0.01);
+  }
+  // red lips
+  add(head, G.sphere(0.05, 12, 8), lips, 0, -0.07, 0.172, { scale: [1.12, 0.34, 0.5] });
+  add(head, G.sphere(0.035, 10, 6), lips, 0, -0.083, 0.178, { scale: [0.85, 0.23, 0.42] });
+
+  // glossy side-parted hair with a high ponytail
+  add(head, G.sphere(0.2, 18, 12), hair, 0, 0.075, -0.035, { scale: [1.02, 0.9, 1.02] });
+  add(head, G.sphere(0.115, 12, 8), hair, -0.15, 0.015, -0.005, { scale: [0.56, 1.08, 0.86] });
+  add(head, G.sphere(0.115, 12, 8), hair, 0.15, 0.015, -0.005, { scale: [0.56, 1.08, 0.86] });
+  add(head, G.sphere(0.125, 12, 8), hair, 0.035, 0.135, 0.095, { scale: [1.2, 0.52, 0.48], rz: -0.28 });
+  add(head, G.sphere(0.105, 12, 8), hairDark, -0.125, 0.1, 0.105, { scale: [0.75, 0.45, 0.55], rz: 0.4 });
+  const ponytail = new THREE.Group();
+  ponytail.position.set(0, 0.17, -0.15);
+  head.add(ponytail);
+  add(ponytail, G.torus(0.06, 0.018, 6, 14), gold, 0, 0.01, -0.01, { rx: Math.PI / 2 });
+  add(ponytail, G.sphere(0.12, 12, 8), hair, 0, -0.08, -0.075, { scale: [0.86, 1.1, 0.84] });
+  add(ponytail, G.cyl(0.07, 0.105, 0.48, 9), hair, 0, -0.37, -0.115, { rx: 0.18 });
+  add(ponytail, G.sphere(0.095, 11, 8), hairDark, 0, -0.62, -0.16, { scale: [0.86, 1.15, 0.8] });
+
+  g.traverse((o) => {
+    if (o.isMesh) {
+      o.receiveShadow = o.receiveShadow ?? true;
+    }
+  });
+  g.userData = {
+    rig,
+    armL: armL.arm,
+    armR: armR.arm,
+    elbowL: armL.elbow,
+    elbowR: armR.elbow,
+    legL: legL.hip,
+    legR: legR.hip,
+    kneeL: legL.knee,
+    kneeR: legR.knee,
+    head,
+    ponytail,
+    signMat,
+    pinkLight,
+    cyanLight,
+    react: 0,
+    reactMax: 1,
+    dances: 0,
+    signText: 'SHAKE IT, BABY!',
+    homage: 'В ДУХЕ DUKE NUKEM 3D · 1996',
+    menuText: '1 ЖВАЧКА DUNKIN = ТАНЕЦ',
+  };
+  return g;
+}

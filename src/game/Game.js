@@ -1055,9 +1055,12 @@ export class Game {
       case 'hose':
         this.startMini(new SashaMini(this, { mode: 'hose' }));
         break;
-      case 'gopnik':
-        this.startMini(new GopnikFightMini(this));
-        break;
+    case 'gopnik':
+      this.startMini(new GopnikFightMini(this));
+      break;
+    case 'dancer':
+      this.danceForGum();
+      break;
       case 'bottle':
         this.collectBottle(item);
         break;
@@ -1238,6 +1241,35 @@ export class Game {
     } else {
       this.ui.toast({ icon: '♻️', title: 'Дядя Вася разводит руками', text: '«Бутылок нет — нет и жвачек Dunkin. Поищи по Луговой!»' });
     }
+  }
+
+  danceForGum() {
+    const d = this.world.dancer;
+    if (!d) return;
+    const gum = this.progress.bottles.gum || 0;
+    if (gum <= 0) {
+      this.audio.sfx('tick');
+      this.ui.toast({
+        icon: '💃',
+        title: 'Танцовщица: «Shake it, baby!»',
+        text: '«Сначала принеси жвачку Dunkin — дядя Вася меняет их на пустые бутылки у дома №14».',
+      });
+      return;
+    }
+    this.progress.bottles.gum = gum - 1;
+    d.reactMax = 3.6;
+    d.react = 3.6;
+    d.dances = (d.dances || 0) + 1;
+    this.audio.sfx('pop');
+    this.characters.forEach((c) => c.celebrate(2.4));
+    this.ui.toast({
+      icon: '💃',
+      title: 'Shake it, baby!',
+      text: 'Танцовщица из ДК зажигает ретро-шоу в духе Duke Nukem 3D! Отряд пустился в пляс, а жвачка Dunkin пошла в дело.',
+    });
+    this.setNearAfterChange();
+    this.progressChanged();
+    this.save();
   }
 
   talkToSeryozha() {

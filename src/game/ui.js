@@ -418,11 +418,18 @@ export class UI {
         icon = '💦';
         title = 'Шланг у забора';
         hint = p.sashaSoaked ? 'Устроить Саше ещё один освежающий душ' : 'Взять шланг и полить Сашу';
-      } else if (item.kind === 'gopnik') {
-        icon = '🥊';
-        title = 'Гопники у ДК';
-        hint = p.gopnik.done ? 'Тапки уже слетели · можно устроить ещё одну разборку' : 'Навалять компании и сбить с них тапки';
-      } else if (item.kind === 'bottle') {
+    } else if (item.kind === 'gopnik') {
+      icon = '🥊';
+      title = 'Гопники у ДК';
+      hint = p.gopnik.done ? 'Тапки уже слетели · можно устроить ещё одну разборку' : 'Навалять компании и сбить с них тапки';
+    } else if (item.kind === 'dancer') {
+      icon = '💃';
+      title = 'Танцовщица из ДК';
+      const gum = p.bottles.gum || 0;
+      hint = gum > 0
+        ? `Shake it, baby! Отдать жвачку Dunkin за танец · у тебя ${gum} 🍬`
+        : 'Shake it, baby! Жвачки Dunkin нет — дядя Вася обменяет их на пустые бутылки';
+    } else if (item.kind === 'bottle') {
         icon = '🍾';
         title = 'Пустая бутылка';
         const held = p.bottles.collected.length - p.bottles.delivered;

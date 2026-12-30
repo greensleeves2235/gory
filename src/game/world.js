@@ -25,6 +25,7 @@ import {
   buildDerbyPitch,
   buildForestGate,
   buildClubHouse,
+  buildClubDancer,
 } from './stations.js';
 
 // ---------------------------------------------------------------------------
@@ -2040,18 +2041,38 @@ addTree(makePoplar, -38.4, -84.8, 0.94);
   };
   world.gopnik = gopnik;
   world.colliders.push({ type: 'circle', x: 0, z: -84.2, r: 1.6 });
-  world.interactables.push({
-    id: 'gopnik',
-    kind: 'gopnik',
+world.interactables.push({
+  id: 'gopnik',
+  kind: 'gopnik',
     pos: new THREE.Vector3(0, 0, -82.15),
     markerPos: new THREE.Vector3(0, 2.65, -84.0),
     radius: 2.8,
     icon: '🥊',
     title: 'Гопники у ДК',
-    hint: 'Навалять компании так, чтобы слетели тапки',
-  });
+  hint: 'Навалять компании так, чтобы слетели тапки',
+});
 
-  // ---- Uncle Vasya's bottle-recycling point at house #14 ---------------------
+// ---- Club dancer: a neon 90s homage right outside the House of Culture -----
+const dancerRoot = buildClubDancer();
+dancerRoot.position.set(8.9, 0, -86.0);
+group.add(dancerRoot);
+world.dancer = {
+  root: dancerRoot,
+  ...dancerRoot.userData,
+};
+world.colliders.push({ type: 'circle', x: 8.9, z: -86.0, r: 1.18 });
+world.interactables.push({
+  id: 'club-dancer',
+  kind: 'dancer',
+  pos: new THREE.Vector3(8.9, 0, -84.35),
+  markerPos: new THREE.Vector3(8.9, 4.3, -86.0),
+  radius: 2.55,
+  icon: '💃',
+  title: 'Танцовщица из ДК',
+  hint: 'Shake it, baby! Отдать жвачку Dunkin за танец',
+});
+
+// ---- Uncle Vasya's bottle-recycling point at house #14 ---------------------
   const vasya = buildUncleVasya();
   vasya.position.set(8.55, 0, -68.35);
   vasya.rotation.y = -Math.PI / 2;
@@ -2696,17 +2717,43 @@ addTree(makePoplar, -38.4, -84.8, 0.94);
     }
 
     // Gopnik crew idles by the club (the brawl controller animates them while fighting)
-    if (world.gopnik && world.gopnik.mode !== 'fight') {
-      const g = world.gopnik;
-      g.members.forEach((m, i) => {
+if (world.gopnik && world.gopnik.mode !== 'fight') {
+  const g = world.gopnik;
+  g.members.forEach((m, i) => {
         m.rig.position.y = Math.abs(Math.sin(time * 1.3 + i * 1.7)) * 0.008;
         m.head.rotation.y = Math.sin(time * 0.5 + i * 2.1) * (g.mode === 'defeated' ? 0.14 : 0.06);
         if (g.mode === 'idle') m.head.rotation.x = Math.sin(time * 0.75 + i) * 0.015;
-      });
-    }
+  });
+}
 
-    // hidden empty bottles glinting in the grass
-    if (world.bottles) {
+// Club dancer — idle shimmy, and a full retro spin after a Dunkin gum
+if (world.dancer) {
+  const d = world.dancer;
+  d.react = Math.max(0, d.react - dt);
+  const hot = d.react > 0;
+  const beat = time * (hot ? 8.6 : 3.7);
+  const sw = Math.sin(beat);
+  const bob = Math.abs(Math.sin(beat));
+  const spin = hot ? (1 - d.react / d.reactMax) * Math.PI * 2 : 0;
+  d.rig.position.y = 0.175 + bob * (hot ? 0.085 : 0.028) + Math.sin(time * 1.1) * 0.006;
+  d.rig.rotation.set(hot ? Math.sin(beat * 0.5) * 0.045 : 0, spin + Math.sin(time * 0.6) * 0.17, sw * (hot ? 0.085 : 0.03));
+  d.head.rotation.set(hot ? Math.sin(beat) * 0.035 : Math.sin(time * 0.7) * 0.018, Math.sin(time * 0.9 + 1) * 0.13 + sw * 0.05, -sw * (hot ? 0.08 : 0.035));
+  d.armL.rotation.set(hot ? sw * 0.25 : -0.18 + sw * 0.1, 0, hot ? -2.15 - sw * 0.28 : -0.28 + sw * 0.16);
+  d.armR.rotation.set(hot ? -sw * 0.25 : -0.18 - sw * 0.1, 0, hot ? 2.15 - sw * 0.28 : 0.28 + sw * 0.16);
+  d.elbowL.rotation.set(hot ? -0.35 + sw * 0.22 : -0.4 + sw * 0.08, 0, 0);
+  d.elbowR.rotation.set(hot ? -0.35 - sw * 0.22 : -0.4 - sw * 0.08, 0, 0);
+  d.legL.rotation.set(sw * (hot ? 0.22 : 0.035), 0, sw * (hot ? 0.08 : 0.02));
+  d.legR.rotation.set(-sw * (hot ? 0.22 : 0.035), 0, sw * (hot ? 0.08 : 0.02));
+  d.kneeL.rotation.x = Math.max(0, sw) * (hot ? 0.55 : 0.15);
+  d.kneeR.rotation.x = Math.max(0, -sw) * (hot ? 0.55 : 0.15);
+  d.ponytail.rotation.set(sw * (hot ? 0.4 : 0.12), 0, sw * (hot ? 0.25 : 0.08));
+  d.signMat.color.setScalar(1 + Math.sin(time * (hot ? 9 : 2.6)) * (hot ? 0.2 : 0.07));
+  d.pinkLight.intensity = 9 + Math.sin(time * (hot ? 7 : 2.2)) * (hot ? 4 : 1.2);
+  d.cyanLight.intensity = 6 + Math.cos(time * (hot ? 6 : 1.9)) * (hot ? 2.5 : 0.8);
+}
+
+// hidden empty bottles glinting in the grass
+if (world.bottles) {
       for (const b of world.bottles) {
         if (b.collected) continue;
         b.root.rotation.y += dt * 0.9;
