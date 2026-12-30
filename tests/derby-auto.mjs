@@ -31,26 +31,28 @@ for (let i = 0; i < 1800; i++) {
     if (b.owner && b.owner.team === 0) {
       const own = b.owner;
       const dx = 10 - own.x;
-      if (own.x > 3.1) { m.tryKick(); }
+      if (own.x > 3.1) { m.tryD(); }
       else {
-        if (dx > 0.2) keys.add('KeyD');
-        if (own.z < -0.3) keys.add('KeyS');
-        if (own.z > 0.3) keys.add('KeyW');
+        if (dx > 0.2) keys.add('ArrowRight');
+        if (own.z < -0.3) keys.add('ArrowDown');
+        if (own.z > 0.3) keys.add('ArrowUp');
+        keys.add('KeyW');
       }
     } else if (b.owner && b.owner.team === 1) {
       const own = b.owner;
       const dx = own.x - a.x, dz = own.z - a.z;
       const d = Math.hypot(dx, dz);
-      if (d < 1.6 && a.tackleCd <= 0) m.trySlide();
+      if (d < 1.6 && a.tackleCd <= 0) m.tryA();
       else {
-        if (dx > 0.2) keys.add('KeyD'); else if (dx < -0.2) keys.add('KeyA');
-        if (dz > 0.2) keys.add('KeyS'); else if (dz < -0.2) keys.add('KeyW');
+        if (dx > 0.2) keys.add('ArrowRight'); else if (dx < -0.2) keys.add('ArrowLeft');
+        if (dz > 0.2) keys.add('ArrowDown'); else if (dz < -0.2) keys.add('ArrowUp');
+        keys.add('KeyW');
       }
     } else {
       const dx = b.x - a.x, dz = b.z - a.z;
-      if (dx > 0.2) keys.add('KeyD'); else if (dx < -0.2) keys.add('KeyA');
-      if (dz > 0.2) keys.add('KeyS'); else if (dz < -0.2) keys.add('KeyW');
-      if (Math.hypot(dx, dz) < 0.6) m.tryKick();
+      if (dx > 0.2) keys.add('ArrowRight'); else if (dx < -0.2) keys.add('ArrowLeft');
+      if (dz > 0.2) keys.add('ArrowDown'); else if (dz < -0.2) keys.add('ArrowUp');
+      if (Math.hypot(dx, dz) < 0.8) m.tryD();
     }
     return { scores: m.scores, elapsed: m.elapsed, active: a.name, owner: b.owner?.name || null, stats: m.stats };
   });

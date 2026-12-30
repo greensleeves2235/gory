@@ -279,7 +279,7 @@ await page.evaluate(() => {
   m.activeIdx = v.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
 });
 await sleep(90);
-await page.keyboard.press('Space');
+await page.keyboard.press('KeyD');
 await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 7000 });
 await sleep(250);
 winState = await page.evaluate(() => ({ done: game.progress.derby.done, wins: game.progress.derby.wins, scores: game.mini.scores, won: game.mini.won, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), row: document.querySelector('#quest-list .quest[data-quest="derby"]').className }));

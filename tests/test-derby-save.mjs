@@ -57,7 +57,7 @@ await page.evaluate(() => {
   m.activeIdx = v.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
 });
 await page.waitForTimeout(90);
-await page.keyboard.press('Space');
+await page.keyboard.press('KeyD');
 await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 7000 });
 await page.waitForTimeout(300);
 s = await page.evaluate(() => ({ total: game.totalDone(), pending: game.pendingFinale, finaleOpen: !!document.querySelector('.finale-layer'), mini: game.mini?.name, scores: game.mini.scores, done: game.progress.derby.done, wins: game.progress.derby.wins, summary: document.getElementById('db-summary').innerText.includes('ДЕРБИ ЗА НАМИ') }));

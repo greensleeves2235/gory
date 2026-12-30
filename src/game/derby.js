@@ -132,7 +132,7 @@ export class DerbyMini extends MiniBase {
     this.goalHalf = DERBY.goalHalf;
     this.players = [];
     this.scores = [0, 0];
-    this.stats = { shots: 0, passes: 0, hardTackles: 0, saves: 0 };
+    this.stats = { shots: 0, passes: 0, lobs: 0, hardTackles: 0, standingTackles: 0, knockOns: 0, saves: 0 };
     this.elapsed = 0;
     this.freeze = 0;
     this.celebration = 0;
@@ -145,6 +145,8 @@ export class DerbyMini extends MiniBase {
     this.activeIdx = 3;
     this.keys = new Set();
     this.touchDir = { up: false, down: false, left: false, right: false };
+    this.touchSprint = false;
+    this.sprintRest = false;
     this.portrait = false;
     this.lastInput = { wx: 0, wz: 0 };
     this.fx = [];
@@ -186,6 +188,9 @@ export class DerbyMini extends MiniBase {
           kickCd: 0,
           aiTimer: 0,
           kickAnim: 0,
+          defendCd: 0,
+          defendAnim: 0,
+          stamina: 100,
         });
       });
     });
@@ -211,7 +216,7 @@ export class DerbyMini extends MiniBase {
     this.ballGroup.add(this.ballShadow);
     game.scene.add(this.ballGroup);
     this.ballMats = [ballMat, darkMat, this.ballShadow.material];
-    this.ball = { x: 0, z: 0, vx: 0, vz: 0, owner: null, pickupLock: 0, lastKicker: null };
+    this.ball = { x: 0, z: 0, h: 0, vx: 0, vz: 0, owner: null, pickupLock: 0, lastKicker: null, loftT: 0, loftDur: 0, loftH: 1.2 };
     this.el.innerHTML = [
       '<div class="db-hud">',
       '  <div class="db-top">',
@@ -219,10 +224,10 @@ export class DerbyMini extends MiniBase {
       '    <div class="db-score"><b id="db-sg">0</b><i>:</i><b id="db-sb">0</b><small>до 5 голов</small></div>',
       '    <div class="db-team db-bab"><div><small>деревня</small><b>БАБУРИНО</b></div><span class="db-crest">БУ</span></div>',
       '  </div>',
-      '  <div class="db-sub"><span id="db-clock">0:00</span><em>•</em><span>ДЕРБИ ЛУГОВОЙ</span><em>•</em><span>судья, не свисти!</span></div>',
+      '  <div class="db-sub"><span id="db-clock">0:00</span><em>•</em><span>ДЕРБИ ЛУГОВОЙ</span><span class="db-stamina" title="Запас сил на ускорение"><b>БЕГ</b><i><em id="db-stamina"></em></i></span><em>•</em><span class="db-judge">судья, не свисти!</span></div>',
       '  <div class="db-flash" id="db-flash" aria-live="polite"></div>',
       '  <div class="db-feed" id="db-feed">Дерби Луговой! Село ГорЫ против деревни Бабурино — до пяти голов!</div>',
-      '  <div class="db-help"><b>WASD / стрелки</b> — бег · <b>Пробел</b> — удар · <b>Shift</b> / <b>E</b> — пас · <b>F</b> / <b>X</b> — жёсткий подкат · <b>Esc</b> — уйти</div>',
+      '  <div class="db-help"><b>← ↑ ↓ →</b> — бег · <b>W</b> — ускорение · <b>S</b> — пас / смена игрока · <b>D</b> — удар / отбор · <b>A</b> — навес / подкат · <b>Q</b> — проброс · <b>Esc</b> — уйти</div>',
       '  <div class="db-touch">',
       '    <div class="db-dpad">',
       '      <button type="button" data-db-dir="up" class="db-up" aria-label="Вверх">▲</button>',
@@ -232,8 +237,9 @@ export class DerbyMini extends MiniBase {
       '    </div>',
       '    <div class="db-btns">',
       '      <button type="button" data-db-act="pass" class="db-pass">ПАС</button>',
-      '      <button type="button" data-db-act="slide" class="db-slide">ПОДКАТ</button>',
-      '      <button type="button" data-db-act="kick" class="db-kick">УДАР</button>',
+      '      <button type="button" data-db-act="sprint" class="db-sprint">БЕГ</button>',
+      '      <button type="button" data-db-act="a" class="db-slide">ПОДКАТ</button>',
+      '      <button type="button" data-db-act="d" class="db-kick">УДАР</button>',
       '    </div>',
       '  </div>',
       '  <button class="db-close" type="button" data-db-close>выйти <kbd>Esc</kbd></button>',
@@ -246,6 +252,11 @@ export class DerbyMini extends MiniBase {
     this.flashEl = this.el.querySelector('#db-flash');
     this.feedEl = this.el.querySelector('#db-feed');
     this.summaryEl = this.el.querySelector('#db-summary');
+    this.staminaEl = this.el.querySelector('#db-stamina');
+    this.aBtn = this.el.querySelector('[data-db-act="a"]');
+    this.dBtn = this.el.querySelector('[data-db-act="d"]');
+    this._buttonMode = '';
+    this._staminaShown = -1;
     this.el.querySelector('[data-db-close]')?.addEventListener('click', () => this.close());
     this.summaryEl.addEventListener('click', (e) => {
       if (e.target.closest('[data-db-again]')) this.restart();
@@ -274,24 +285,31 @@ export class DerbyMini extends MiniBase {
       btn.addEventListener('contextmenu', (e) => e.preventDefault());
     });
     this.el.querySelectorAll('[data-db-act]').forEach((btn) => {
+      const act = btn.dataset.dbAct;
+      const release = () => {
+        btn.classList.remove('held');
+        if (act === 'sprint') this.touchSprint = false;
+      };
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
+        try { btn.setPointerCapture(e.pointerId); } catch {}
         btn.classList.add('held');
-        if (btn.dataset.dbAct === 'kick') this.tryKick();
-        else if (btn.dataset.dbAct === 'pass') this.tryPass();
-        else this.trySlide();
+        if (act === 'sprint') this.touchSprint = true;
+        else if (act === 'pass') this.tryPass();
+        else if (act === 'd') this.tryD();
+        else if (act === 'a') this.tryA();
       });
-      const release = () => btn.classList.remove('held');
       btn.addEventListener('pointerup', release);
       btn.addEventListener('pointercancel', release);
       btn.addEventListener('pointerleave', release);
+      btn.addEventListener('lostpointercapture', release);
       btn.addEventListener('contextmenu', (e) => e.preventDefault());
     });
   }
 
   setupMatch() {
     this.scores = [0, 0];
-    this.stats = { shots: 0, passes: 0, hardTackles: 0, saves: 0 };
+    this.stats = { shots: 0, passes: 0, lobs: 0, hardTackles: 0, standingTackles: 0, knockOns: 0, saves: 0 };
     this.elapsed = 0;
     this.conceded = 0;
     this.phase = 'play';
@@ -301,6 +319,8 @@ export class DerbyMini extends MiniBase {
     this.shake = 0;
     this.keys.clear();
     this.touchDir = { up: false, down: false, left: false, right: false };
+    this.touchSprint = false;
+    this.sprintRest = false;
     this.el.classList.remove('done');
     this.flashEl.classList.remove('show');
     this.summaryEl.hidden = true;
@@ -322,6 +342,9 @@ export class DerbyMini extends MiniBase {
     this.ball.vz = 0;
     this.ball.pickupLock = 0;
     this.ball.lastKicker = null;
+    this.ball.h = 0;
+    this.ball.loftT = 0;
+    this.ball.loftDur = 0;
     for (const p of this.players) {
       p.x = p.homeX;
       p.z = p.homeZ;
@@ -333,6 +356,9 @@ export class DerbyMini extends MiniBase {
       p.kickCd = 0;
       p.aiTimer = 0;
       p.kickAnim = 0;
+      p.defendCd = 0;
+      p.defendAnim = 0;
+      p.stamina = 100;
       p.yaw = p.team === 0 ? Math.PI / 2 : -Math.PI / 2;
     }
     const kicker = this.players.find((p) => p.team === kickTeam && p.role === 'fwd');
@@ -343,38 +369,68 @@ export class DerbyMini extends MiniBase {
     const b = this.ball;
     b.x = kicker.x + Math.sin(kicker.yaw) * 0.43;
     b.z = kicker.z + Math.cos(kicker.yaw) * 0.43;
-    this.pickActive();
+    this.pickActive(true);
     this.animatePlayers(0);
     this.placeBall();
   }
 
   readInput() {
     const k = this.keys;
-    let ix = (k.has('KeyD') || k.has('ArrowRight') || this.touchDir.right ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') || this.touchDir.left ? 1 : 0);
-    let iz = (k.has('KeyW') || k.has('ArrowUp') || this.touchDir.up ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') || this.touchDir.down ? 1 : 0);
+    let ix = (k.has('ArrowRight') || this.touchDir.right ? 1 : 0) - (k.has('ArrowLeft') || this.touchDir.left ? 1 : 0);
+    let iz = (k.has('ArrowUp') || this.touchDir.up ? 1 : 0) - (k.has('ArrowDown') || this.touchDir.down ? 1 : 0);
     const l = Math.hypot(ix, iz);
     if (l > 1) { ix /= l; iz /= l; }
     if (this.portrait) return { ix, iz, wx: iz, wz: ix };
     return { ix, iz, wx: ix, wz: -iz };
   }
 
-  pickActive() {
+  readSprint() {
+    return this.keys.has('KeyW') || this.touchSprint;
+  }
+
+  nearestGoryToBall() {
+    const b = this.ball;
+    let pick = null, bd = 1e9;
+    for (const p of this.players) {
+      if (p.team !== 0 || p.down > 0) continue;
+      let d = Math.hypot(p.x - b.x, p.z - b.z);
+      if (p.isGK && !(b.x < -6.8 && Math.abs(b.z) < 2.7 && d < 1.6)) d += 2.2;
+      if (d < bd) { bd = d; pick = p; }
+    }
+    return pick || this.players[this.activeIdx];
+  }
+
+  pickActive(force = false) {
     const current = this.players[this.activeIdx];
     if (current && current.team === 0 && current.slide && !current.down) return;
     const b = this.ball;
-    let pick = null;
-    if (b.owner && b.owner.team === 0 && !b.owner.down) pick = b.owner;
-    else {
-      let bd = 1e9;
-      for (const p of this.players) {
-        if (p.team !== 0 || p.down > 0) continue;
-        let d = Math.hypot(p.x - b.x, p.z - b.z);
-        if (p.isGK && !(b.x < -6.8 && Math.abs(b.z) < 2.7 && d < 1.6)) d += 2.2;
-        if (d < bd) { bd = d; pick = p; }
-      }
+    if (b.owner && b.owner.team === 0 && !b.owner.down) {
+      this.activeIdx = b.owner.idx;
+      return;
     }
-    if (!pick) pick = this.players.find((p) => p.team === 0 && p.down <= 0) || current;
+    // FIFA-style control: after a shot, pass or defensive stand we keep our player.
+    // The game switches only when the ball changes hands, the player is down, or S was pressed.
+    if (!force && current && current.team === 0 && current.down <= 0) return;
+    const pick = this.nearestGoryToBall();
     if (pick && pick.team === 0) this.activeIdx = pick.idx;
+  }
+
+  switchPlayer() {
+    if (this.phase !== 'play' || this.freeze > 0 || this.celebration > 0) return;
+    const current = this.players[this.activeIdx];
+    if (current && (current.slide || current.down > 0)) return;
+    const b = this.ball;
+    const cands = this.players
+      .filter((p) => p.team === 0 && p !== current && p.down <= 0)
+      .sort((a, c) => {
+        const da = Math.hypot(a.x - b.x, a.z - b.z) + (a.isGK ? 2.2 : 0);
+        const dc = Math.hypot(c.x - b.x, c.z - b.z) + (c.isGK ? 2.2 : 0);
+        return da - dc;
+      });
+    if (!cands.length) return;
+    this.activeIdx = cands[0].idx;
+    this.game.audio.sfx('tick');
+    this.setFeed(`Смена игрока: под контролем ${cands[0].name}.`);
   }
 
   steer(p, tx, tz, speed, dt) {
@@ -407,9 +463,10 @@ export class DerbyMini extends MiniBase {
     return best ? { p: best, d: bd } : null;
   }
 
-  bestPassTarget(p, forwardOnly = false) {
+  bestPassTarget(p, forwardOnly = false, input = null) {
     let best = null, bs = -1e9;
     const dir = p.team === 0 ? 1 : -1;
+    const aim = input && Math.hypot(input.wx, input.wz) > 0.2 ? input : null;
     for (const q of this.players) {
       if (q.team !== p.team || q === p || q.down > 0) continue;
       const dx = q.x - p.x, dz = q.z - p.z;
@@ -418,8 +475,29 @@ export class DerbyMini extends MiniBase {
       const forward = dx * dir;
       if (forwardOnly && forward < -0.3) continue;
       let score = forward * 0.85 - Math.abs(dz) * 0.24 - d * 0.06;
+      if (aim) {
+        const dot = (dx / d) * aim.wx + (dz / d) * aim.wz;
+        score += dot * 4.2;
+      }
       if (q.isGK) score -= 3.5;
       if (q.role === 'fwd') score += 0.8;
+      if (score > bs) { bs = score; best = q; }
+    }
+    return best;
+  }
+
+  bestLoftTarget(p, input) {
+    const aim = input && Math.hypot(input.wx, input.wz) > 0.2 ? input : null;
+    let best = null, bs = -1e9;
+    for (const q of this.players) {
+      if (q.team !== 0 || q === p || q.down > 0) continue;
+      const dx = q.x - p.x, dz = q.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 2.2 || d > 12.5) continue;
+      let score = dx * 0.55 - Math.abs(dz) * 0.18 - d * 0.035;
+      if (aim) score += ((dx / d) * aim.wx + (dz / d) * aim.wz) * 3.4;
+      if (q.isGK) score -= 4.5;
+      if (q.role === 'fwd') score += 0.7;
       if (score > bs) { bs = score; best = q; }
     }
     return best;
@@ -518,8 +596,25 @@ export class DerbyMini extends MiniBase {
     b.vz = (dz / len) * power;
     b.pickupLock = pickLock;
     b.lastKicker = p;
+    b.h = 0;
+    b.loftT = 0;
+    b.loftDur = 0;
     p.kickAnim = 0.22;
     this.game.audio.sfx('kick');
+  }
+
+  loftBall(p, tx, tz) {
+    if (this.ball.owner !== p) return;
+    const dx = tx - p.x, dz = tz - p.z;
+    const d = Math.max(3, Math.hypot(dx, dz));
+    const dur = clamp(d / 6.8, 0.55, 1.55);
+    const power = clamp((d * 0.52) / (1 - Math.exp(-0.52 * dur)), 5.5, 12.5);
+    this.kickBall(p, tx, tz, power, 0.05, false);
+    const b = this.ball;
+    b.loftT = 0.0001;
+    b.loftDur = dur;
+    b.loftH = clamp(0.55 + d * 0.06, 0.75, 1.5);
+    p.kickCd = 0.32;
   }
 
   passTo(p, mate) {
@@ -555,21 +650,134 @@ export class DerbyMini extends MiniBase {
     if (this.phase !== 'play' || this.freeze > 0 || this.celebration > 0) return;
     const p = this.players[this.activeIdx];
     if (!p || p.team !== 0 || p.down > 0 || p.slide) return;
-    if (this.ball.owner !== p) return;
-    const mate = this.bestPassTarget(p, false);
+    if (this.ball.owner !== p) {
+      this.switchPlayer();
+      return;
+    }
+    const input = this.readInput();
+    const mate = this.bestPassTarget(p, false, input);
     if (mate) this.passTo(p, mate);
     else {
-      this.kickBall(p, 10, clamp((Math.random() - 0.5) * 2, -1.5, 1.5), 9.5, 0.25, false);
+      const hasDir = Math.hypot(input?.wx || 0, input?.wz || 0) > 0.2;
+      const dx = hasDir ? input.wx : 1;
+      const dz = hasDir ? input.wz : 0;
+      this.kickBall(p, p.x + dx * 8, p.z + dz * 8, 9.5, 0.25, false);
       p.kickCd = 0.2;
       this.setFeed(`${p.name} выбивает мяч вперёд!`);
     }
+  }
+
+  // D: shot with the ball, standing tackle without it (FIFA 98 scheme)
+  tryD() {
+    if (this.phase !== 'play' || this.freeze > 0 || this.celebration > 0) return;
+    const p = this.players[this.activeIdx];
+    if (!p || p.team !== 0 || p.down > 0 || p.slide) return;
+    if (this.ball.owner === p) this.tryKick();
+    else this.tryStandTackle(p);
+  }
+
+  tryStandTackle(p) {
+    if (p.defendCd > 0) return;
+    const b = this.ball;
+    const inp = this.readInput();
+    let dx = inp.wx, dz = inp.wz;
+    if (Math.hypot(dx, dz) < 0.2) { dx = b.x - p.x; dz = b.z - p.z; }
+    const l = Math.hypot(dx, dz) || 1;
+    dx /= l;
+    dz /= l;
+    p.x = clamp(p.x + dx * 0.38, -9.45, 9.45);
+    p.z = clamp(p.z + dz * 0.38, -3.52, 3.52);
+    p.yaw = Math.atan2(dx, dz);
+    p.defendAnim = 0.18;
+    p.defendCd = 0.46;
+    const owner = b.owner;
+    if (owner && owner.team === 1) {
+      const dist = Math.hypot(owner.x - p.x, owner.z - p.z);
+      if (dist < 1.05) {
+        b.owner = null;
+        b.vx = dx * 4.8 + (Math.random() - 0.5) * 0.8;
+        b.vz = dz * 3.2 + (Math.random() < 0.5 ? -1 : 1) * 0.7;
+        b.pickupLock = 0.28;
+        owner.down = Math.max(owner.down, 0.26);
+        owner.vx = 0;
+        owner.vz = 0;
+        this.stats.standingTackles++;
+        this.spawnDust(owner.x, owner.z, 4, '#d9caa6');
+        this.shake = 0.12;
+        this.game.audio.sfx('kickHit');
+        this.setFeed('Отбор мяча! Чисто и без подката.');
+        return;
+      }
+    } else if (!owner && b.h < 0.3) {
+      const dist = Math.hypot(b.x - p.x, b.z - p.z);
+      if (dist < 0.95) {
+        b.vx = dx * 4.2;
+        b.vz = dz * 3.6;
+        b.pickupLock = 0.1;
+        this.spawnDust(b.x, b.z, 2, '#d9caa6');
+        this.game.audio.sfx('kickHit');
+        this.setFeed('Мяч под контроль — бежим за ним!');
+        return;
+      }
+    }
+    this.setFeed(`${p.name} пошёл в отбор — мимо!`);
+  }
+
+  // A: lofted pass with the ball, hard slide tackle without it (FIFA 98 scheme)
+  tryA() {
+    if (this.phase !== 'play' || this.freeze > 0 || this.celebration > 0) return;
+    const p = this.players[this.activeIdx];
+    if (!p || p.team !== 0 || p.down > 0 || p.slide) return;
+    if (this.ball.owner === p) this.tryLob(p);
+    else this.trySlide();
+  }
+
+  tryLob(p) {
+    if (this.ball.owner !== p) return;
+    const aim = this.readInput();
+    const mate = this.bestLoftTarget(p, aim);
+    let tx, tz;
+    if (mate) {
+      tx = mate.x + mate.vx * 0.32;
+      tz = mate.z + mate.vz * 0.32;
+    } else if (p.x > 4.2) {
+      tx = 8.7;
+      tz = clamp(-Math.sign(p.z || 1) * 1.25, -1.3, 1.3);
+    } else {
+      const hasDir = Math.hypot(aim?.wx || 0, aim?.wz || 0) > 0.2;
+      const dx = hasDir ? aim.wx : 1;
+      const dz = hasDir ? aim.wz : 0;
+      const l = Math.hypot(dx, dz) || 1;
+      tx = clamp(p.x + (dx / l) * 7, -9.2, 9.2);
+      tz = clamp(p.z + (dz / l) * 7, -3.2, 3.2);
+    }
+    this.loftBall(p, tx, tz);
+    this.stats.lobs++;
+    this.setFeed(`Навес: ${p.name} → ${mate ? mate.name : 'в штрафную'}!`);
+  }
+
+  // Q: push the ball into space and run onto it (classic knock-on)
+  tryQ() {
+    if (this.phase !== 'play' || this.freeze > 0 || this.celebration > 0) return;
+    const p = this.players[this.activeIdx];
+    if (!p || p.team !== 0 || p.down > 0 || p.slide) return;
+    if (this.ball.owner !== p) return;
+    const inp = this.readInput();
+    let dx = inp.wx, dz = inp.wz;
+    if (Math.hypot(dx, dz) < 0.2) { dx = Math.sin(p.yaw); dz = Math.cos(p.yaw); }
+    const l = Math.hypot(dx, dz) || 1;
+    this.kickBall(p, p.x + (dx / l) * 6, p.z + (dz / l) * 6, 6.2, 0.1, false);
+    p.kickCd = 0.1;
+    this.stats.knockOns++;
+    this.setFeed(`${p.name} прокинул мяч вперёд — догоняй!`);
   }
 
   trySlide() {
     if (this.phase !== 'play' || this.freeze > 0 || this.celebration > 0) return;
     const p = this.players[this.activeIdx];
     if (!p || p.team !== 0 || p.down > 0 || p.slide || p.tackleCd > 0) return;
-    let dx = this.lastInput.wx, dz = this.lastInput.wz;
+    const inp = this.readInput();
+    let dx = inp.wx, dz = inp.wz;
     if (Math.hypot(dx, dz) < 0.2) { dx = this.ball.x - p.x; dz = this.ball.z - p.z; }
     if (Math.hypot(dx, dz) < 0.05) { dx = 1; dz = 0; }
     this.startSlide(p, dx, dz);
@@ -608,6 +816,7 @@ export class DerbyMini extends MiniBase {
     const s = p.slide;
     if (!s || s.hit) return;
     const b = this.ball;
+    if (b.h > 0.45) return;
     const owner = b.owner;
     if (Math.hypot(b.x - p.x, b.z - p.z) > 1.0 && (!owner || Math.hypot(owner.x - p.x, owner.z - p.z) > 0.82)) return;
     if (owner && owner.team === p.team) return;
@@ -689,6 +898,7 @@ export class DerbyMini extends MiniBase {
   tryPickup() {
     const b = this.ball;
     if (b.pickupLock > 0 || b.owner) return;
+    if (b.h > 0.42) return;
     let best = null, bd = 1e9;
     for (const p of this.players) {
       if (p.down > 0 || p.slide) continue;
@@ -700,14 +910,21 @@ export class DerbyMini extends MiniBase {
     b.owner = best;
     b.vx = 0;
     b.vz = 0;
+    b.h = 0;
+    b.loftT = 0;
+    b.loftDur = 0;
     best.kickCd = Math.max(best.kickCd, 0.12);
     if (best.isGK) best.aiTimer = 0.55;
+    if (best.team === 1) this.pickActive(true);
   }
 
   updateBall(dt) {
     const b = this.ball;
     if (b.owner) {
       const o = b.owner;
+      b.h = 0;
+      b.loftT = 0;
+      b.loftDur = 0;
       b.x = clamp(o.x + Math.sin(o.yaw) * 0.43, -9.75, 9.75);
       b.z = clamp(o.z + Math.cos(o.yaw) * 0.43, -3.82, 3.82);
       b.vx = o.vx;
@@ -716,6 +933,11 @@ export class DerbyMini extends MiniBase {
       return;
     }
     b.pickupLock = Math.max(0, b.pickupLock - dt);
+    if (b.loftDur > 0) {
+      b.loftT = Math.min(b.loftDur, b.loftT + dt);
+      b.h = Math.sin(Math.PI * (b.loftT / b.loftDur)) * b.loftH;
+      if (b.loftT >= b.loftDur) { b.h = 0; b.loftDur = 0; b.loftT = 0; }
+    }
     b.x += b.vx * dt;
     b.z += b.vz * dt;
     const decay = Math.exp(-0.52 * dt);
@@ -741,7 +963,11 @@ export class DerbyMini extends MiniBase {
 
   placeBall() {
     const b = this.ball;
-    this.ballGroup.position.set(DERBY.centerX + b.x, 0.2, DERBY.centerZ + b.z);
+    const h = b.h || 0;
+    this.ballGroup.position.set(DERBY.centerX + b.x, 0.2 + h * 0.62, DERBY.centerZ + b.z);
+    this.ballGroup.scale.setScalar(1 + h * 0.28);
+    this.ballShadow.position.y = -0.15 - h * 0.62;
+    this.ballShadow.scale.setScalar(1 / (1 + h * 0.55));
     this.ballGroup.rotation.y = this.elapsed * 2.5;
   }
 
@@ -755,6 +981,9 @@ export class DerbyMini extends MiniBase {
     b.vx = 0;
     b.vz = 0;
     b.owner = null;
+    b.h = 0;
+    b.loftT = 0;
+    b.loftDur = 0;
     b.x = team === 0 ? Math.max(b.x, 10.35) : Math.min(b.x, -10.35);
     this.updateHud();
     this.game.audio.sfx('goal');
@@ -835,7 +1064,7 @@ export class DerbyMini extends MiniBase {
         p.rig.position.y = -0.02;
       } else {
         p.rig.rotation.z = 0;
-        p.rig.rotation.x = 0;
+        p.rig.rotation.x = p.defendAnim > 0 ? 0.22 : 0;
         p.rig.position.y = 0;
       }
       p.group.rotation.y = p.yaw;
@@ -853,6 +1082,27 @@ export class DerbyMini extends MiniBase {
     const t = Math.max(0, Math.floor(this.elapsed));
     const text = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
     if (this.clockEl.textContent !== text) this.clockEl.textContent = text;
+    const active = this.players[this.activeIdx];
+    const st = Math.round(active?.stamina ?? 100);
+    if (st !== this._staminaShown) {
+      this._staminaShown = st;
+      if (this.staminaEl) {
+        this.staminaEl.style.width = `${st}%`;
+        this.staminaEl.parentElement.classList.toggle('low', st < 20);
+      }
+    }
+    const mode = this.ball.owner && this.ball.owner.team === 0 ? 'gory' : 'other';
+    if (mode !== this._buttonMode) {
+      this._buttonMode = mode;
+      if (this.aBtn) {
+        this.aBtn.textContent = mode === 'gory' ? 'НАВЕС' : 'ПОДКАТ';
+        this.aBtn.classList.toggle('db-lob', mode === 'gory');
+      }
+      if (this.dBtn) {
+        this.dBtn.textContent = mode === 'gory' ? 'УДАР' : 'ОТБОР';
+        this.dBtn.classList.toggle('db-tackle-mode', mode !== 'gory');
+      }
+    }
   }
 
   update(dt) {
@@ -868,6 +1118,8 @@ export class DerbyMini extends MiniBase {
       if (p.tackleCd > 0) p.tackleCd = Math.max(0, p.tackleCd - dt);
       if (p.kickCd > 0) p.kickCd = Math.max(0, p.kickCd - dt);
       if (p.kickAnim > 0) p.kickAnim = Math.max(0, p.kickAnim - dt);
+      if (p.defendCd > 0) p.defendCd = Math.max(0, p.defendCd - dt);
+      if (p.defendAnim > 0) p.defendAnim = Math.max(0, p.defendAnim - dt);
     }
     if (this.celebration > 0) {
       this.celebration -= dt;
@@ -892,12 +1144,17 @@ export class DerbyMini extends MiniBase {
     this.pickActive();
     const active = this.players[this.activeIdx];
     // human-controlled player
+    let sprinting = false;
     if (active && active.team === 0) {
       if (active.down > 0 || active.slide) { active.vx = 0; active.vz = 0; }
       else {
         const l = Math.hypot(this.lastInput.wx, this.lastInput.wz);
         if (l > 0.01) {
-          const speed = this.ball.owner === active ? 3.65 : 4.05;
+          let speed = this.ball.owner === active ? 3.65 : 4.05;
+          if (this.readSprint() && active.stamina > (this.sprintRest ? 16 : 0.5)) {
+            sprinting = true;
+            speed *= 1.26;
+          }
           active.vx = (this.lastInput.wx / Math.max(1, l)) * speed;
           active.vz = (this.lastInput.wz / Math.max(1, l)) * speed;
           active.yaw = Math.atan2(active.vx, active.vz);
@@ -905,6 +1162,13 @@ export class DerbyMini extends MiniBase {
           active.vx = 0;
           active.vz = 0;
         }
+      }
+      if (sprinting) {
+        active.stamina = Math.max(0, active.stamina - 20 * dt);
+        if (active.stamina <= 0.5) this.sprintRest = true;
+      } else {
+        active.stamina = Math.min(100, active.stamina + 12 * dt);
+        if (this.sprintRest && active.stamina >= 16) this.sprintRest = false;
       }
     }
     // AI for everyone else
@@ -944,6 +1208,9 @@ export class DerbyMini extends MiniBase {
     this.finished = true;
     this.won = win;
     this.el.classList.add('done');
+    this.keys.clear();
+    this.touchDir = { up: false, down: false, left: false, right: false };
+    this.touchSprint = false;
     for (const p of this.players) p.ring.visible = false;
     const p = this.progress.derby;
     const first = win && !p.done;
@@ -993,22 +1260,22 @@ export class DerbyMini extends MiniBase {
       }
       return;
     }
-    if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW'].includes(e.code)) {
       e.preventDefault();
       this.keys.add(e.code);
       return;
     }
-    if (e.repeat) return;
-    if (e.code === 'Space') {
+    if (['KeyA', 'KeyS', 'KeyD', 'KeyQ'].includes(e.code)) {
       e.preventDefault();
-      this.tryKick();
-    } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') {
-      e.preventDefault();
-      this.tryPass();
-    } else if (e.code === 'KeyF' || e.code === 'KeyX') {
-      e.preventDefault();
-      this.trySlide();
+      if (e.repeat) return;
+      if (e.code === 'KeyA') this.tryA();
+      else if (e.code === 'KeyS') this.tryPass();
+      else if (e.code === 'KeyD') this.tryD();
+      else this.tryQ();
+      return;
     }
+    if (e.repeat) return;
+    if (e.code === 'Space') e.preventDefault();
   }
 
   onKeyUp(e) {

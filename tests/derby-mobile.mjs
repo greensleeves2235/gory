@@ -25,7 +25,7 @@ await sleep(450);
 await page.screenshot({ path: 'shots/derby-mobile-start.png' });
 console.log('layout:', await page.evaluate(() => {
   const r = (sel) => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), text: e.innerText.replace(/\n/g, ' | ').slice(0, 110) }; };
-  return { vw: innerWidth, vh: innerHeight, scrollW: document.documentElement.scrollWidth, top: r('.db-top'), sub: r('.db-sub'), feed: r('.db-feed'), close: r('.db-close'), dpad: r('.db-dpad'), pass: r('[data-db-act="pass"]'), slide: r('[data-db-act="slide"]'), kick: r('[data-db-act="kick"]'), helpDisplay: getComputedStyle(document.querySelector('.db-help')).display, touchDisplay: getComputedStyle(document.querySelector('.db-touch')).display, fov: +game.camera.fov.toFixed(1), camY: +game.camera.position.y.toFixed(1), portrait: game.mini.portrait };
+  return { vw: innerWidth, vh: innerHeight, scrollW: document.documentElement.scrollWidth, top: r('.db-top'), sub: r('.db-sub'), feed: r('.db-feed'), close: r('.db-close'), dpad: r('.db-dpad'), pass: r('[data-db-act="pass"]'), sprint: r('[data-db-act="sprint"]'), a: r('[data-db-act="a"]'), d: r('[data-db-act="d"]'), helpDisplay: getComputedStyle(document.querySelector('.db-help')).display, touchDisplay: getComputedStyle(document.querySelector('.db-touch')).display, fov: +game.camera.fov.toFixed(1), camY: +game.camera.position.y.toFixed(1), portrait: game.mini.portrait };
 }));
 await page.waitForFunction(() => game.mini?.freeze <= 0, null, { timeout: 3000 });
 const before = await page.evaluate(() => ({ x: game.mini.players[game.mini.activeIdx].x, z: game.mini.players[game.mini.activeIdx].z, name: game.mini.players[game.mini.activeIdx].name }));
@@ -35,11 +35,34 @@ await sleep(240);
 await rightBtn.dispatchEvent('pointerup', { pointerId: 51, pointerType: 'touch', button: 0, bubbles: true });
 const after = await page.evaluate(() => ({ x: game.mini.players[game.mini.activeIdx].x, z: game.mini.players[game.mini.activeIdx].z, name: game.mini.players[game.mini.activeIdx].name }));
 console.log('touch move:', before, after);
+// hold the on-screen БЕГ button together with a direction: sprint speed and stamina drain
+await page.evaluate(() => {
+  const m = game.mini;
+  m.celebration = 0; m.freeze = 0; m.scores = [0, 0]; m.sprintRest = false;
+  for (const p of m.players) { p.down = 0; p.slide = null; p.vx = 0; p.vz = 0; p.tackleCd = 6; p.kickCd = 0; p.aiTimer = 0; p.defendCd = 0; p.stamina = 100; }
+  const v = m.players.find((p) => p.name === 'Вантей');
+  v.x = -2; v.z = 0; v.yaw = Math.PI / 2;
+  for (const p of m.players) {
+    if (p.team === 1) { p.down = 8; p.x = 7.5; p.z = p.z >= 0 ? 3.0 : -3.0; }
+    if (p.team === 0 && p !== v) { p.down = 8; p.x = -7.5; p.z = p.z >= 0 ? 2.6 : -2.6; }
+  }
+  m.ball.owner = v; m.ball.vx = 0; m.ball.vz = 0; m.ball.x = v.x + 0.43; m.ball.z = v.z; m.ball.pickupLock = 0; m.ball.h = 0; m.ball.loftDur = 0;
+  m.activeIdx = v.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
+});
+await sleep(60);
+await page.locator('[data-db-dir="right"]').dispatchEvent('pointerdown', { pointerId: 54, pointerType: 'touch', button: 0, bubbles: true });
+await page.locator('[data-db-act="sprint"]').dispatchEvent('pointerdown', { pointerId: 55, pointerType: 'touch', button: 0, bubbles: true });
+await sleep(170);
+const mobileSprint = await page.evaluate(() => { const m = game.mini, p = m.players[m.activeIdx]; return { speed: +Math.hypot(p.vx, p.vz).toFixed(2), stamina: +p.stamina.toFixed(1), touchSprint: m.touchSprint }; });
+await page.locator('[data-db-act="sprint"]').dispatchEvent('pointerup', { pointerId: 55, pointerType: 'touch', button: 0, bubbles: true });
+await page.locator('[data-db-dir="right"]').dispatchEvent('pointerup', { pointerId: 54, pointerType: 'touch', button: 0, bubbles: true });
+await sleep(50);
+console.log('touch sprint:', mobileSprint, 'released:', await page.evaluate(() => game.mini.touchSprint));
 // mobile shot via the on-screen УДАР button
 await page.evaluate(() => {
   const m = game.mini;
   m.celebration = 0; m.freeze = 0; m.scores = [0, 0]; m.elapsed = 0; m.updateHud();
-  for (const p of m.players) { p.down = 0; p.slide = null; p.vx = 0; p.vz = 0; p.tackleCd = 6; p.kickCd = 0; p.aiTimer = 0; }
+  for (const p of m.players) { p.down = 0; p.slide = null; p.vx = 0; p.vz = 0; p.tackleCd = 6; p.kickCd = 0; p.aiTimer = 0; p.defendCd = 0; }
   const v = m.players.find((p) => p.name === 'Вантей');
   v.x = 8.2; v.z = 0.4; v.yaw = Math.PI / 2;
   for (const p of m.players) {
@@ -47,12 +70,13 @@ await page.evaluate(() => {
     if (p.team === 1) { p.down = 6; p.x = p.isGK ? 9.1 : 4.4; p.z = p.isGK ? 1.55 : (p.z >= 0 ? 3.0 : -3.0); }
     else { p.x = -7.5; p.z = p.z >= 0 ? 2.5 : -2.5; }
   }
-  m.ball.owner = v; m.ball.vx = 0; m.ball.vz = 0; m.ball.x = v.x + 0.43; m.ball.z = v.z; m.ball.pickupLock = 0;
+  m.ball.owner = v; m.ball.vx = 0; m.ball.vz = 0; m.ball.x = v.x + 0.43; m.ball.z = v.z; m.ball.pickupLock = 0; m.ball.h = 0; m.ball.loftDur = 0; m.ball.loftT = 0;
   m.activeIdx = v.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
 });
 await sleep(80);
-await page.locator('[data-db-act="kick"]').dispatchEvent('pointerdown', { pointerId: 52, pointerType: 'touch', button: 0, bubbles: true });
-await page.locator('[data-db-act="kick"]').dispatchEvent('pointerup', { pointerId: 52, pointerType: 'touch', button: 0, bubbles: true });
+console.log('context button while Gory has the ball:', await page.evaluate(() => document.querySelector('[data-db-act="d"]').innerText));
+await page.locator('[data-db-act="d"]').dispatchEvent('pointerdown', { pointerId: 52, pointerType: 'touch', button: 0, bubbles: true });
+await page.locator('[data-db-act="d"]').dispatchEvent('pointerup', { pointerId: 52, pointerType: 'touch', button: 0, bubbles: true });
 await page.waitForFunction(() => game.mini?.scores?.[0] === 1 && game.mini.celebration > 0, null, { timeout: 2500 });
 await sleep(180);
 await page.screenshot({ path: 'shots/derby-mobile-goal.png' });
@@ -74,8 +98,9 @@ await page.evaluate(() => {
   m.activeIdx = gory.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
 });
 await sleep(70);
-await page.locator('[data-db-act="slide"]').dispatchEvent('pointerdown', { pointerId: 53, pointerType: 'touch', button: 0, bubbles: true });
-await page.locator('[data-db-act="slide"]').dispatchEvent('pointerup', { pointerId: 53, pointerType: 'touch', button: 0, bubbles: true });
+console.log('context buttons while Baburino has the ball:', await page.evaluate(() => [document.querySelector('[data-db-act="a"]').innerText, document.querySelector('[data-db-act="d"]').innerText]));
+await page.locator('[data-db-act="a"]').dispatchEvent('pointerdown', { pointerId: 53, pointerType: 'touch', button: 0, bubbles: true });
+await page.locator('[data-db-act="a"]').dispatchEvent('pointerup', { pointerId: 53, pointerType: 'touch', button: 0, bubbles: true });
 await page.waitForFunction(() => game.mini?.stats?.hardTackles >= 1, null, { timeout: 2000 });
 await sleep(100);
 await page.screenshot({ path: 'shots/derby-mobile-tackle.png' });

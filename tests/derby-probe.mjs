@@ -45,7 +45,7 @@ await page.evaluate(() => {
 });
 await page.waitForTimeout(180);
 console.log('before shoot:', await page.evaluate(() => { const m = game.mini; return { active: m.players[m.activeIdx].name, owner: m.ball.owner?.name, freeze: m.freeze, celebration: m.celebration }; }));
-await page.keyboard.press('Space');
+await page.keyboard.press('KeyD');
 await page.waitForTimeout(500);
 await page.screenshot({ path: 'shots/derby-goal.png' });
 console.log('after shoot:', await page.evaluate(() => { const m = game.mini; return { scores: m.scores, celebration: +m.celebration.toFixed(2), owner: m.ball.owner?.name || null, ball: [+m.ball.x.toFixed(2), +m.ball.z.toFixed(2)], flash: document.getElementById('db-flash').textContent, feed: document.getElementById('db-feed').textContent, shots: m.stats.shots, sg: document.getElementById('db-sg').textContent }; }));
@@ -65,7 +65,7 @@ await page.evaluate(() => {
 });
 await page.waitForTimeout(150);
 console.log('before slide:', await page.evaluate(() => { const m = game.mini; return { active: m.players[m.activeIdx].name, owner: m.ball.owner?.name, activeTackleCd: m.players[m.activeIdx].tackleCd }; }));
-await page.keyboard.press('KeyF');
+await page.keyboard.press('KeyA');
 await page.waitForTimeout(320);
 await page.screenshot({ path: 'shots/derby-tackle.png' });
 console.log('after slide:', await page.evaluate(() => { const m = game.mini; const bab = m.players.find((q) => q.team === 1 && q.role === 'mid'); return { hardTackles: m.stats.hardTackles, babDown: +bab.down.toFixed(2), owner: m.ball.owner?.name || null, ball: [+m.ball.x.toFixed(2), +m.ball.z.toFixed(2)], flash: document.getElementById('db-flash').textContent, feed: document.getElementById('db-feed').textContent, gorySlide: !!m.players.find((q) => q.team === 0 && q.role === 'def').slide }; }));

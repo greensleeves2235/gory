@@ -46,38 +46,112 @@ await page.waitForFunction(() => game.mini?.name === 'derby', null, { timeout: 4
 await sleep(420);
 await page.screenshot({ path: 'shots/derby-start.png' });
 s = await page.evaluate(() => { const m = game.mini; return { phase: m.phase, scores: m.scores, names: m.players.map((p) => p.name), teams: m.players.map((p) => p.team), active: m.players[m.activeIdx].name, owner: m.ball.owner?.name || null, freeze: m.freeze, charsHidden: game.characters.every((c) => !c.root.visible), top: document.querySelector('.db-top').innerText.replace(/\n/g, ' | '), flash: document.getElementById('db-flash').textContent, feed: document.getElementById('db-feed').textContent, camY: +game.camera.position.y.toFixed(2), dbgt: document.querySelector('.db-help').textContent }; });
-check('top-down 4×4 match starts: Gory (Вантей, Юрец, Тоха, Колян) vs Baburino (Кузя, Дёма, Прохор, Семён), 0:0, first to five', s.phase === 'play' && s.scores.join(',') === '0,0' && s.names.slice(0, 4).join(',') === 'Колян,Тоха,Юрец,Вантей' && s.names.slice(4).join(',') === 'Семён,Прохор,Дёма,Кузя' && s.teams.slice(0, 4).every((t) => t === 0) && s.teams.slice(4).every((t) => t === 1) && s.active === 'Вантей' && s.owner === 'Вантей' && s.charsHidden && s.top.includes('ГОРЫ') && s.top.includes('БАБУРИНО') && s.top.includes('ДО 5 ГОЛОВ') && s.feed.includes('Дерби Луговой') && s.dbgt.includes('жёсткий подкат') && s.camY > 15, JSON.stringify(s));
+check('top-down 4×4 match starts: Gory (Вантей, Юрец, Тоха, Колян) vs Baburino (Кузя, Дёма, Прохор, Семён), 0:0, first to five', s.phase === 'play' && s.scores.join(',') === '0,0' && s.names.slice(0, 4).join(',') === 'Колян,Тоха,Юрец,Вантей' && s.names.slice(4).join(',') === 'Семён,Прохор,Дёма,Кузя' && s.teams.slice(0, 4).every((t) => t === 0) && s.teams.slice(4).every((t) => t === 1) && s.active === 'Вантей' && s.owner === 'Вантей' && s.charsHidden && s.top.includes('ГОРЫ') && s.top.includes('БАБУРИНО') && s.top.includes('ДО 5 ГОЛОВ') && s.feed.includes('Дерби Луговой') && s.dbgt.includes('← ↑ ↓ →') && s.dbgt.includes('W — ускорение') && s.dbgt.includes('S — пас / смена игрока') && s.dbgt.includes('D — удар / отбор') && s.dbgt.includes('A — навес / подкат') && s.camY > 10, JSON.stringify(s));
 
-// wait out the kickoff freeze, then test movement (D = screen right = +X in landscape)
+// wait out the kickoff freeze, then test movement (ArrowRight = screen right = +X in landscape)
 await page.waitForFunction(() => game.mini?.freeze <= 0, null, { timeout: 3000 });
 const beforeMove = await page.evaluate(() => ({ x: game.mini.players[game.mini.activeIdx].x, name: game.mini.players[game.mini.activeIdx].name }));
-await page.keyboard.down('KeyD');
+await page.keyboard.down('ArrowRight');
 await sleep(260);
-await page.keyboard.up('KeyD');
+await page.keyboard.up('ArrowRight');
 const afterMove = await page.evaluate(() => ({ x: game.mini.players[game.mini.activeIdx].x, name: game.mini.players[game.mini.activeIdx].name }));
-check('WASD movement works: holding D carries the active Gory player to the right', afterMove.x - beforeMove.x > 0.18 && afterMove.name === beforeMove.name, JSON.stringify({ beforeMove, afterMove }));
+check('стрелки: удержание → ведёт активного игрока Гор вправо', afterMove.x - beforeMove.x > 0.18 && afterMove.name === beforeMove.name, JSON.stringify({ beforeMove, afterMove }));
+
+// W is sprint only: alone it must not move the player; with an arrow it speeds him up and drains stamina
+await page.evaluate(() => {
+  const m = game.mini;
+  m.freeze = 0; m.celebration = 0; m.scores = [0, 0]; m.elapsed = 0; m.sprintRest = false;
+  for (const p of m.players) { p.down = 0; p.slide = null; p.vx = 0; p.vz = 0; p.tackleCd = 0; p.kickCd = 0; p.aiTimer = 0; p.defendCd = 0; p.stamina = 100; }
+  const v = m.players.find((p) => p.name === 'Вантей');
+  v.x = -2; v.z = 0; v.yaw = Math.PI / 2;
+  for (const p of m.players) {
+    if (p.team === 1) { p.down = 8; p.x = 7.5; p.z = p.z >= 0 ? 3.0 : -3.0; }
+    if (p.team === 0 && p !== v) { p.x = -7.5; p.z = p.z >= 0 ? 2.6 : -2.6; }
+  }
+  m.ball.owner = v; m.ball.vx = 0; m.ball.vz = 0; m.ball.x = v.x + 0.43; m.ball.z = v.z; m.ball.pickupLock = 0;
+  m.activeIdx = v.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
+});
+await sleep(60);
+const w0 = await page.evaluate(() => ({ x: game.mini.players[game.mini.activeIdx].x, stamina: game.mini.players[game.mini.activeIdx].stamina }));
+await page.keyboard.down('KeyW');
+await sleep(180);
+await page.keyboard.up('KeyW');
+const w1 = await page.evaluate(() => ({ x: game.mini.players[game.mini.activeIdx].x, stamina: game.mini.players[game.mini.activeIdx].stamina, active: game.mini.players[game.mini.activeIdx].name }));
+check('W — только ускорение: без стрелки футболист стоит на месте, запас сил не тратится', Math.abs(w1.x - w0.x) < 0.03 && w1.stamina > 99.5 && w1.active === 'Вантей', JSON.stringify({ w0, w1 }));
+await page.keyboard.down('ArrowRight');
+await page.keyboard.down('KeyW');
+await sleep(160);
+const sprinting = await page.evaluate(() => { const m = game.mini, p = m.players[m.activeIdx]; return { speed: +Math.hypot(p.vx, p.vz).toFixed(2), stamina: +p.stamina.toFixed(1), x: p.x }; });
+await page.keyboard.up('KeyW');
+await page.keyboard.up('ArrowRight');
+await sleep(50);
+check('W + стрелка — рывок: скорость с мячом выше обычной, запас сил расходуется', sprinting.speed > 4.3 && sprinting.stamina < 98 && sprinting.x > w1.x + 0.25, JSON.stringify({ w1, sprinting }));
 
 // set up a clean pass: Вантей with the ball, Юрец ahead, all Baburino players down for a moment
 await page.evaluate(() => {
   const m = game.mini;
-  m.freeze = 0; m.celebration = 0; m.scores = [0, 0]; m.elapsed = 0;
-  for (const p of m.players) { p.down = 0; p.slide = null; p.vx = 0; p.vz = 0; p.tackleCd = 0; p.kickCd = 0; p.aiTimer = 0; }
+  m.freeze = 0; m.celebration = 0; m.scores = [0, 0]; m.elapsed = 0; m.sprintRest = false; m.stats.passes = 0;
+  for (const p of m.players) { p.down = 0; p.slide = null; p.vx = 0; p.vz = 0; p.tackleCd = 0; p.kickCd = 0; p.aiTimer = 0; p.defendCd = 0; p.stamina = 100; }
   const v = m.players.find((p) => p.name === 'Вантей'), yu = m.players.find((p) => p.name === 'Юрец');
   v.x = 1.0; v.z = 0; v.yaw = Math.PI / 2; yu.x = 5.0; yu.z = 0.8; yu.vx = 0; yu.vz = 0;
   for (const p of m.players) {
     if (p.team === 1) { p.down = 6; p.x = 7.5; p.z = p.z >= 0 ? 3.0 : -3.0; }
     if (p.team === 0 && p !== v && p !== yu) { p.x = -7.5; p.z = p.z >= 0 ? 2.6 : -2.6; }
   }
-  m.ball.owner = v; m.ball.vx = 0; m.ball.vz = 0; m.ball.x = v.x + 0.43; m.ball.z = v.z; m.ball.pickupLock = 0;
+  m.ball.owner = v; m.ball.vx = 0; m.ball.vz = 0; m.ball.x = v.x + 0.43; m.ball.z = v.z; m.ball.pickupLock = 0; m.ball.h = 0; m.ball.loftDur = 0;
   m.activeIdx = v.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
 });
 await sleep(60);
-await page.keyboard.press('ShiftLeft');
+await page.keyboard.press('KeyS');
 await sleep(320);
 s = await page.evaluate(() => { const m = game.mini; return { passes: m.stats.passes, owner: m.ball.owner?.name || null, ballSpeed: +Math.hypot(m.ball.vx, m.ball.vz).toFixed(1), feed: document.getElementById('db-feed').textContent }; });
-check('Shift makes a pass from Вантей to a Gory teammate', s.passes === 1 && s.owner !== 'Вантей' && s.feed.includes('Пас: Вантей →'), JSON.stringify(s));
+check('S — пас понизу: Вантей отдаёт ближнему партнёру', s.passes === 1 && s.owner !== 'Вантей' && s.feed.includes('Пас: Вантей →'), JSON.stringify(s));
 
-// force a clean shooting situation: Вантей one-on-one with the keeper gone, press Space
+// with an arrow held, S passes exactly where the player is looking
+await page.evaluate(() => {
+  const m = game.mini;
+  m.freeze = 0; m.celebration = 0; m.elapsed = 0; m.stats.passes = 0; m.sprintRest = false;
+  for (const p of m.players) { p.down = 0; p.slide = null; p.vx = 0; p.vz = 0; p.tackleCd = 0; p.kickCd = 0; p.aiTimer = 0; p.defendCd = 0; p.stamina = 100; }
+  const v = m.players.find((p) => p.name === 'Вантей'), yu = m.players.find((p) => p.name === 'Юрец'), toh = m.players.find((p) => p.name === 'Тоха');
+  v.x = 1.0; v.z = 0; v.yaw = Math.PI / 2; yu.x = 5.0; yu.z = 0.8; toh.x = -2.0; toh.z = 0.3;
+  for (const p of m.players) {
+    if (p.team === 1) { p.down = 8; p.x = 7.5; p.z = p.z >= 0 ? 3.0 : -3.0; }
+    if (p.team === 0 && p !== v && p !== yu && p !== toh) { p.down = 8; p.x = -7.5; p.z = 2.5; }
+  }
+  m.ball.owner = v; m.ball.vx = 0; m.ball.vz = 0; m.ball.x = v.x + 0.43; m.ball.z = v.z; m.ball.pickupLock = 0; m.ball.h = 0; m.ball.loftDur = 0;
+  m.activeIdx = v.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
+});
+await sleep(90);
+await page.keyboard.down('ArrowLeft');
+await sleep(35);
+await page.keyboard.press('KeyS');
+await sleep(70);
+await page.keyboard.up('ArrowLeft');
+await sleep(100);
+s = await page.evaluate(() => { const m = game.mini; return { passes: m.stats.passes, feed: document.getElementById('db-feed').textContent, owner: m.ball.owner?.name || null }; });
+check('S + стрелка — направленный пас: стрелка влево адресует мяч Тоха, а не Юрцу', s.passes === 1 && s.feed.includes('Пас: Вантей → Тоха'), JSON.stringify(s));
+
+// A with the ball is a lofted pass; the ball is in the air and cannot be intercepted until it lands
+await page.evaluate(() => {
+  const m = game.mini;
+  m.freeze = 0; m.celebration = 0; m.elapsed = 0; m.stats.lobs = 0; m.sprintRest = false;
+  for (const p of m.players) { p.down = 0; p.slide = null; p.vx = 0; p.vz = 0; p.tackleCd = 0; p.kickCd = 0; p.aiTimer = 0; p.defendCd = 0; p.stamina = 100; }
+  const v = m.players.find((p) => p.name === 'Вантей'), yu = m.players.find((p) => p.name === 'Юрец');
+  v.x = 1.0; v.z = 0; v.yaw = Math.PI / 2; yu.x = 5.4; yu.z = 0.9;
+  for (const p of m.players) {
+    if (p.team === 1) { p.down = 8; p.x = 7.5; p.z = p.z >= 0 ? 3.0 : -3.0; }
+    if (p.team === 0 && p !== v && p !== yu) { p.down = 8; p.x = -7.5; p.z = 2.5; }
+  }
+  m.ball.owner = v; m.ball.vx = 0; m.ball.vz = 0; m.ball.x = v.x + 0.43; m.ball.z = v.z; m.ball.pickupLock = 0; m.ball.h = 0; m.ball.loftDur = 0;
+  m.activeIdx = v.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
+});
+await sleep(70);
+await page.keyboard.press('KeyA');
+await sleep(110);
+s = await page.evaluate(() => { const m = game.mini; return { lobs: m.stats.lobs, h: +m.ball.h.toFixed(2), owner: m.ball.owner?.name || null, feed: document.getElementById('db-feed').textContent, loftDur: m.ball.loftDur }; });
+check('A с мячом — навес: мяч взлетает по дуге в сторону Юрца, подкат не запускается', s.lobs === 1 && s.h > 0.15 && s.owner === null && s.feed.includes('Навес: Вантей → Юрец'), JSON.stringify(s));
+
+// force a clean shooting situation: Вантей one-on-one with the keeper gone, press D
 await page.evaluate(() => {
   const m = game.mini;
   m.freeze = 0; m.celebration = 0; m.scores = [0, 0]; m.elapsed = 0; m.stats.shots = 0;
@@ -89,16 +163,16 @@ await page.evaluate(() => {
     if (p.team === 1) { p.down = 6; p.x = p.isGK ? 9.1 : 4.4; p.z = p.isGK ? 1.55 : (p.z >= 0 ? 3.0 : -3.0); }
     else { p.x = -7.5; p.z = p.z >= 0 ? 2.5 : -2.5; }
   }
-  m.ball.owner = v; m.ball.vx = 0; m.ball.vz = 0; m.ball.x = v.x + 0.43; m.ball.z = v.z; m.ball.pickupLock = 0;
+  m.ball.owner = v; m.ball.vx = 0; m.ball.vz = 0; m.ball.x = v.x + 0.43; m.ball.z = v.z; m.ball.pickupLock = 0; m.ball.h = 0; m.ball.loftDur = 0; m.ball.loftT = 0;
   m.activeIdx = v.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
 });
 await sleep(90);
-await page.keyboard.press('Space');
+await page.keyboard.press('KeyD');
 await page.waitForFunction(() => game.mini?.scores?.[0] === 1 && game.mini.celebration > 0, null, { timeout: 2500 });
 await sleep(200);
 await page.screenshot({ path: 'shots/derby-goal.png' });
 s = await page.evaluate(() => { const m = game.mini; return { scores: m.scores, shots: m.stats.shots, celebration: m.celebration, flash: document.getElementById('db-flash').textContent, feed: document.getElementById('db-feed').textContent, sg: document.getElementById('db-sg').textContent, ballX: +m.ball.x.toFixed(2) }; });
-check('Space shoots: the ball flies into the Baburino net, 1:0, big ГОЛ! ГОРЫ! and updated scoreboard', s.scores.join(',') === '1,0' && s.shots === 1 && s.celebration > 0 && s.flash.includes('ГОЛ') && s.flash.includes('ГОРЫ') && s.feed.includes('ГОЛ!') && s.sg === '1' && s.ballX > 10.2, JSON.stringify(s));
+check('D — удар: мяч влетает в сетку Бабурино, 1:0, большое ГОЛ! ГОРЫ! и табло обновилось', s.scores.join(',') === '1,0' && s.shots === 1 && s.celebration > 0 && s.flash.includes('ГОЛ') && s.flash.includes('ГОРЫ') && s.feed.includes('ГОЛ!') && s.sg === '1' && s.ballX > 10.2, JSON.stringify(s));
 
 // wait for kickoff after the goal
 await page.waitForFunction(() => game.mini?.celebration <= 0 && game.mini.freeze > 0, null, { timeout: 4000 });
@@ -109,7 +183,7 @@ check('after a goal the teams line up again and Baburino kicks off', s.scores.jo
 // clean hard slide-tackle setup: only Тоха and the Baburino carrier are active; all others are down
 await page.evaluate(() => {
   const m = game.mini;
-  m.celebration = 0; m.freeze = 0; m.elapsed = 0; m.stats.hardTackles = 0; m.scores = [1, 0]; m.updateHud();
+  m.celebration = 0; m.freeze = 0; m.elapsed = 0; m.stats.hardTackles = 0; m.stats.standingTackles = 0; m.scores = [1, 0]; m.updateHud();
   for (const p of m.players) { p.down = 0; p.slide = null; p.vx = 0; p.vz = 0; p.tackleCd = 0; p.kickCd = 0; p.aiTimer = 0; }
   const bab = m.players.find((p) => p.team === 1 && p.role === 'mid');
   const gory = m.players.find((p) => p.team === 0 && p.role === 'def');
@@ -124,12 +198,76 @@ await page.evaluate(() => {
   m.activeIdx = gory.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
 });
 await sleep(70);
-await page.keyboard.press('KeyF');
+await page.keyboard.press('KeyA');
 await page.waitForFunction(() => game.mini?.stats?.hardTackles >= 1, null, { timeout: 2000 });
 await sleep(90);
 await page.screenshot({ path: 'shots/derby-tackle.png' });
 s = await page.evaluate(() => { const m = game.mini; const bab = m.players.find((p) => p.team === 1 && p.role === 'mid'); const gory = m.players.find((p) => p.team === 0 && p.role === 'def'); return { hardTackles: m.stats.hardTackles, babDown: bab.down, gorySlide: !!gory.slide, owner: m.ball.owner?.name || null, flash: document.getElementById('db-flash').textContent, feed: document.getElementById('db-feed').textContent, shake: m.shake }; });
-check('F launches a hard slide: the Baburino carrier is knocked down, ball pops loose, derby flash and comment', s.hardTackles === 1 && s.babDown > 0 && s.owner === null && s.flash.includes('ПОДКАТ') && s.feed.includes('подкат') && s.shake >= 0, JSON.stringify(s));
+check('A без мяча — жёсткий подкат: сносит игрока Бабурино, мяч отскакивает, титр «ЖЁСТКИЙ ПОДКАТ!»', s.hardTackles === 1 && s.babDown > 0 && s.owner === null && s.flash.includes('ПОДКАТ') && s.feed.includes('подкат') && s.shake >= 0, JSON.stringify(s));
+
+// D without the ball is a standing tackle: a clean poke, no slide, little stumble
+await page.evaluate(() => {
+  const m = game.mini;
+  m.celebration = 0; m.freeze = 0; m.elapsed = 0; m.stats.standingTackles = 0; m.scores = [1, 0]; m.updateHud();
+  for (const p of m.players) { p.down = 0; p.slide = null; p.vx = 0; p.vz = 0; p.tackleCd = 0; p.kickCd = 0; p.aiTimer = 0; p.defendCd = 0; }
+  const bab = m.players.find((p) => p.team === 1 && p.role === 'mid');
+  const gory = m.players.find((p) => p.team === 0 && p.role === 'def');
+  bab.x = 0; bab.z = 0; bab.yaw = -Math.PI / 2; bab.kickCd = 8; bab.down = 0;
+  gory.x = 0.85; gory.z = 0; gory.yaw = -Math.PI / 2; gory.down = 0; gory.slide = null; gory.tackleCd = 0; gory.defendCd = 0;
+  for (const p of m.players) {
+    if (p === bab || p === gory) continue;
+    p.down = 8;
+    p.x = p.team === 0 ? -7.6 : 7.6; p.z = p.z >= 0 ? 2.8 : -2.8;
+  }
+  m.ball.owner = bab; m.ball.vx = 0; m.ball.vz = 0; m.ball.x = -0.43; m.ball.z = 0; m.ball.pickupLock = 0; m.ball.h = 0; m.ball.loftDur = 0;
+  m.activeIdx = gory.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
+});
+await sleep(70);
+await page.keyboard.press('KeyD');
+await page.waitForFunction(() => game.mini?.stats?.standingTackles >= 1, null, { timeout: 1500 });
+await sleep(90);
+s = await page.evaluate(() => { const m = game.mini; const bab = m.players.find((p) => p.team === 1 && p.role === 'mid'); const gory = m.players.find((p) => p.team === 0 && p.role === 'def'); return { standing: m.stats.standingTackles, hard: m.stats.hardTackles, babDown: +bab.down.toFixed(2), owner: m.ball.owner?.name || null, slide: !!gory.slide, feed: document.getElementById('db-feed').textContent }; });
+check('D без мяча — отбор мяча: чисто выбивает мяч из-под ног, без скольжения и жёсткого падения', s.standing === 1 && s.hard === 1 && s.babDown > 0 && s.babDown < 0.35 && s.owner === null && !s.slide && s.feed.includes('Отбор мяча'), JSON.stringify(s));
+
+// S without the ball switches to the next Gory player closest to the ball
+await page.evaluate(() => {
+  const m = game.mini;
+  m.celebration = 0; m.freeze = 0; m.elapsed = 0; m.scores = [1, 0];
+  for (const p of m.players) { p.down = 0; p.slide = null; p.vx = 0; p.vz = 0; p.tackleCd = 0; p.kickCd = 0; p.aiTimer = 0; p.defendCd = 0; }
+  const toh = m.players.find((p) => p.name === 'Тоха'), yu = m.players.find((p) => p.name === 'Юрец'), v = m.players.find((p) => p.name === 'Вантей');
+  toh.x = 0.9; toh.z = 0; yu.x = -2.5; yu.z = 0.5; v.x = -4; v.z = 0;
+  for (const p of m.players) { if (p.team === 1) { p.down = 8; p.x = 7.5; p.z = 3; } }
+  m.ball.owner = null; m.ball.vx = 0; m.ball.vz = 0; m.ball.x = 0; m.ball.z = 0; m.ball.pickupLock = 99; m.ball.h = 0;
+  m.activeIdx = toh.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
+});
+await sleep(50);
+const beforeSwitch = await page.evaluate(() => game.mini.players[game.mini.activeIdx].name);
+await page.keyboard.press('KeyS');
+await sleep(60);
+const afterSwitch = await page.evaluate(() => ({ active: game.mini.players[game.mini.activeIdx].name, feed: document.getElementById('db-feed').textContent }));
+await sleep(220);
+const stillSwitched = await page.evaluate(() => ({ active: game.mini.players[game.mini.activeIdx].name, owner: game.mini.ball.owner?.name || null }));
+check('S без мяча — смена игрока: управление переходит на ближайшего к мячу Горца и не отбирается автоматически', beforeSwitch === 'Тоха' && afterSwitch.active === 'Юрец' && afterSwitch.feed.includes('Смена игрока: под контролем Юрец') && stillSwitched.active === 'Юрец' && stillSwitched.owner === null, JSON.stringify({ beforeSwitch, afterSwitch, stillSwitched }));
+
+// Q knocks the ball into space for a classic run onto it
+await page.evaluate(() => {
+  const m = game.mini;
+  m.celebration = 0; m.freeze = 0; m.elapsed = 0; m.stats.knockOns = 0;
+  for (const p of m.players) { p.down = 0; p.slide = null; p.vx = 0; p.vz = 0; p.tackleCd = 0; p.kickCd = 0; p.aiTimer = 0; p.defendCd = 0; }
+  const v = m.players.find((p) => p.name === 'Вантей');
+  v.x = -1; v.z = 0; v.yaw = Math.PI / 2;
+  for (const p of m.players) {
+    if (p.team === 1) { p.down = 8; p.x = 7.5; p.z = p.z >= 0 ? 3 : -3; }
+    if (p.team === 0 && p !== v) { p.down = 8; p.x = -7.5; p.z = 2.5; }
+  }
+  m.ball.owner = v; m.ball.vx = 0; m.ball.vz = 0; m.ball.x = v.x + 0.43; m.ball.z = v.z; m.ball.pickupLock = 0; m.ball.h = 0; m.ball.loftDur = 0;
+  m.activeIdx = v.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
+});
+await sleep(60);
+await page.keyboard.press('KeyQ');
+await sleep(120);
+s = await page.evaluate(() => { const m = game.mini; return { knockOns: m.stats.knockOns, owner: m.ball.owner?.name || null, vx: +m.ball.vx.toFixed(1), feed: document.getElementById('db-feed').textContent }; });
+check('Q — проброс мяча вперёд: Вантей отпускает мяч в свободную зону и бежит за ним', s.knockOns === 1 && s.owner === null && s.vx > 2 && s.feed.includes('прокинул мяч вперёд'), JSON.stringify(s));
 
 // lose the derby on purpose to check defeat and R-retry
 await page.evaluate(() => {
@@ -152,7 +290,7 @@ await sleep(250);
 s = await page.evaluate(() => ({ phase: game.mini.phase, scores: game.mini.scores, players: game.mini.players.length, summaryHidden: document.getElementById('db-summary').hidden, doneClass: game.mini.el.classList.contains('done') }));
 check('R restarts the derby from 0:0 with the same eight players', s.phase === 'play' && s.scores.join(',') === '0,0' && s.players === 8 && s.summaryHidden && !s.doneClass, JSON.stringify(s));
 
-// now win the derby: set up 4:0 and score the fifth with a real Space shot
+// now win the derby: set up 4:0 and score the fifth with a real D shot
 await page.evaluate(() => {
   const m = game.mini;
   m.celebration = 0; m.freeze = 0; m.scores = [4, 0]; m.elapsed = 0; m.updateHud();
@@ -168,7 +306,7 @@ await page.evaluate(() => {
   m.activeIdx = v.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
 });
 await sleep(80);
-await page.keyboard.press('Space');
+await page.keyboard.press('KeyD');
 await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 6000 });
 await sleep(400);
 await page.screenshot({ path: 'shots/derby-summary.png' });
