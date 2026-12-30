@@ -2048,9 +2048,12 @@ export function buildClubDancer() {
   const skinDark = stdMat('#c58b70', { rough: 0.8 });
   const hair = stdMat('#7c2b4c', { rough: 0.9 });
   const hairDark = stdMat('#53203c', { rough: 0.92 });
-  const dress = stdMat('#c33258', { rough: 0.62, metal: 0.06 });
-  const dressDark = stdMat('#7f1e3f', { rough: 0.78 });
-  const tights = stdMat('#36283e', { rough: 0.9 });
+  // The showgirl outfit is now a retro blue one-piece swimsuit (original design,
+  // fully covered), with the same gold stage jewellery, gloves and boots.
+  const dress = stdMat('#2b63b6', { rough: 0.56, metal: 0.06 });
+  const dressDark = stdMat('#1b427e', { rough: 0.76 });
+  const suitLight = stdMat('#6fb4ee', { rough: 0.62 });
+  const tights = stdMat('#e0ab87', { rough: 0.78 });
   const glove = stdMat('#2b2034', { rough: 0.78 });
   const boot = stdMat('#211a29', { rough: 0.68 });
   const gold = stdMat('#f0bd58', { rough: 0.38, metal: 0.5 });
@@ -2237,15 +2240,17 @@ export function buildClubDancer() {
   const legL = makeLeg(-1);
   const legR = makeLeg(1);
 
-  // flared crimson skirt with a gold belt
-  add(rig, G.cyl(0.23, 0.37, 0.35, 16), dress, 0, 0.945, 0);
-  add(rig, G.torus(0.31, 0.045, 8, 20), dressDark, 0, 0.79, 0, { rx: Math.PI / 2 });
-  add(rig, G.cyl(0.245, 0.245, 0.075, 16), dressDark, 0, 1.115, 0);
+  // retro blue one-piece swimsuit with a light-blue belt & side piping
+  add(rig, RB(0.43, 0.3, 0.295, 0.13), dress, 0, 0.955, 0);
+  for (const s of [-1, 1]) {
+    add(rig, RB(0.07, 0.255, 0.255, 0.035), suitLight, s * 0.195, 0.955, 0.012);
+  }
+  add(rig, G.cyl(0.245, 0.245, 0.075, 16), suitLight, 0, 1.115, 0);
   add(rig, RB(0.11, 0.09, 0.045, 0.02), gold, 0, 1.115, 0.235);
 
   // fitted top
   add(rig, RB(0.37, 0.44, 0.235, 0.115), dress, 0, 1.29, 0);
-  add(rig, RB(0.385, 0.08, 0.25, 0.035), dressDark, 0, 1.13, 0);
+  add(rig, RB(0.385, 0.08, 0.25, 0.035), suitLight, 0, 1.13, 0);
   for (const s of [-1, 1]) {
     add(rig, G.box(0.035, 0.3, 0.02), gold, s * 0.105, 1.38, 0.128, { rz: s * -0.3 });
     add(rig, G.sphere(0.04, 8, 6), gold, s * 0.2, 1.44, 0.03);
@@ -2334,6 +2339,8 @@ export function buildClubDancer() {
     signText: 'SHAKE IT, BABY!',
     homage: 'В ДУХЕ DUKE NUKEM 3D · 1996',
     menuText: '1 ЖВАЧКА DUNKIN = ТАНЕЦ',
+    outfit: 'Синий ретро-купальник',
+    outfitColor: '#2b63b6',
   };
   return g;
 }

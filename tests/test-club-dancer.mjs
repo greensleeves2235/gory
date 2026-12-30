@@ -37,6 +37,8 @@ let s = await page.evaluate(() => {
     signText: d?.signText,
     homage: d?.homage,
     menuText: d?.menuText,
+    outfit: d?.outfit,
+    outfitColor: d?.outfitColor,
     lightCount: (d?.pinkLight ? 1 : 0) + (d?.cyanLight ? 1 : 0),
     item: it ? { id: it.id, title: it.title, icon: it.icon, x: it.pos.x, z: it.pos.z, radius: it.radius } : null,
     collider: !!cs,
@@ -45,7 +47,7 @@ let s = await page.evaluate(() => {
 });
 check(
   'У ДК появилась отдельная неоновая сцена «Танцовщица из ДК»: подпись SHAKE IT, BABY!, строка «В ДУХЕ DUKE NUKEM 3D · 1996», меню «1 ЖВАЧКА DUNKIN = ТАНЕЦ»',
-  s.exists && s.rig && s.rootPos.join(',') === '8.9,0,-86' && s.signText === 'SHAKE IT, BABY!' && s.homage === 'В ДУХЕ DUKE NUKEM 3D · 1996' && s.menuText === '1 ЖВАЧКА DUNKIN = ТАНЕЦ' && s.lightCount === 2 && s.item?.id === 'club-dancer' && s.item?.title === 'Танцовщица из ДК' && s.item?.icon === '💃' && s.item?.radius === 2.55 && s.collider && s.items === 1,
+  s.exists && s.rig && s.rootPos.join(',') === '8.9,0,-86' && s.signText === 'SHAKE IT, BABY!' && s.homage === 'В ДУХЕ DUKE NUKEM 3D · 1996' && s.menuText === '1 ЖВАЧКА DUNKIN = ТАНЕЦ' && s.outfit === 'Синий ретро-купальник' && s.outfitColor === '#2b63b6' && s.lightCount === 2 && s.item?.id === 'club-dancer' && s.item?.title === 'Танцовщица из ДК' && s.item?.icon === '💃' && s.item?.radius === 2.55 && s.collider && s.items === 1,
   JSON.stringify(s),
 );
 
