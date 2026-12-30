@@ -265,27 +265,44 @@ export class HQMini extends MiniBase {
       ].join('');
     }).join('');
     const all = found.length === BANDANA_DEFS.length;
+    const dinosDone = p.dinos.length >= DINO_DEFS.length;
+    this.dinosDone = dinosDone;
     this.el.innerHTML = [
       '<div class="mini-backdrop">',
       '  <div class="mini-card hq-card-main">',
       '    <div class="mini-kicker">дом №6 · штаб у зелёного забора</div>',
       '    <h2 class="mini-title">Штаб черепашек</h2>',
       '    <p class="mini-lead">Здесь пахнет пиццей, пахнет летом и немного — приключениями. Вантей-Лео, Юрец-Раф, Тоха-Майки и Колян-Донни уже нашли штаб — осталось собрать четыре банданы.</p>',
-      `    <div class="hq-grid">${cards}</div>`,
-      `    <div class="hq-note">${all ? '🐢 <b>Отряд в сборе!</b> Все четыре банданы на месте.' : '🐢 <b>Зацепка:</b> банданы видно издалека — они светятся и кружатся. Смотри по сторонам и на карту.'}</div>`,
-      '    <div class="mini-actions"><button class="btn primary" data-close-mini type="button">Понял, идём искать <kbd>Esc</kbd></button></div>',
+    `    <div class="hq-grid">${cards}</div>`,
+    `    <div class="hq-note">${all ? '🐢 <b>Отряд в сборе!</b> Все четыре банданы на месте.' : '🐢 <b>Зацепка:</b> банданы видно издалека — они светятся и кружатся. Смотри по сторонам и на карту.'}</div>`,
+    `    <div class="hq-dino-panel ${dinosDone ? 'ready' : ''}">${dinosDone ? '🦖 <b>Коллекция собрана!</b> Все восемь динозавриков на месте — в штабе открылись «Динозавровые бои»: две фигурки, две детские руки и настоящий турнир.' : `🦖 <b>Динозавровые бои</b> откроются, когда соберёшь всех восьмерых · ${p.dinos.length}/8`}</div>`,
+    '    <div class="mini-actions">',
+    dinosDone ? '      <button class="btn primary hq-dino-btn" type="button" data-dino-battle>🦖 ДИНОЗАВРОВЫЕ БОИ <kbd>L</kbd></button>' : '',
+    '      <button class="btn ghost" data-close-mini type="button">Понял, идём искать <kbd>Esc</kbd></button>',
+    '    </div>',
       '  </div>',
       '</div>',
     ].join('\n');
     this.el.querySelector('[data-close-mini]')?.addEventListener('click', () => this.close());
+    this.el.querySelector('[data-dino-battle]')?.addEventListener('click', () => this.launchDinoBattle());
     if (first) game.progressChanged();
     game.audio.sfx('modal');
   }
   onKeyDown(e) {
+    if (this.dinosDone && e.code === 'KeyL') {
+      e.preventDefault();
+      this.launchDinoBattle();
+      return;
+    }
     if (e.code === 'Space' || e.code === 'Enter') {
       e.preventDefault();
       this.close();
     }
+  }
+
+  launchDinoBattle() {
+    if (!this.dinosDone) return;
+    this.game.openDinoBattlesFromHQ?.();
   }
 }
 

@@ -7,6 +7,7 @@ import { RhythmMini, FootballMini, BoardMini, LegoMini, HQMini, WindowMini, Sash
 import { SeryozhaDialog, SafeMini, DriveMini, SERYOZHA_CODE } from './seryozha.js';
 import { DerbyMini } from './derby.js';
 import { ContraMini } from './contra.js';
+import { DinoBattlesMini } from './dinoBattles.js';
 import { clamp, damp, dampAngle, G } from './utils.js';
 import { softDotTexture as softDot } from './textures.js';
 
@@ -887,7 +888,7 @@ export class Game {
     });
 
     // selection ring
-    this.selectRing.visible = this.state === 'playing' && !['football', 'vasya', 'bugs', 'seryozha', 'safe', 'car', 'derby', 'contra'].includes(this.mini?.name);
+    this.selectRing.visible = this.state === 'playing' && !['football', 'vasya', 'bugs', 'seryozha', 'safe', 'car', 'derby', 'contra', 'hq', 'dino-battles'].includes(this.mini?.name);
     if (this.selectRing.visible) {
       this.selectRing.position.set(L.pos.x, L.pos.y + 0.045, L.pos.z);
       this.selectRing.rotation.z = this.time * 0.35;
@@ -1181,11 +1182,11 @@ export class Game {
       if (!this.progress.dinos.includes(p.id)) this.progress.dinos.push(p.id);
       this.addVibe(60);
       const n = this.progress.dinos.length;
-      if (n === 8) {
-        bonus = 150;
-        bonusTitle = 'Дино-коллекция собрана!';
-        bonusText = '+150 вайба бонусом';
-      }
+    if (n === 8) {
+      bonus = 150;
+      bonusTitle = 'Дино-коллекция собрана!';
+      bonusText = '+150 вайба бонусом · в штабе открылись «Динозавровые бои»!';
+    }
       this.audio.sfx(n === 8 ? 'win' : 'pickup');
       this.ui.toast({
         icon: '🦕',
@@ -1463,6 +1464,20 @@ export class Game {
     this.endPointerDrag();
     this.near = null;
     this.ui.updatePrompt(null);
+  }
+
+  openDinoBattlesFromHQ() {
+    if (this.mini?.name !== 'hq') return false;
+    const hq = this.mini;
+    this.mini = null;
+    try {
+      hq.dispose?.();
+    } catch {
+      hq.el?.remove();
+    }
+    document.body.classList.remove('mini-open');
+    this.startMini(new DinoBattlesMini(this));
+    return true;
   }
 
   closeMini(mini = this.mini) {
