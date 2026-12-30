@@ -20,7 +20,7 @@ await page.click('#start-btn');
 await sleep(900);
 await page.evaluate(() => { for (const el of [...game.ui.toastEls]) el.remove(); game.ui.toastEls.length = 0; });
 let s = await page.evaluate(() => ({ count: document.getElementById('quest-count').textContent, rows: [...document.querySelectorAll('#quest-list .quest')].map((e) => e.dataset.quest) }));
-check('daily plan now has 40 goals including the window', s.count.trim() === '0 / 40' && s.rows.includes('window'), JSON.stringify(s));
+check('daily plan now has 41 goals including the window', s.count.trim() === '0 / 41' && s.rows.includes('window'), JSON.stringify(s));
 await page.evaluate(() => {
   const g = game;
   g.leader.pos.set(-6.9, 0, 9.6);
@@ -151,7 +151,7 @@ s = await page.evaluate(() => {
   const m = game.mini;
   return { phase: m.phase, broken: m.broken, stones: m.stonesLeft, intact: m.panes.filter((p) => p.intact).length, visiblePanes: m.panes.filter((p) => p.mesh.visible).length, done: m.progress.windowGame.done, wins: m.progress.windowGame.wins, score: document.getElementById('wn-broken').textContent, summary: document.getElementById('wn-summary').innerText, quest: document.getElementById('quest-count').textContent, questRow: document.querySelector('#quest-list .quest[data-quest="window"]')?.className, total: game.totalDone(), vibe: game.progress.vibe };
 });
-check('all six panes broken: victory, progress, quest row and summary', s.phase === 'done' && s.broken === 6 && s.stones === 1 && s.intact === 0 && s.visiblePanes === 0 && s.done === true && s.wins === 1 && s.summary.includes('ВДРЕБЕЗГИ') && s.quest.trim() === '1 / 40' && s.questRow.includes('done') && s.total === 1, JSON.stringify(s));
+check('all six panes broken: victory, progress, quest row and summary', s.phase === 'done' && s.broken === 6 && s.stones === 1 && s.intact === 0 && s.visiblePanes === 0 && s.done === true && s.wins === 1 && s.summary.includes('ВДРЕБЕЗГИ') && s.quest.trim() === '1 / 41' && s.questRow.includes('done') && s.total === 1, JSON.stringify(s));
 await page.screenshot({ path: 'shots/window-summary.png' });
 
 // Space closes the summary, the broken window stays as a trophy
@@ -181,6 +181,6 @@ await sleep(600);
 await page.click('#start-btn');
 await sleep(900);
 s = await page.evaluate(() => ({ state: game.state, done: game.progress.windowGame.done, wins: game.progress.windowGame.wins, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), panesHidden: game.world.windowTarget.panes.every((p) => !p.mesh.visible), saved: JSON.parse(localStorage.getItem('lugovaya-save-v3')).windowGame }));
-check('window game saved and restored after reload', s.state === 'playing' && s.done === true && s.wins === 1 && s.total === 1 && s.quest === '1 / 40' && s.panesHidden && s.saved?.done === true, JSON.stringify(s));
+check('window game saved and restored after reload', s.state === 'playing' && s.done === true && s.wins === 1 && s.total === 1 && s.quest === '1 / 41' && s.panesHidden && s.saved?.done === true, JSON.stringify(s));
 console.log('LOGS', JSON.stringify(logs));
 await browser.close();

@@ -6,6 +6,7 @@ import { UI } from './ui.js';
 import { RhythmMini, FootballMini, BoardMini, LegoMini, HQMini, WindowMini, SashaMini, GopnikFightMini, VasyaMini, StumpMini } from './minigames.js';
 import { SeryozhaDialog, SafeMini, DriveMini, SERYOZHA_CODE } from './seryozha.js';
 import { DerbyMini } from './derby.js';
+import { ContraMini } from './contra.js';
 import { clamp, damp, dampAngle, G } from './utils.js';
 import { softDotTexture as softDot } from './textures.js';
 
@@ -50,6 +51,7 @@ function defaultProgress() {
     bugHunt: { done: false, wins: 0, best: 0 },
     seryozha: { met: false, parts: [], codeGiven: false, safeOpen: false, rides: 0 },
     derby: { done: false, wins: 0 },
+    contra: { done: false, wins: 0, best: 0 },
     sashaPeeked: false,
     sashaSoaked: false,
     sashaWashes: 0,
@@ -215,11 +217,14 @@ export class Game {
       p.seryozha.rides = Math.max(0, Number(sr.rides) || 0);
       p.derby.done = Boolean(data.derby?.done);
       p.derby.wins = Math.max(0, Number(data.derby?.wins) || 0);
+      p.contra.done = Boolean(data.contra?.done);
+      p.contra.wins = Math.max(0, Number(data.contra?.wins) || 0);
+      p.contra.best = Math.max(0, Number(data.contra?.best) || 0);
       p.sashaPeeked = Boolean(data.sashaPeeked);
       p.sashaSoaked = Boolean(data.sashaSoaked);
       p.sashaWashes = Number(data.sashaWashes) || 0;
       // Old saves did not know about the newer goals: let them celebrate the updated 22/22 finale.
-      p.finaleSeen = Boolean(data.finaleSeen) && Boolean(data.windowGame?.done) && Boolean(data.gopnik?.done) && p.bottles.delivered >= 6 && p.bugHunt.done && p.seryozha.rides > 0 && p.derby.done;
+      p.finaleSeen = Boolean(data.finaleSeen) && Boolean(data.windowGame?.done) && Boolean(data.gopnik?.done) && p.bottles.delivered >= 6 && p.bugHunt.done && p.seryozha.rides > 0 && p.derby.done && p.contra.done;
       p.playTime = Number(data.playTime) || 0;
       p.pos = data.pos && Number.isFinite(data.pos.x) && Number.isFinite(data.pos.z) ? data.pos : null;
       this.progress = p;
@@ -868,7 +873,7 @@ export class Game {
     });
 
     // selection ring
-    this.selectRing.visible = this.state === 'playing' && !['football', 'vasya', 'bugs', 'seryozha', 'safe', 'car', 'derby'].includes(this.mini?.name);
+    this.selectRing.visible = this.state === 'playing' && !['football', 'vasya', 'bugs', 'seryozha', 'safe', 'car', 'derby', 'contra'].includes(this.mini?.name);
     if (this.selectRing.visible) {
       this.selectRing.position.set(L.pos.x, L.pos.y + 0.045, L.pos.z);
       this.selectRing.rotation.z = this.time * 0.35;
@@ -1072,6 +1077,9 @@ export class Game {
         break;
       case 'derby':
         this.startMini(new DerbyMini(this));
+        break;
+      case 'contra':
+        this.startMini(new ContraMini(this));
         break;
       case 'dino':
       case 'bandana':
@@ -1418,6 +1426,7 @@ export class Game {
       (p.bugHunt?.done ? 10 : 0) +
       (p.seryozha?.rides > 0 ? 1 : 0) +
       (p.derby?.done ? 1 : 0) +
+      (p.contra?.done ? 1 : 0) +
       Math.min(8, p.dinos.length) +
       Math.min(4, p.bandanas.length)
     );
@@ -1431,7 +1440,7 @@ export class Game {
 
   maybeFinale() {
     if (this.progress.finaleSeen || this.state !== 'playing') return;
-    if (this.totalDone() < 40) return;
+    if (this.totalDone() < 41) return;
     if (this.mini || this.ui.isBlocking()) {
       this.pendingFinale = true;
       return;

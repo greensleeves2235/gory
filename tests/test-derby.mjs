@@ -27,7 +27,7 @@ let s = await page.evaluate(() => ({
   pocket: game.world.pitchArea,
   total: game.totalDone(),
 }));
-check('fresh game: 40 daily goal units, derby pitch left of the House of Culture, new derby goal', s.count === '0 / 40' && s.rows.length === 13 && s.rows[s.rows.length - 1] === 'derby' && s.row.includes('Выиграть дерби у Бабурино') && s.row.includes('0/1') && s.pitch && s.pocket && s.pocket.minX < -30 && s.total === 0, JSON.stringify(s));
+check('fresh game: 41 daily goal units, derby pitch left of the House of Culture, new derby goal', s.count === '0 / 41' && s.rows.length === 14 && s.rows[s.rows.length - 2] === 'derby' && s.row.includes('Выиграть дерби у Бабурино') && s.row.includes('0/1') && s.pitch && s.pocket && s.pocket.minX < -30 && s.total === 0, JSON.stringify(s));
 
 // walk to the pitch entrance on the left side of the forecourt
 await page.evaluate(() => {
@@ -283,7 +283,7 @@ await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 4
 await sleep(300);
 await page.screenshot({ path: 'shots/derby-fail.png' });
 s = await page.evaluate(() => { const m = game.mini; const p = game.progress.derby; return { won: m.won, scores: m.scores, phase: m.phase, done: p.done, wins: p.wins, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), summary: document.getElementById('db-summary').innerText, layerDone: m.el.classList.contains('done') }; });
-check('Baburino reaches five first: derby lost, no daily progress, defeat summary', s.won === false && s.scores.join(',') === '0,5' && s.phase === 'done' && s.done === false && s.wins === 0 && s.total === 0 && s.quest === '0 / 40' && s.summary.includes('БАБУРИНО ОКАЗАЛОСЬ КРЕПЧЕ') && s.summary.includes('БАБУРИНО') && s.summary.includes('5') && s.layerDone, JSON.stringify({ ...s, summary: s.summary.slice(0, 200) }));
+check('Baburino reaches five first: derby lost, no daily progress, defeat summary', s.won === false && s.scores.join(',') === '0,5' && s.phase === 'done' && s.done === false && s.wins === 0 && s.total === 0 && s.quest === '0 / 41' && s.summary.includes('БАБУРИНО ОКАЗАЛОСЬ КРЕПЧЕ') && s.summary.includes('БАБУРИНО') && s.summary.includes('5') && s.layerDone, JSON.stringify({ ...s, summary: s.summary.slice(0, 200) }));
 await page.keyboard.press('KeyR');
 await page.waitForFunction(() => game.mini?.phase === 'play' && game.mini.scores.every((v) => v === 0), null, { timeout: 3000 });
 await sleep(250);
@@ -311,14 +311,14 @@ await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 6
 await sleep(400);
 await page.screenshot({ path: 'shots/derby-summary.png' });
 s = await page.evaluate(() => { const m = game.mini; const p = game.progress.derby; return { won: m.won, scores: m.scores, done: p.done, wins: p.wins, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), rowClass: document.querySelector('#quest-list .quest[data-quest="derby"]').className, row: document.querySelector('#quest-list .quest[data-quest="derby"]').innerText.replace(/\n/g, ' | '), summary: document.getElementById('db-summary').innerText, summaryHidden: document.getElementById('db-summary').hidden, vibe: game.progress.vibe, toast: document.getElementById('toast-root').innerText }; });
-check('fifth goal wins the derby: «ДЕРБИ ЗА НАМИ!», 5:0, +250 vibe, daily goal done', s.won === true && s.scores.join(',') === '5,0' && s.done === true && s.wins === 1 && s.total === 1 && s.quest === '1 / 40' && s.rowClass.includes('done') && s.row.includes('1/1') && s.summary.includes('ДЕРБИ ЗА НАМИ') && s.summary.includes('5') && s.summaryHidden === false && s.vibe === 250 && s.toast.includes('Дерби за нами'), JSON.stringify({ ...s, summary: s.summary.slice(0, 240) }));
+check('fifth goal wins the derby: «ДЕРБИ ЗА НАМИ!», 5:0, +250 vibe, daily goal done', s.won === true && s.scores.join(',') === '5,0' && s.done === true && s.wins === 1 && s.total === 1 && s.quest === '1 / 41' && s.rowClass.includes('done') && s.row.includes('1/1') && s.summary.includes('ДЕРБИ ЗА НАМИ') && s.summary.includes('5') && s.summaryHidden === false && s.vibe === 250 && s.toast.includes('Дерби за нами'), JSON.stringify({ ...s, summary: s.summary.slice(0, 240) }));
 
 // close summary, check the world prompt; reload to confirm persistence
 await page.keyboard.press('Space');
 await page.waitForFunction(() => !game.mini);
 await sleep(450);
 s = await page.evaluate(() => ({ state: game.state, chars: game.characters.every((c) => c.root.visible), prompt: document.getElementById('interact-prompt').innerText, rowClass: document.querySelector('#quest-list .quest[data-quest="derby"]').className, quest: document.getElementById('quest-count').textContent.trim() }));
-check('closing the summary returns to Lugovaya; the derby prompt now offers a rematch', s.state === 'playing' && s.chars && s.prompt.includes('Горы уже обыграли Бабурино') && s.prompt.includes('сыграть ещё раз') && s.rowClass.includes('done') && s.quest === '1 / 40', JSON.stringify(s));
+check('closing the summary returns to Lugovaya; the derby prompt now offers a rematch', s.state === 'playing' && s.chars && s.prompt.includes('Горы уже обыграли Бабурино') && s.prompt.includes('сыграть ещё раз') && s.rowClass.includes('done') && s.quest === '1 / 41', JSON.stringify(s));
 await page.screenshot({ path: 'shots/derby-after.png' });
 await page.reload({ waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => !!window.game);
@@ -326,6 +326,6 @@ await sleep(700);
 await page.click('#start-btn');
 await sleep(900);
 s = await page.evaluate(() => ({ state: game.state, done: game.progress.derby.done, wins: game.progress.derby.wins, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), rowClass: document.querySelector('#quest-list .quest[data-quest="derby"]').className, saved: JSON.parse(localStorage.getItem('lugovaya-save-v3')).derby }));
-check('derby victory and daily goal survive reload from the save', s.state === 'playing' && s.done === true && s.wins === 1 && s.total === 1 && s.quest === '1 / 40' && s.rowClass.includes('done') && s.saved?.done === true && s.saved?.wins === 1, JSON.stringify(s));
+check('derby victory and daily goal survive reload from the save', s.state === 'playing' && s.done === true && s.wins === 1 && s.total === 1 && s.quest === '1 / 41' && s.rowClass.includes('done') && s.saved?.done === true && s.saved?.wins === 1, JSON.stringify(s));
 console.log('LOGS', JSON.stringify(logs));
 await browser.close();

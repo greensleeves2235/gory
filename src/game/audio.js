@@ -726,6 +726,14 @@ export class AudioEngine {
         this._noiseBurst(t, 0.68, 'bandpass', 860, 0.09, out);
         this._noiseBurst(t + 0.1, 0.5, 'highpass', 2100, 0.032, out);
         break;
+      case 'ctShot':
+        this._osc('square', 760, t, 0.07, out, 0.032, { slideTo: 320 });
+        this._noiseBurst(t, 0.04, 'highpass', 2400, 0.035, out);
+        break;
+      case 'ctHit':
+        this._osc('square', 320, t, 0.06, out, 0.05, { slideTo: 140 });
+        this._noiseBurst(t, 0.05, 'bandpass', 1100, 0.075, out);
+        break;
       default:
         break;
     }

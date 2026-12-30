@@ -1704,6 +1704,86 @@ export function buildDerbyPitch() {
   return g;
 }
 
+// ---------------------------------------------------------------------------
+// Лесная тропа у самого начала деревни (вход в мини-игру «Контра в лесу»)
+// ---------------------------------------------------------------------------
+export function buildForestGate() {
+  const g = new THREE.Group();
+  g.name = 'forest-gate';
+  const wood = stdMat('#3f2a1d', { rough: 0.95 });
+  const woodLight = stdMat('#6a462e', { rough: 0.9 });
+  const woodCut = stdMat('#9a6b3e', { rough: 0.86 });
+  const leafDark = stdMat('#17392c', { rough: 0.98 });
+  const leafMid = stdMat('#285640', { rough: 0.97 });
+  const leafLight = stdMat('#3f7450', { rough: 0.96 });
+  const moss = stdMat('#4e7645', { rough: 0.98 });
+  const capRed = stdMat('#a8322b', { rough: 0.84 });
+  const capCream = stdMat('#f1dfb6', { rough: 0.86 });
+  const trailMat = stdMat('#5d5436', { rough: 1 });
+  // a mossy path running from the end of the road straight into the thicket
+  add(g, G.plane(4.5, 4.0), trailMat, 0, .026, .35, { rx: -Math.PI / 2 });
+  for (let i = 0; i < 7; i++) {
+    add(g, G.cyl(.24 - (i % 2) * .05, .3, .014, 9), stdMat(i % 2 ? '#77704b' : '#4d4d33', { rough: 1 }), (i % 3 - 1) * 1.15, .034, -1.2 + i * .55);
+  }
+  // two crooked gate posts and a crossbeam with boards
+  for (const s of [-1, 1]) {
+    add(g, G.cyl(.17, .23, 3.25, 9), wood, s * 3.25, 1.62, 0, { rz: s * .025 });
+    add(g, G.cyl(.075, .09, .75, 8), wood, s * 3.52, 3.3, 0, { rz: s * .55 });
+    add(g, G.cyl(.24, .23, .2, 10), woodLight, s * 3.22, .1, 0);
+  }
+  add(g, G.cyl(.14, .16, 6.9, 9), wood, 0, 3.08, 0, { rz: Math.PI / 2 });
+  add(g, G.box(5.15, 1.08, .14), wood, 0, 2.56, 0);
+  add(g, G.box(5.15, .08, .22), woodLight, 0, 3.08, 0);
+  add(g, G.box(5.15, .08, .18), woodLight, 0, 2.03, 0);
+  for (const x of [-2.35, -1.17, 0, 1.17, 2.35]) add(g, G.cyl(.045, .045, .055, 9), woodCut, x, 2.6, -.08, { rx: Math.PI / 2 });
+  const title = labelPlane('ЛЕСНАЯ ТРОПА', { w: 4.25, h: .56, bg: '#1d3d2c', fg: '#f8e7b3', size: [960, 126], weight: 900 });
+  title.rotation.y = Math.PI;
+  title.position.set(0, 2.82, -.095);
+  g.add(title);
+  const sub = labelPlane('КОНТРА · ГРИБЫ · ПНИ · КРАПИВА', { w: 4.4, h: .34, bg: '#7a2f27', fg: '#ffe7b0', size: [1100, 84], weight: 900 });
+  sub.rotation.y = Math.PI;
+  sub.position.set(0, 2.38, -.095);
+  g.add(sub);
+  // arrows on the posts pointing down the trail
+  for (const s of [-1, 1]) {
+    const arrow = labelPlane('→', { w: .32, h: .32, bg: '#e2b24b', fg: '#24331f', size: [128, 128], weight: 900 });
+    arrow.rotation.y = Math.PI;
+    arrow.position.set(s * 3.24, 1.82, -.21);
+    g.add(arrow);
+  }
+  // huge, slightly ominous trees framing the entrance
+  for (const s of [-1, 1]) {
+    const tx = s * 6.1, tz = 1.8;
+    add(g, G.cyl(.46, .72, 5.4, 10), wood, tx, 2.7, tz);
+    add(g, G.cyl(.14, .2, 1.7, 8), woodLight, tx - s * .45, 2.2, tz, { rz: s * .55 });
+    for (let k = 0; k < 8; k++) {
+      const a = k * 1.15 + (s > 0 ? .7 : 1.3);
+      add(g, G.sphere(k % 2 ? 1.25 : 1.6, 9, 7), k % 3 ? leafDark : leafMid, tx + Math.cos(a) * 1.25, 4.95 + Math.sin(k * 1.7) * .42 + (k % 2) * .2, tz + Math.sin(a) * .85, { scale: [1.35, .82, 1.08], ry: k * .7 });
+    }
+    add(g, G.sphere(1.0, 9, 7), leafLight, tx - s * .9, 5.5, tz - .3, { scale: [1.3, .7, 1.1] });
+    add(g, G.sphere(.55, 8, 6), moss, tx - s * .35, .62, tz - .28, { scale: [1.3, .55, 1] });
+    for (let k = 0; k < 2; k++) {
+      const mx = s * 4.45 + k * .4 - s * .15, mz = -.55 - k * .32;
+      add(g, G.cyl(.055, .075, .2, 7), capCream, mx, .11, mz);
+      add(g, G.sphere(.18, 9, 6), capRed, mx, .27, mz, { scale: [1.2, .6, 1] });
+      add(g, G.sphere(.035, 5, 4), capCream, mx - .05, .32, mz - .08);
+      add(g, G.sphere(.03, 5, 4), capCream, mx + .07, .31, mz - .05);
+    }
+    // ferns beside the path
+    for (let k = 0; k < 4; k++) add(g, G.box(.06, .62, .36), leafMid, s * (4.0 + k * .28), .31, -.9 + k * .27, { rz: s * (k - 1.5) * .2, ry: k * .6 });
+  }
+  // a bit of moss and leaf litter on the crossbeam
+  add(g, G.sphere(.4, 8, 5), moss, -1.9, 3.14, .03, { scale: [1.4, .35, .65] });
+  add(g, G.sphere(.28, 8, 5), moss, 1.62, 3.13, -.02, { scale: [1.5, .32, .65] });
+  g.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+  return g;
+}
+
 export function buildHq() {
   const g = new THREE.Group();
   g.name = 'turtle-hq';

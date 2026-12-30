@@ -23,6 +23,7 @@ import {
   buildSeryozha,
   buildSafe,
   buildDerbyPitch,
+  buildForestGate,
   buildClubHouse,
 } from './stations.js';
 
@@ -1348,6 +1349,29 @@ export function buildWorld(scene, renderer) {
     sunDir: SUN_DIR,
     seedParticles: null,
   };
+
+  // Лесная тропа в самом начале деревни — вход в «Контру в лесу»
+  const forestGate = buildForestGate();
+  forestGate.position.set(0, 0, 86.2);
+  group.add(forestGate);
+  world.forestGate = forestGate;
+  const forestPath = new THREE.Mesh(G.plane(3.3, 5.9), stdMat('#8a7552', { rough: 1 }));
+  forestPath.rotation.x = -Math.PI / 2;
+  forestPath.position.set(0, .022, 83.15);
+  forestPath.receiveShadow = true;
+  group.add(forestPath);
+  world.interactables.push({
+    id: 'contra',
+    kind: 'contra',
+    pos: new THREE.Vector3(0.0, 0, 81.15),
+    markerPos: new THREE.Vector3(0, 3.65, 86.2),
+    radius: 3.0,
+    icon: '🌲',
+    title: 'Лесная тропа «Контра»',
+    hint: 'Грибы, пни и крапива · пробейся сквозь чащу',
+  });
+  world.colliders.push({ type: 'circle', x: -3.25, z: 86.2, r: 0.3 });
+  world.colliders.push({ type: 'circle', x: 3.25, z: 86.2, r: 0.3 });
 
   // ---- sky, fog & light ------------------------------------------------
   scene.background = new THREE.Color('#a9cde5');

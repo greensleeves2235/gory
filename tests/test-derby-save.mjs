@@ -18,6 +18,7 @@ const oldSave = {
   bottles: { collected: ['bottle-0', 'bottle-1', 'bottle-2', 'bottle-3', 'bottle-4', 'bottle-5'], delivered: 6, gum: 6 },
   bugHunt: { done: true, wins: 1, best: 10 },
   seryozha: { met: true, parts: ['part-0', 'part-1', 'part-2', 'part-3'], codeGiven: true, safeOpen: true, rides: 1 },
+  contra: { done: true, wins: 1, best: 31 },
   sashaPeeked: true, sashaSoaked: true, sashaWashes: 1,
   finaleSeen: true, playTime: 900, pos: { x: 0, z: 78.7, yaw: Math.PI },
 };
@@ -27,7 +28,7 @@ await page.waitForFunction(() => !!window.game);
 await page.waitForTimeout(600);
 let s = await page.evaluate(() => ({ total: game.totalDone(), finaleSeen: game.progress.finaleSeen, quest: document.getElementById('quest-count').textContent.trim(), row: document.querySelector('#quest-list .quest[data-quest="derby"]').innerText.replace(/\n/g, ' | '), done: game.progress.derby.done, wins: game.progress.derby.wins, pitch: !!game.world.derbyPitch }));
 console.log('old save loaded:', s);
-console.log('PASS previous 39/39 save opens as 39/40: derby awaits at the new pitch, finale re-armed', s.total === 39 && s.finaleSeen === false && s.quest === '39 / 40' && s.row.includes('Выиграть дерби у Бабурино') && s.row.includes('0/1') && s.done === false && s.wins === 0 && s.pitch);
+console.log('PASS previous 39/39 save opens as 40/41: derby awaits at the new pitch, finale re-armed', s.total === 40 && s.finaleSeen === false && s.quest === '40 / 41' && s.row.includes('Выиграть дерби у Бабурино') && s.row.includes('0/1') && s.done === false && s.wins === 0 && s.pitch);
 await page.click('#start-btn');
 await page.waitForTimeout(900);
 s = await page.evaluate(() => ({ state: game.state, finale: !!document.querySelector('.finale-layer') }));
@@ -61,15 +62,15 @@ await page.keyboard.press('KeyD');
 await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 7000 });
 await page.waitForTimeout(300);
 s = await page.evaluate(() => ({ total: game.totalDone(), pending: game.pendingFinale, finaleOpen: !!document.querySelector('.finale-layer'), mini: game.mini?.name, scores: game.mini.scores, done: game.progress.derby.done, wins: game.progress.derby.wins, summary: document.getElementById('db-summary').innerText.includes('ДЕРБИ ЗА НАМИ') }));
-console.log('40th goal unit just finished:', s);
-console.log('PASS fifth goal gives the derby win; finale waits for the summary to close', s.total === 40 && s.pending === true && s.finaleOpen === false && s.mini === 'derby' && s.scores.join(',') === '5,0' && s.done === true && s.wins === 1 && s.summary);
+console.log('41st goal unit just finished:', s);
+console.log('PASS fifth goal gives the derby win; finale waits for the summary to close', s.total === 41 && s.pending === true && s.finaleOpen === false && s.mini === 'derby' && s.scores.join(',') === '5,0' && s.done === true && s.wins === 1 && s.summary);
 await page.keyboard.press('Space');
 await page.waitForFunction(() => !game.mini);
 await page.waitForFunction(() => Boolean(document.querySelector('.finale-layer')), null, { timeout: 4000 });
 await page.waitForTimeout(700);
 s = await page.evaluate(() => ({ total: game.totalDone(), stamp: document.querySelector('.finale-stamp').innerText.replace(/\s/g, ''), lead: document.querySelector('.finale-lead').innerText, finaleSeen: game.progress.finaleSeen, saved: JSON.parse(localStorage.getItem('lugovaya-save-v3')).derby }));
 console.log('new finale:', { total: s.total, stamp: s.stamp, finaleSeen: s.finaleSeen, saved: s.saved, mentionsDerby: s.lead.includes('дерби'), mentionsBaburino: s.lead.includes('Бабурино'), mentionsGory: s.lead.includes('Горы') });
-console.log('PASS derby victory opens the updated 40/40 finale', s.total === 40 && s.stamp === '40/40' && s.finaleSeen === true && s.saved?.done === true && s.saved?.wins === 1 && s.lead.includes('дерби') && s.lead.includes('Бабурино'));
+console.log('PASS derby victory opens the updated 41/41 finale', s.total === 41 && s.stamp === '41/41' && s.finaleSeen === true && s.saved?.done === true && s.saved?.wins === 1 && s.lead.includes('дерби') && s.lead.includes('Бабурино'));
 await page.screenshot({ path: 'shots/finale-40.png' });
 console.log('logs:', logs);
 await browser.close();
