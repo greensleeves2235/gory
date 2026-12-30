@@ -717,6 +717,15 @@ export class AudioEngine {
         this._osc('triangle', 190, t, 0.13, out, 0.14, { slideTo: 72 });
         this._osc('sine', 760, t + 0.13, 0.28, out, 0.055, { slideTo: 1180 });
         break;
+      case 'tackle':
+        this._osc('sine', 150, t, 0.17, out, 0.24, { slideTo: 42 });
+        this._noiseBurst(t, 0.2, 'bandpass', 520, 0.19, out);
+        this._noiseBurst(t + 0.02, 0.1, 'highpass', 2600, 0.07, out);
+        break;
+      case 'crowd':
+        this._noiseBurst(t, 0.68, 'bandpass', 860, 0.09, out);
+        this._noiseBurst(t + 0.1, 0.5, 'highpass', 2100, 0.032, out);
+        break;
       default:
         break;
     }

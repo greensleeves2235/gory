@@ -281,6 +281,7 @@ export class UI {
       { key: 'bottles', icon: '🍾', label: 'Собрать бутылки дяде Васе', short: 'Бутылки', value: Math.min(6, p.bottles?.delivered || 0), total: 6, hint: 'Шесть пустых бутылок спрятаны по Луговой. Сдай их дяде Васе у дома №14 и получишь жвачки Dunkin.' },
       { key: 'bugHunt', icon: '🔍', label: 'Выжечь лупой 10 жуков', short: 'Жуки', value: p.bugHunt?.done ? 10 : 0, total: 10, hint: 'Старый пень на левой обочине: наведи лупу, держи Пробел или кнопку и выжги 10 муравьёв и жуков за 45 секунд.' },
       { key: 'seryozha', icon: '🚗', label: 'Прокатиться на «Жигулях»', short: 'Машина', value: sr.rides > 0 ? 1 : 0, total: 1, hint: srHint },
+      { key: 'derby', icon: '🔥', label: 'Выиграть дерби у Бабурино', short: 'Дерби', value: p.derby?.done ? 1 : 0, total: 1, hint: 'Футбольное поле слева от ДК: полноценный матч 4 на 4 с деревней Бабурино до 5 голов. Жёсткие подкаты разрешены!' },
     ];
   }
 
@@ -447,6 +448,10 @@ export class UI {
         if (!sr.safeOpen) hint = 'Заперта · ключи от машины лежат в сейфе';
         else if (sr.rides <= 0) hint = 'Сесть за руль и прокатиться по Луговой!';
         else hint = 'Прокатиться ещё раз по Луговой';
+      } else if (item.kind === 'derby') {
+        icon = '🔥';
+        title = 'Дерби: Горы — Бабурино';
+        hint = p.derby.done ? 'Горы уже обыграли Бабурино · сыграть ещё раз' : 'Матч 4 на 4 до 5 голов · село Горы против деревни Бабурино';
       } else if (item.kind === 'dino') {
         icon = '🦕';
         title = item.def.name;
@@ -528,6 +533,7 @@ export class UI {
     if (item.kind === 'seryozha') return p.seryozha.rides > 0;
     if (item.kind === 'safe') return p.seryozha.safeOpen;
     if (item.kind === 'car') return p.seryozha.rides > 0;
+    if (item.kind === 'derby') return p.derby.done;
     return false;
   }
 
@@ -1133,10 +1139,10 @@ export class UI {
       [
         `<div class="finale-confetti" aria-hidden="true">${confetti}</div>`,
         '<div class="overlay-card finale-card">',
-        '  <div class="finale-stamp">39 / 39</div>',
+        '  <div class="finale-stamp">40 / 40</div>',
         '  <div class="mini-kicker">улица Луговая · лето удалось</div>',
         '  <h2 class="finale-title">ЛЕТО<br><span>УДАЛОСЬ!</span></h2>',
-        '  <p class="finale-lead">Четверо своих прошли Луговую вдоль и поперёк: забили гол, завели три колонки, оседлали велики, поставили мат, сложили домино и лего, собрали всех динозавриков, нашли четыре банданы, разбили окно камнями из теннисной ракетки, проучили гопников у ДК, сдали пустые бутылки дяде Васе за жвачки Dunkin, выжгли лупой десять жуков на старом пне, а для дяди Сережи собрали самогонный аппарат и прокатились на его «Жигулях». Штаб в сборе — каникулы удались.</p>',
+        '  <p class="finale-lead">Четверо своих прошли Луговую вдоль и поперёк: забили гол, завели три колонки, оседлали велики, поставили мат, сложили домино и лего, собрали всех динозавриков, нашли четыре банданы, разбили окно камнями из теннисной ракетки, проучили гопников у ДК, сдали пустые бутылки дяде Васе за жвачки Dunkin, выжгли лупой десять жуков на старом пне, собрали для дяди Сережи самогонный аппарат, прокатились на его «Жигулях», а на новом поле слева от ДК выиграли дерби у Бабурино. Штаб в сборе — каникулы удались.</p>',
         '  <div class="finale-stats">',
         `    <div><b>${g.progress.vibe}</b><span>вайба</span></div>`,
         `    <div><b>${formatTime(g.playTime)}</b><span>в пути</span></div>`,

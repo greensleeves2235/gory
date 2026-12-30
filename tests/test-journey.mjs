@@ -251,8 +251,40 @@ await page.keyboard.down('KeyW');
 await page.waitForFunction(() => game.mini?.credited === true, null, { timeout: 8000 });
 await page.keyboard.up('KeyW');
 winState = await page.evaluate(() => ({ rides: game.progress.seryozha.rides, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), row: document.querySelector('#quest-list .quest[data-quest="seryozha"]').className }));
-check('riding the Zhiguli 30 metres completes the Seryozha goal (34/39)', winState.rides === 1 && winState.total === 34 && winState.quest === '34 / 39' && winState.row.includes('done'), JSON.stringify(winState));
+check('riding the Zhiguli 30 metres completes the Seryozha goal (34/40)', winState.rides === 1 && winState.total === 34 && winState.quest === '34 / 40' && winState.row.includes('done'), JSON.stringify(winState));
 await page.keyboard.press('Escape');
+await page.waitForFunction(() => !game.mini);
+await sleep(250);
+
+// derby at the new pitch left of the House of Culture: 4×4 to five goals
+await page.evaluate(() => { const g = game; g.leader.pos.set(-8.55, 0, -83.2); g.leader.vx = g.leader.vz = 0; g.leader.yaw = -Math.PI / 2; g.cam.yaw = -Math.PI / 2 + 0.28; g.cam.dist = 8.4; g.cam.pitch = 0.3; g.snapCamera(); });
+await page.waitForFunction(() => game.near?.id === 'derby', null, { timeout: 3000 });
+await page.keyboard.press('KeyE');
+await page.waitForFunction(() => game.mini?.name === 'derby');
+await sleep(200);
+winState = await page.evaluate(() => { const m = game.mini; return { players: m.players.length, names: m.players.map((p) => p.name), scores: m.scores, total: m.totalDone ? null : game.totalDone() }; });
+check('derby kickoff: 4×4 under a top-down camera — ГорЫ vs Бабурино, 0:0', winState.players === 8 && winState.names.includes('Вантей') && winState.names.includes('Кузя') && winState.scores.join(',') === '0,0' && winState.total === 34, JSON.stringify(winState));
+await page.evaluate(() => {
+  const m = game.mini;
+  m.celebration = 0; m.freeze = 0; m.scores = [4, 0]; m.elapsed = 0; m.updateHud();
+  for (const p of m.players) { p.down = 0; p.slide = null; p.vx = 0; p.vz = 0; p.tackleCd = 6; p.kickCd = 0; p.aiTimer = 0; }
+  const v = m.players.find((p) => p.name === 'Вантей');
+  v.x = 8.2; v.z = 0.4; v.yaw = Math.PI / 2;
+  for (const p of m.players) {
+    if (p === v) continue;
+    if (p.team === 1) { p.down = 6; p.x = p.isGK ? 9.1 : 4.4; p.z = p.isGK ? 1.55 : (p.z >= 0 ? 3.0 : -3.0); }
+    else { p.x = -7.5; p.z = p.z >= 0 ? 2.5 : -2.5; }
+  }
+  m.ball.owner = v; m.ball.vx = 0; m.ball.vz = 0; m.ball.x = v.x + 0.43; m.ball.z = v.z; m.ball.pickupLock = 0;
+  m.activeIdx = v.idx; m.animatePlayers(0); m.placeBall(); m.updateHud();
+});
+await sleep(90);
+await page.keyboard.press('Space');
+await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 7000 });
+await sleep(250);
+winState = await page.evaluate(() => ({ done: game.progress.derby.done, wins: game.progress.derby.wins, scores: game.mini.scores, won: game.mini.won, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), row: document.querySelector('#quest-list .quest[data-quest="derby"]').className }));
+check('Gory wins the derby 5:0 — daily goal done, 35/40', winState.done && winState.wins === 1 && winState.scores.join(',') === '5,0' && winState.won && winState.total === 35 && winState.quest === '35 / 40' && winState.row.includes('done'), JSON.stringify(winState));
+await page.keyboard.press('Space');
 await page.waitForFunction(() => !game.mini);
 await sleep(250);
 
@@ -322,7 +354,7 @@ for (let s = 0; s < 2; s++) {
   await sleep(250);
 }
 state = await page.evaluate(() => ({ done: game.totalDone(), speakers: game.progress.speakers, finale: Boolean(document.querySelector('.finale-layer')) }));
-check('38 of 39 before final speaker, no premature finale', state.done === 38 && state.speakers.every(Boolean) === false && state.finale === false, JSON.stringify(state));
+check('39 of 40 before final speaker, no premature finale', state.done === 39 && state.speakers.every(Boolean) === false && state.finale === false, JSON.stringify(state));
 
 // final speaker triggers pending finale after the rhythm card closes
 await page.evaluate(() => { const g = game; g.leader.pos.set(-5.3, 0, -58.5); g.leader.vx = g.leader.vz = 0; });
@@ -333,7 +365,7 @@ await sleep(250);
 await page.click('#rhythm-skip');
 await page.waitForFunction(() => game.mini?.finished === true);
 state = await page.evaluate(() => ({ done: game.totalDone(), pending: game.pendingFinale, finale: Boolean(document.querySelector('.finale-layer')), mini: game.mini?.name }));
-check('39 of 39 reached, finale deferred while mini is open', state.done === 39 && state.finale === false && state.pending === true, JSON.stringify(state));
+check('40 of 40 reached, finale deferred while mini is open', state.done === 40 && state.finale === false && state.pending === true, JSON.stringify(state));
 await page.keyboard.press('Space');
 await page.waitForFunction(() => !game.mini);
 await page.waitForFunction(() => Boolean(document.querySelector('.finale-layer')), null, { timeout: 4000 });
@@ -352,7 +384,7 @@ await page.reload({ waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => !!window.game);
 await sleep(700);
 state = await page.evaluate(() => ({ startLabel: document.getElementById('start-btn-label').textContent, hasSave: game.hasSave, done: game.totalDone(), vibe: game.progress.vibe }));
-check('save persisted across reload', state.done === 39 && state.hasSave === true && state.startLabel.includes('Продолжить'), JSON.stringify(state));
+check('save persisted across reload', state.done === 40 && state.hasSave === true && state.startLabel.includes('Продолжить'), JSON.stringify(state));
 await page.screenshot({ path: 'shots/title-return.png' });
 await page.click('#title-album-btn');
 await page.waitForFunction(() => document.querySelector('.album-layer'));
@@ -362,8 +394,8 @@ await page.keyboard.press('Escape');
 await sleep(250);
 await page.click('#start-btn');
 await sleep(900);
-state = await page.evaluate(() => ({ state: game.state, active: game.active, done: game.totalDone(), dinos: game.progress.dinos.length, bandanas: game.progress.bandanas.length, pickupsVisible: game.world.pickups.filter((p) => !p.collected).length, windowDone: game.progress.windowGame.done, windowPanesHidden: game.world.windowTarget.panes.every((p) => !p.mesh.visible), gopnikDone: game.progress.gopnik.done, bottlesDelivered: game.progress.bottles.delivered, gum: game.progress.bottles.gum, bottlesHidden: game.world.bottles.every((b) => !b.root.visible), gumPocket: document.getElementById('gum-count').textContent, bugHuntDone: game.progress.bugHunt.done, bugHuntBest: game.progress.bugHunt.best, seryozha: game.progress.seryozha, mini: game.mini?.name || null, vibe: game.progress.vibe }));
-check('continued game restored progress', state.state === 'playing' && state.done === 39 && state.pickupsVisible === 0 && state.windowDone === true && state.gopnikDone === true && state.bottlesDelivered === 6 && state.gum === 6 && state.bottlesHidden && state.gumPocket === '6' && state.bugHuntDone === true && state.bugHuntBest === 10 && state.seryozha.rides === 1 && state.seryozha.parts.length === 4 && state.seryozha.safeOpen === true, JSON.stringify(state));
+state = await page.evaluate(() => ({ state: game.state, active: game.active, done: game.totalDone(), dinos: game.progress.dinos.length, bandanas: game.progress.bandanas.length, pickupsVisible: game.world.pickups.filter((p) => !p.collected).length, windowDone: game.progress.windowGame.done, windowPanesHidden: game.world.windowTarget.panes.every((p) => !p.mesh.visible), gopnikDone: game.progress.gopnik.done, bottlesDelivered: game.progress.bottles.delivered, gum: game.progress.bottles.gum, bottlesHidden: game.world.bottles.every((b) => !b.root.visible), gumPocket: document.getElementById('gum-count').textContent, bugHuntDone: game.progress.bugHunt.done, bugHuntBest: game.progress.bugHunt.best, seryozha: game.progress.seryozha, derby: game.progress.derby, mini: game.mini?.name || null, vibe: game.progress.vibe }));
+check('continued game restored progress', state.state === 'playing' && state.done === 40 && state.pickupsVisible === 0 && state.windowDone === true && state.gopnikDone === true && state.bottlesDelivered === 6 && state.gum === 6 && state.bottlesHidden && state.gumPocket === '6' && state.bugHuntDone === true && state.bugHuntBest === 10 && state.seryozha.rides === 1 && state.seryozha.parts.length === 4 && state.seryozha.safeOpen === true && state.derby.done === true && state.derby.wins === 1, JSON.stringify(state));
 await page.screenshot({ path: 'shots/continue.png' });
 console.log('VIBE', vibeBefore, '->', state.vibe);
 console.log('LOGS', JSON.stringify(logs));

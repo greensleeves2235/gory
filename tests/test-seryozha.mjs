@@ -47,7 +47,7 @@ let s = await page.evaluate(() => ({
   carPos: game.world.car.position.toArray().map((v) => +v.toFixed(2)),
   total: game.totalDone(),
 }));
-check('fresh game: 39 daily goal units, Seryozha, safe, hidden parts and parked car exist', s.count === '0 / 39' && s.rows.length === 12 && s.rows[s.rows.length - 1] === 'seryozha' && s.row.includes('Прокатиться на «Жигулях»') && s.row.includes('0/1') && s.sr.met === false && s.sr.parts.length === 0 && s.parts.every((p) => !p.active && !p.visible) && s.safeOpen === false && s.carPos.join(',') === '-8.05,0,61.8' && s.total === 0, JSON.stringify(s));
+check('fresh game: 40 daily goal units, Seryozha, safe, hidden parts and parked car exist', s.count === '0 / 40' && s.rows.length === 13 && s.rows[s.rows.length - 2] === 'seryozha' && s.row.includes('Прокатиться на «Жигулях»') && s.row.includes('0/1') && s.sr.met === false && s.sr.parts.length === 0 && s.parts.every((p) => !p.active && !p.visible) && s.safeOpen === false && s.carPos.join(',') === '-8.05,0,61.8' && s.total === 0, JSON.stringify(s));
 
 // before getting the task, the parts cannot be picked up
 await teleport(-8.6, 50.9, Math.PI / 2 - 0.2, 5.2, 0.22);
@@ -107,7 +107,7 @@ for (let i = 0; i < 4; i++) {
   if (i === 0) check('part prompt shows the count; E picks up the detail', before.prompt.includes('Крышка с трубочкой') && before.prompt.includes('0/4') && (await page.evaluate(() => game.progress.seryozha.parts.length === 1)), JSON.stringify(before));
 }
 s = await page.evaluate(() => ({ parts: game.progress.seryozha.parts, active: game.world.parts.some((p) => p.active), codeGiven: game.progress.seryozha.codeGiven, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), toast: document.getElementById('toast-root').innerText }));
-check('all four parts collected: task still awaiting the code, daily goal not yet counted', s.parts.length === 4 && s.active === false && s.codeGiven === false && s.total === 0 && s.quest === '0 / 39' && s.toast.includes('Все 4 детали собраны'), JSON.stringify({ ...s, toast: s.toast.slice(-200) }));
+check('all four parts collected: task still awaiting the code, daily goal not yet counted', s.parts.length === 4 && s.active === false && s.codeGiven === false && s.total === 0 && s.quest === '0 / 40' && s.toast.includes('Все 4 детали собраны'), JSON.stringify({ ...s, toast: s.toast.slice(-200) }));
 
 // return to Seryozha: he gives the safe code
 await teleport(-6.55, 20.2, Math.PI / 2 - 0.05, 6.0, 0.16);
@@ -151,7 +151,7 @@ await page.keyboard.press('Enter');
 await page.waitForFunction(() => game.mini?.done === true, null, { timeout: 2500 });
 await sleep(350);
 s = await page.evaluate(() => ({ done: game.progress.seryozha.safeOpen, worldOpen: game.world.safe.open, keyVisible: game.world.safe.keyGroup.visible, doorRot: game.world.safe.door.rotation.y, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), summary: document.getElementById('sf-summary').innerText, toast: document.getElementById('toast-root').innerText }));
-check('code 1964 opens the safe: door swings, keys appear, but the daily goal is not complete until the ride', s.done === true && s.worldOpen === true && s.keyVisible === true && s.doorRot < -1 && s.total === 0 && s.quest === '0 / 39' && s.summary.includes('СЕЙФ ОТКРЫТ') && s.summary.includes('Ключи от машины') && s.toast.includes('Ключи от машины у тебя'), JSON.stringify({ ...s, summary: s.summary.slice(0, 160) }));
+check('code 1964 opens the safe: door swings, keys appear, but the daily goal is not complete until the ride', s.done === true && s.worldOpen === true && s.keyVisible === true && s.doorRot < -1 && s.total === 0 && s.quest === '0 / 40' && s.summary.includes('СЕЙФ ОТКРЫТ') && s.summary.includes('Ключи от машины') && s.toast.includes('Ключи от машины у тебя'), JSON.stringify({ ...s, summary: s.summary.slice(0, 160) }));
 await page.screenshot({ path: 'shots/seryozha-safe-open.png' });
 await page.keyboard.press('Space');
 await page.waitForFunction(() => !game.mini);
@@ -176,7 +176,7 @@ await sleep(120);
 await page.screenshot({ path: 'shots/seryozha-car-drive.png' });
 await page.keyboard.up('KeyW');
 s = await page.evaluate(() => ({ dist: game.mini.dist, speed: game.mini.speed, rides: game.progress.seryozha.rides, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), rowClass: document.querySelector('#quest-list .quest[data-quest="seryozha"]').className, row: document.querySelector('#quest-list .quest[data-quest="seryozha"]').innerText.replace(/\n/g, ' | '), task: document.getElementById('car-task').textContent, feedback: document.getElementById('car-feedback').textContent, toast: document.getElementById('toast-root').innerText, speedText: document.getElementById('car-speed').textContent, distText: document.getElementById('car-dist').textContent }));
-check('driving 30 metres completes the ride: goal, +180 vibe, toast, task turns green', s.dist >= 30 && s.rides === 1 && s.total === 1 && s.quest === '1 / 39' && s.rowClass.includes('done') && s.row.includes('1/1') && s.task.includes('Зачёт') && s.feedback.includes('+180') && s.toast.includes('Прокатился по Луговой') && Number(s.speedText) > 0 && Number(s.distText) >= 30, JSON.stringify(s));
+check('driving 30 metres completes the ride: goal, +180 vibe, toast, task turns green', s.dist >= 30 && s.rides === 1 && s.total === 1 && s.quest === '1 / 40' && s.rowClass.includes('done') && s.row.includes('1/1') && s.task.includes('Зачёт') && s.feedback.includes('+180') && s.toast.includes('Прокатился по Луговой') && Number(s.speedText) > 0 && Number(s.distText) >= 30, JSON.stringify(s));
 
 const yawBefore = await page.evaluate(() => game.mini.yaw);
 await page.keyboard.down('KeyD');
@@ -189,7 +189,7 @@ await page.keyboard.press('Escape');
 await page.waitForFunction(() => !game.mini);
 await sleep(450);
 s = await page.evaluate(() => ({ state: game.state, chars: game.characters.every((c) => c.root.visible), carPos: game.world.car.position.toArray().map((v) => +v.toFixed(2)), carRot: +game.world.car.rotation.y.toFixed(3), prompt: document.getElementById('interact-prompt').innerText, rowClass: document.querySelector('#quest-list .quest[data-quest="seryozha"]').className, quest: document.getElementById('quest-count').textContent.trim(), rides: game.progress.seryozha.rides }));
-check('Esc exits the drive and parks the car back at house #1; the goal stays done', s.state === 'playing' && s.chars && s.carPos.join(',') === '-8.05,0,61.8' && Math.abs(s.carRot - 0.035) < 0.01 && s.prompt.includes('Прокатиться ещё раз по Луговой') && s.rowClass.includes('done') && s.quest === '1 / 39' && s.rides === 1, JSON.stringify(s));
+check('Esc exits the drive and parks the car back at house #1; the goal stays done', s.state === 'playing' && s.chars && s.carPos.join(',') === '-8.05,0,61.8' && Math.abs(s.carRot - 0.035) < 0.01 && s.prompt.includes('Прокатиться ещё раз по Луговой') && s.rowClass.includes('done') && s.quest === '1 / 40' && s.rides === 1, JSON.stringify(s));
 await page.screenshot({ path: 'shots/seryozha-car-after.png' });
 
 // saved progress survives reload
@@ -199,6 +199,6 @@ await sleep(700);
 await page.click('#start-btn');
 await sleep(900);
 s = await page.evaluate(() => ({ state: game.state, sr: game.progress.seryozha, partsActive: game.world.parts.some((p) => p.active), safeOpen: game.world.safe.open, keyVisible: game.world.safe.keyGroup.visible, carPos: game.world.car.position.toArray().map((v) => +v.toFixed(2)), total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), rowClass: document.querySelector('#quest-list .quest[data-quest="seryozha"]').className, saved: JSON.parse(localStorage.getItem('lugovaya-save-v3')).seryozha }));
-check('all Seryozha stages, parts, opened safe and ride goal are saved across reload', s.state === 'playing' && s.sr.met === true && s.sr.parts.length === 4 && s.sr.codeGiven === true && s.sr.safeOpen === true && s.sr.rides === 1 && s.partsActive === false && s.safeOpen && s.keyVisible && s.carPos.join(',') === '-8.05,0,61.8' && s.total === 1 && s.quest === '1 / 39' && s.rowClass.includes('done') && s.saved?.rides === 1, JSON.stringify(s));
+check('all Seryozha stages, parts, opened safe and ride goal are saved across reload', s.state === 'playing' && s.sr.met === true && s.sr.parts.length === 4 && s.sr.codeGiven === true && s.sr.safeOpen === true && s.sr.rides === 1 && s.partsActive === false && s.safeOpen && s.keyVisible && s.carPos.join(',') === '-8.05,0,61.8' && s.total === 1 && s.quest === '1 / 40' && s.rowClass.includes('done') && s.saved?.rides === 1, JSON.stringify(s));
 console.log('LOGS', JSON.stringify(logs));
 await browser.close();

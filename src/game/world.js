@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { G, mesh, mergedMesh, piece, mergeParts, mulberry32, range, pick, clamp, damp, bakeStatic } from './utils.js';
 import * as TX from './textures.js';
 import { stdMat } from './characters.js';
+import { DERBY } from './derbyData.js';
 import { DINO_DEFS, BANDANA_DEFS, makeDino, makeBandana, makeEmptyBottle, makeStillPart } from './items.js';
 import {
   buildSpeakerStation,
@@ -21,6 +22,7 @@ import {
   buildBugStump,
   buildSeryozha,
   buildSafe,
+  buildDerbyPitch,
   buildClubHouse,
 } from './stations.js';
 
@@ -1481,7 +1483,7 @@ export function buildWorld(scene, renderer) {
   addTree(makePoplar, 12.8, -57.2, 0.98);
   addTree(makeSpruce, -12.15, -51.7, 0.88);
   addTree(makeBirch, -12.45, -75.0, 1.04);
-  addTree(makePoplar, -13.3, -84.8, 0.94);
+addTree(makePoplar, -38.4, -84.8, 0.94);
   addTree(makeSpruce, 13.25, -84.3, 0.92);
 
   // bushes along the front yards (never right on a gate)
@@ -1503,7 +1505,11 @@ export function buildWorld(scene, renderer) {
   for (const side of [-1, 1]) {
     for (let i = 0; i < 15; i++) {
       const t = makeBackgroundTree(treeRng, range(treeRng, 1.05, 1.5), mats);
-      t.position.set(side * range(treeRng, 23, 36), 0, -86 + i * 12 + range(treeRng, -3, 3));
+      let tx = side * range(treeRng, 23, 36);
+      let tz = -86 + i * 12 + range(treeRng, -3, 3);
+      // keep the clearing for the derby pitch left of the House of Culture
+      if (side === -1 && tz > -108 && tz < -70) tx = -range(treeRng, 42, 50);
+      t.position.set(tx, 0, tz);
       group.add(t);
     }
   }
@@ -2275,6 +2281,23 @@ export function buildWorld(scene, renderer) {
     part.root.visible = false;
     part.ring.visible = false;
   };
+
+  // ---- Дерби Луговой: футбольное поле слева от ДК ---------------------------
+  const derbyPitch = buildDerbyPitch();
+  derbyPitch.position.set(DERBY.centerX, 0, DERBY.centerZ);
+  group.add(derbyPitch);
+  world.derbyPitch = derbyPitch;
+  world.pitchArea = { ...DERBY.pocket };
+  world.interactables.push({
+    id: 'derby',
+    kind: 'derby',
+    pos: new THREE.Vector3(DERBY.centerX + DERBY.halfL + 0.65, 0, DERBY.centerZ),
+    markerPos: new THREE.Vector3(DERBY.centerX, 2.5, DERBY.centerZ),
+    radius: 3.15,
+    icon: '🔥',
+    title: 'Дерби: Горы — Бабурино',
+    hint: 'Матч 4 на 4 до 5 голов',
+  });
 
   // LEGO yard
   const legoRoot = new THREE.Group();

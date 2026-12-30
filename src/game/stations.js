@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { G, mesh, mergedMesh, piece, mergeParts, mulberry32, range } from './utils.js';
 import { makeCanvas, bannerTexture } from './textures.js';
 import { stdMat, makeBike } from './characters.js';
+import { DERBY } from './derbyData.js';
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -1592,6 +1593,114 @@ export function buildSafe() {
   }
   g.add(key);
   g.userData = { door, key };
+  return g;
+}
+
+// ---------------------------------------------------------------------------
+// Дерби Луговой: футбольное поле слева от Дома культуры
+// ---------------------------------------------------------------------------
+export function buildDerbyPitch() {
+  const g = new THREE.Group();
+  g.name = 'derby-pitch';
+  const turfBase = stdMat('#4c8740', { rough: 0.96 });
+  const stripeA = stdMat('#5a9748', { rough: 0.95 });
+  const stripeB = stdMat('#4f8d40', { rough: 0.95 });
+  const lineMat = stdMat('#f2eddf', { rough: 0.88 });
+  const postMat = stdMat('#eeeade', { rough: 0.45, metal: 0.25 });
+  const netMat = new THREE.MeshBasicMaterial({ color: '#f8f2df', transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+  const mudMat = new THREE.MeshBasicMaterial({ color: '#8f7c57', transparent: true, opacity: 0.36, depthWrite: false });
+  const blue = stdMat('#2f6291', { rough: 0.9 });
+  const blueLight = stdMat('#4b88b5', { rough: 0.9 });
+  const yellow = stdMat('#e2b24b', { rough: 0.86 });
+  const red = stdMat('#ad382d', { rough: 0.9 });
+  const redDark = stdMat('#7e2720', { rough: 0.92 });
+  const cream = stdMat('#eee4d1', { rough: 0.88 });
+  const skinMats = [stdMat('#d8a67e', { rough: 0.84 }), stdMat('#c9956e', { rough: 0.84 }), stdMat('#e1b894', { rough: 0.84 })];
+  const hairMats = [stdMat('#49382b', { rough: 0.94 }), stdMat('#8e7b63', { rough: 0.94 }), stdMat('#2e2a26', { rough: 0.94 }), stdMat('#c2a56e', { rough: 0.94 }), stdMat('#bd7b42', { rough: 0.94 })];
+  const line = (w, d, x, z) => add(g, G.box(w, .012, d), lineMat, x, .052, z);
+  const flat = (radius, x, z, mat, y = .0583) => add(g, new THREE.CircleGeometry(radius, 24), mat, x, y, z, { rx: -Math.PI / 2 });
+
+  // turf with mown stripes
+  add(g, G.box(21.5, .035, 9.45), turfBase, 0, .018, 0);
+  for (let i = 0; i < 10; i++) {
+    add(g, G.plane(2.02, 8.08), i % 2 ? stripeA : stripeB, -9.1 + i * 2.02, .04, 0, { rx: -Math.PI / 2 });
+  }
+  // touch lines, halfway line, centre circle
+  line(20.5, .075, 0, -4.03);
+  line(20.5, .075, 0, 4.03);
+  line(.075, 8.1, -10.0, 0);
+  line(.075, 8.1, 10.0, 0);
+  line(.06, 8.08, 0, 0);
+  add(g, G.torus(1.65, .04, 6, 34), lineMat, 0, .046, 0, { rx: Math.PI / 2 });
+  flat(.1, 0, 0, lineMat);
+  for (const s of [-1, 1]) {
+    // penalty area
+    line(.06, 4.0, s * 7.4, 0);
+    line(2.66, .06, s * 8.73, -1.97);
+    line(2.66, .06, s * 8.73, 1.97);
+    // goal area
+    line(.06, 2.54, s * 8.82, 0);
+    line(1.22, .06, s * 9.4, -1.25);
+    line(1.22, .06, s * 9.4, 1.25);
+    flat(.085, s * 8.02, 0, lineMat);
+    // goal posts, crossbar and a simple net
+    for (const z of [-1.5, 1.5]) {
+      add(g, G.cyl(.075, .075, 1.05, 10), postMat, s * 10.06, .54, z);
+      add(g, G.cyl(.024, .024, .9, 8), postMat, s * 11.1, .48, z);
+      add(g, G.box(1.1, .046, .046), postMat, s * 10.58, 1.065, z);
+    }
+    add(g, G.box(.06, .06, 3.1), postMat, s * 10.06, 1.07, 0);
+    add(g, new THREE.PlaneGeometry(3.06, 1.0), netMat, s * 11.1, .53, 0, { ry: Math.PI / 2 });
+    add(g, new THREE.PlaneGeometry(1.08, 1.0), netMat, s * 10.58, .53, -1.5);
+    add(g, new THREE.PlaneGeometry(1.08, 1.0), netMat, s * 10.58, .53, 1.5);
+    add(g, new THREE.PlaneGeometry(1.08, 3.06), netMat, s * 10.58, 1.065, 0, { rx: -Math.PI / 2 });
+    // corner flags: blue at the west corners, red at the east ones
+    for (const z of [-1, 1]) {
+      add(g, G.cyl(.018, .018, .7, 6), postMat, s * 10.2, .35, z * 4.16);
+      add(g, G.box(.3, .18, .024), s < 0 ? blueLight : red, s * 10.2 + (s < 0 ? -.17 : .17), .6, z * 4.16);
+    }
+    // trampled patches in front of the goals
+    flat(.42, s * 8.2, -.6, mudMat, .057);
+    flat(.26, s * 8.8, .7, mudMat, .057);
+  }
+  // banners painted along the touchlines
+  const banN = labelPlane('ДЕРБИ ЛУГОВОЙ · СЕЛО ГОРЫ', { w: 11.6, h: .43, bg: '#1e3d62', fg: '#f7e8c5', size: [1400, 104], weight: 900 });
+  banN.rotation.x = -Math.PI / 2;
+  banN.position.set(0, .066, -4.42);
+  g.add(banN);
+  const banS = labelPlane('ДЕРЕВНЯ БАБУРИНО · ДО 5 ГОЛОВ', { w: 11.6, h: .43, bg: '#74231f', fg: '#ffe9b5', size: [1400, 104], weight: 900 });
+  banS.rotation.x = -Math.PI / 2;
+  banS.position.set(0, .066, 4.42);
+  g.add(banS);
+  // two noisy banks of supporters: Gory on the north side, Baburino on the south
+  for (let i = 0; i < 8; i++) {
+    const x = -7.7 + i * 2.2 + (i % 2 ? .12 : -.08);
+    // Gory fans
+    const gn = -1;
+    const zN = gn * 5.15 + (i % 2 ? .05 : -.05);
+    add(g, G.cyl(.14, .17, .48, 8), [blue, blueLight, cream, yellow][i % 4], x + .1, .3, zN);
+    add(g, G.sphere(.115, 9, 6), skinMats[i % 3], x + .1, .66, zN);
+    add(g, G.sphere(.125, 9, 5), hairMats[i % hairMats.length], x + .1, .735, zN, { scale: [1, .55, 1] });
+    if (i % 2 === 0) {
+      add(g, G.box(.07, .34, .07), blueLight, x - .14, .64, zN, { rz: .38 });
+      add(g, G.box(.07, .08, .07), skinMats[i % 3], x - .21, .82, zN);
+    }
+    // Baburino fans
+    const zS = -gn * 5.15 + (i % 2 ? -.05 : .05);
+    add(g, G.cyl(.14, .17, .48, 8), [red, redDark, cream, yellow][i % 4], -x - .1, .3, zS);
+    add(g, G.sphere(.115, 9, 6), skinMats[(i + 1) % 3], -x - .1, .66, zS);
+    add(g, G.sphere(.125, 9, 5), hairMats[(i + 2) % hairMats.length], -x - .1, .735, zS, { scale: [1, .55, 1] });
+    if (i % 2 === 1) {
+      add(g, G.box(.07, .34, .07), red, -x + .04, .64, zS, { rz: -.38 });
+      add(g, G.box(.07, .08, .07), skinMats[(i + 1) % 3], -x + .11, .82, zS);
+    }
+  }
+  g.traverse((o) => {
+    if (o.isMesh) {
+      o.receiveShadow = true;
+      if (!o.material?.transparent) o.castShadow = true;
+    }
+  });
   return g;
 }
 

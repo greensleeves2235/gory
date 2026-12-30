@@ -5,6 +5,7 @@ import { AudioEngine, TRACKS } from './audio.js';
 import { UI } from './ui.js';
 import { RhythmMini, FootballMini, BoardMini, LegoMini, HQMini, WindowMini, SashaMini, GopnikFightMini, VasyaMini, StumpMini } from './minigames.js';
 import { SeryozhaDialog, SafeMini, DriveMini, SERYOZHA_CODE } from './seryozha.js';
+import { DerbyMini } from './derby.js';
 import { clamp, damp, dampAngle, G } from './utils.js';
 import { softDotTexture as softDot } from './textures.js';
 
@@ -48,6 +49,7 @@ function defaultProgress() {
     bottles: { collected: [], delivered: 0, gum: 0 },
     bugHunt: { done: false, wins: 0, best: 0 },
     seryozha: { met: false, parts: [], codeGiven: false, safeOpen: false, rides: 0 },
+    derby: { done: false, wins: 0 },
     sashaPeeked: false,
     sashaSoaked: false,
     sashaWashes: 0,
@@ -211,11 +213,13 @@ export class Game {
       p.seryozha.codeGiven = Boolean(sr.codeGiven) && p.seryozha.parts.length === 4;
       p.seryozha.safeOpen = Boolean(sr.safeOpen) && p.seryozha.codeGiven;
       p.seryozha.rides = Math.max(0, Number(sr.rides) || 0);
+      p.derby.done = Boolean(data.derby?.done);
+      p.derby.wins = Math.max(0, Number(data.derby?.wins) || 0);
       p.sashaPeeked = Boolean(data.sashaPeeked);
       p.sashaSoaked = Boolean(data.sashaSoaked);
       p.sashaWashes = Number(data.sashaWashes) || 0;
       // Old saves did not know about the newer goals: let them celebrate the updated 22/22 finale.
-      p.finaleSeen = Boolean(data.finaleSeen) && Boolean(data.windowGame?.done) && Boolean(data.gopnik?.done) && p.bottles.delivered >= 6 && p.bugHunt.done && p.seryozha.rides > 0;
+      p.finaleSeen = Boolean(data.finaleSeen) && Boolean(data.windowGame?.done) && Boolean(data.gopnik?.done) && p.bottles.delivered >= 6 && p.bugHunt.done && p.seryozha.rides > 0 && p.derby.done;
       p.playTime = Number(data.playTime) || 0;
       p.pos = data.pos && Number.isFinite(data.pos.x) && Number.isFinite(data.pos.z) ? data.pos : null;
       this.progress = p;
@@ -662,8 +666,20 @@ export class Game {
           }
         }
       }
-      pos.x = clamp(pos.x, b.minX, b.maxX);
-      pos.z = clamp(pos.z, b.minZ, b.maxZ);
+      const pitchArea = this.world.pitchArea;
+      if (pitchArea) {
+        const inPitchRow = pos.z >= pitchArea.zMin && pos.z <= pitchArea.zMax;
+        if (pos.x < b.minX && !inPitchRow) {
+          pos.z = clamp(pos.z, pitchArea.zMin, pitchArea.zMax);
+          pos.x = clamp(pos.x, pitchArea.minX, b.minX);
+        } else {
+          pos.x = clamp(pos.x, inPitchRow ? pitchArea.minX : b.minX, b.maxX);
+          pos.z = clamp(pos.z, b.minZ, b.maxZ);
+        }
+      } else {
+        pos.x = clamp(pos.x, b.minX, b.maxX);
+        pos.z = clamp(pos.z, b.minZ, b.maxZ);
+      }
     }
   }
 
@@ -852,7 +868,7 @@ export class Game {
     });
 
     // selection ring
-    this.selectRing.visible = this.state === 'playing' && !['football', 'vasya', 'bugs', 'seryozha', 'safe', 'car'].includes(this.mini?.name);
+    this.selectRing.visible = this.state === 'playing' && !['football', 'vasya', 'bugs', 'seryozha', 'safe', 'car', 'derby'].includes(this.mini?.name);
     if (this.selectRing.visible) {
       this.selectRing.position.set(L.pos.x, L.pos.y + 0.045, L.pos.z);
       this.selectRing.rotation.z = this.time * 0.35;
@@ -887,7 +903,9 @@ export class Game {
     let px = tx + Math.sin(yaw) * Math.cos(pitch) * dist;
     let py = ty + Math.sin(pitch) * dist + 0.2;
     let pz = tz + Math.cos(yaw) * Math.cos(pitch) * dist;
-    px = clamp(px, -10.0, 10.0);
+    const pitchArea = this.world.pitchArea;
+    const nearPitch = pitchArea && this.leader.pos.x < -8.2 && this.leader.pos.z > pitchArea.zMin - 3.0 && this.leader.pos.z < pitchArea.zMax + 1.4;
+    px = clamp(px, nearPitch ? pitchArea.minX + 0.4 : -10.0, 10.0);
     pz = clamp(pz, b.minZ - 2.2, b.maxZ + 4.6);
     py = Math.max(0.9, py);
     const lookX = tx - Math.sin(yaw) * 0.32;
@@ -948,6 +966,7 @@ export class Game {
     this.camera.fov = this.cam.fov;
     this.camera.updateProjectionMatrix();
     this.camera.lookAt(this.cam.look);
+    if (mc?.roll) this.camera.rotateZ(mc.roll);
   }
 
   // ---------------------------------------------------------------------
@@ -1050,6 +1069,9 @@ export class Game {
         break;
       case 'car':
         this.enterCar();
+        break;
+      case 'derby':
+        this.startMini(new DerbyMini(this));
         break;
       case 'dino':
       case 'bandana':
@@ -1395,6 +1417,7 @@ export class Game {
       Math.min(6, p.bottles?.delivered || 0) +
       (p.bugHunt?.done ? 10 : 0) +
       (p.seryozha?.rides > 0 ? 1 : 0) +
+      (p.derby?.done ? 1 : 0) +
       Math.min(8, p.dinos.length) +
       Math.min(4, p.bandanas.length)
     );
@@ -1408,7 +1431,7 @@ export class Game {
 
   maybeFinale() {
     if (this.progress.finaleSeen || this.state !== 'playing') return;
-    if (this.totalDone() < 39) return;
+    if (this.totalDone() < 40) return;
     if (this.mini || this.ui.isBlocking()) {
       this.pendingFinale = true;
       return;

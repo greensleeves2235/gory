@@ -28,7 +28,7 @@ let s = await page.evaluate(() => ({
   bugHunt: game.progress.bugHunt,
   charsVisible: game.characters.every((c) => c.root.visible),
 }));
-check('fresh game: 39 daily goal units, old bug stump waiting on the left shoulder', s.count === '0 / 39' && s.rows.length === 12 && s.rows[s.rows.length - 2] === 'bugHunt' && s.row.includes('Выжечь лупой 10 жуков') && s.row.includes('0/10') && s.stump && s.total === 0 && s.bugHunt.done === false && s.charsVisible, JSON.stringify(s));
+check('fresh game: 40 daily goal units, old bug stump waiting on the left shoulder', s.count === '0 / 40' && s.rows.length === 13 && s.rows[s.rows.length - 3] === 'bugHunt' && s.row.includes('Выжечь лупой 10 жуков') && s.row.includes('0/10') && s.stump && s.total === 0 && s.bugHunt.done === false && s.charsVisible, JSON.stringify(s));
 
 await page.evaluate(() => {
   const g = game;
@@ -94,7 +94,7 @@ await page.evaluate(() => { game.mini.timeLeft = 0.12; });
 await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 3000 });
 await sleep(350);
 s = await page.evaluate(() => ({ won: game.mini.won, burned: game.mini.burned, done: game.progress.bugHunt.done, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), summary: document.getElementById('st-summary').innerText, layerDone: game.mini.el.classList.contains('done'), lens: game.mini.lens.visible }));
-check('time runs out: defeat, no daily progress, lens hidden', s.won === false && s.done === false && s.total === 0 && s.quest === '0 / 39' && s.summary.includes('СОЛНЦЕ СПРЯТАЛОСЬ') && s.layerDone && !s.lens, JSON.stringify({ ...s, summary: s.summary.slice(0, 160) }));
+check('time runs out: defeat, no daily progress, lens hidden', s.won === false && s.done === false && s.total === 0 && s.quest === '0 / 40' && s.summary.includes('СОЛНЦЕ СПРЯТАЛОСЬ') && s.layerDone && !s.lens, JSON.stringify({ ...s, summary: s.summary.slice(0, 160) }));
 await page.screenshot({ path: 'shots/bugs-fail.png' });
 await page.keyboard.press('KeyR');
 await page.waitForFunction(() => game.mini?.phase === 'hunt' && game.mini.burned === 0, null, { timeout: 3000 });
@@ -113,7 +113,7 @@ for (let guard = 0; guard < 340; guard++) {
 await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 7000 });
 await sleep(450);
 s = await page.evaluate(() => { const m = game.mini; const p = game.progress.bugHunt; return { phase: m.phase, won: m.won, burned: m.burned, timeLeft: m.timeLeft, done: p.done, wins: p.wins, best: p.best, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), rowClass: document.querySelector('#quest-list .quest[data-quest="bugHunt"]').className, row: document.querySelector('#quest-list .quest[data-quest="bugHunt"]').innerText.replace(/\n/g, ' | '), summary: document.getElementById('st-summary').innerText, summaryHidden: document.getElementById('st-summary').hidden, vibe: game.progress.vibe, toast: document.getElementById('toast-root').innerText, lens: m.lens.visible }; });
-check('ten bugs burnt: victory, +200 vibe, ten daily units closed, summary and toast', s.phase === 'done' && s.won === true && s.burned === 10 && s.timeLeft > 0 && s.done === true && s.wins === 1 && s.best === 10 && s.total === 10 && s.quest === '10 / 39' && s.rowClass.includes('done') && s.row.includes('10/10') && s.summary.includes('ДЕСЯТЬ ВЫЖЖЕНЫ') && s.summaryHidden === false && s.vibe === 200 && s.toast.includes('Десять жуков — дымок') && !s.lens, JSON.stringify({ ...s, summary: s.summary.slice(0, 180) }));
+check('ten bugs burnt: victory, +200 vibe, ten daily units closed, summary and toast', s.phase === 'done' && s.won === true && s.burned === 10 && s.timeLeft > 0 && s.done === true && s.wins === 1 && s.best === 10 && s.total === 10 && s.quest === '10 / 40' && s.rowClass.includes('done') && s.row.includes('10/10') && s.summary.includes('ДЕСЯТЬ ВЫЖЖЕНЫ') && s.summaryHidden === false && s.vibe === 200 && s.toast.includes('Десять жуков — дымок') && !s.lens, JSON.stringify({ ...s, summary: s.summary.slice(0, 180) }));
 await page.screenshot({ path: 'shots/bugs-summary.png' });
 
 // close the summary and inspect the world
@@ -121,7 +121,7 @@ await page.keyboard.press('Space');
 await page.waitForFunction(() => !game.mini);
 await sleep(500);
 s = await page.evaluate(() => ({ state: game.state, chars: game.characters.every((c) => c.root.visible), prompt: document.getElementById('interact-prompt').innerText, rowClass: document.querySelector('#quest-list .quest[data-quest="bugHunt"]').className, quest: document.getElementById('quest-count').textContent.trim(), toast: document.getElementById('toast-root').innerText }));
-check('back on Lugovaya: characters restored, prompt and daily row show the hunt is done', s.state === 'playing' && s.chars && s.prompt.includes('Жуки уже выжжены') && s.rowClass.includes('done') && s.quest === '10 / 39' && s.toast.includes('Десять жуков — дымок'), JSON.stringify(s));
+check('back on Lugovaya: characters restored, prompt and daily row show the hunt is done', s.state === 'playing' && s.chars && s.prompt.includes('Жуки уже выжжены') && s.rowClass.includes('done') && s.quest === '10 / 40' && s.toast.includes('Десять жуков — дымок'), JSON.stringify(s));
 await page.screenshot({ path: 'shots/bugs-after.png' });
 
 // replay works, Esc leaves without losing progress
@@ -143,6 +143,6 @@ await sleep(700);
 await page.click('#start-btn');
 await sleep(900);
 s = await page.evaluate(() => ({ state: game.state, done: game.progress.bugHunt.done, wins: game.progress.bugHunt.wins, best: game.progress.bugHunt.best, total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim(), rowClass: document.querySelector('#quest-list .quest[data-quest="bugHunt"]').className, saved: JSON.parse(localStorage.getItem('lugovaya-save-v3')).bugHunt }));
-check('bug-hunt victory, best score and daily goals survive reload', s.state === 'playing' && s.done === true && s.wins === 1 && s.best === 10 && s.total === 10 && s.quest === '10 / 39' && s.rowClass.includes('done') && s.saved?.done === true && s.saved?.best === 10, JSON.stringify(s));
+check('bug-hunt victory, best score and daily goals survive reload', s.state === 'playing' && s.done === true && s.wins === 1 && s.best === 10 && s.total === 10 && s.quest === '10 / 40' && s.rowClass.includes('done') && s.saved?.done === true && s.saved?.best === 10, JSON.stringify(s));
 console.log('LOGS', JSON.stringify(logs));
 await browser.close();

@@ -25,7 +25,7 @@ let s = await page.evaluate(() => ({
   sasha: { mode: game.world.sasha.mode, kind: game.world.sasha.root.name, chairKids: game.world.sasha.root.children.length },
   secretFlags: { peeked: game.progress.sashaPeeked, soaked: game.progress.sashaSoaked },
 }));
-check('Sasha sunbathing set exists at house #10 and is not spoiled by markers', s.sasha.mode === 'idle' && s.sasha.kind === 'sasha-lounger' && s.sasha.chairKids > 5 && s.secretMarkers === 0 && s.count === '0 / 39' && !s.secretFlags.peeked && !s.secretFlags.soaked, JSON.stringify(s));
+check('Sasha sunbathing set exists at house #10 and is not spoiled by markers', s.sasha.mode === 'idle' && s.sasha.kind === 'sasha-lounger' && s.sasha.chairKids > 5 && s.secretMarkers === 0 && s.count === '0 / 40' && !s.secretFlags.peeked && !s.secretFlags.soaked, JSON.stringify(s));
 
 // move to the peephole prompt (next to the fence of house #10)
 await page.evaluate(() => {
@@ -98,7 +98,7 @@ await page.screenshot({ path: 'shots/sasha-soaked.png' });
 await page.waitForFunction(() => game.mini?.phase === 'done', null, { timeout: 5000 });
 await sleep(350);
 s = await page.evaluate(() => { const m = game.mini; return { phase: m.phase, soaked: game.progress.sashaSoaked, washes: game.progress.sashaWashes, vibe: game.progress.vibe, summary: document.getElementById('hose-summary').innerText, summaryHidden: document.getElementById('hose-summary').hidden, doneClass: m.el.classList.contains('done'), total: game.totalDone(), quest: document.getElementById('quest-count').textContent.trim() }; });
-check('first soak gives +140 vibe, saves the easter egg and does not count as a daily goal', s.phase === 'done' && s.soaked && s.washes === 1 && s.vibe === 165 && s.summaryHidden === false && s.summary.includes('ОСВЕЖАЮЩИЙ ДУШ') && s.summary.includes('1') && s.doneClass && s.total === 0 && s.quest === '0 / 39', JSON.stringify(s));
+check('first soak gives +140 vibe, saves the easter egg and does not count as a daily goal', s.phase === 'done' && s.soaked && s.washes === 1 && s.vibe === 165 && s.summaryHidden === false && s.summary.includes('ОСВЕЖАЮЩИЙ ДУШ') && s.summary.includes('1') && s.doneClass && s.total === 0 && s.quest === '0 / 40', JSON.stringify(s));
 await page.screenshot({ path: 'shots/sasha-summary.png' });
 await page.keyboard.press('KeyR');
 await page.waitForFunction(() => game.mini?.phase === 'spray');
