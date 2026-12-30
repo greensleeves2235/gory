@@ -65,5 +65,6 @@ for (let i = 0; i < 2600; i++) {
   await page.waitForTimeout(55);
 }
 console.log('RESULT', JSON.stringify(last), 'realMs', Date.now() - start, 'logs', logs);
+await page.waitForTimeout(600);
 await page.screenshot({ path: 'shots/contra-auto.png' });
 await browser.close();

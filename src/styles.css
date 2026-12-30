@@ -10112,3 +10112,341 @@ body.overlay-open #controls-hint {
     scroll-behavior: auto !important;
   }
 }
+
+/* ==========================================================================
+   «Контра в лесу» — тёплая 3D-диорама Луговой вместо старого пиксельного канваса
+   ========================================================================== */
+.contra-layer {
+  background: transparent !important;
+}
+
+.contra-layer .ct-canvas {
+  display: none !important;
+}
+
+.ct-top {
+  top: clamp(12px, 1.7vw, 24px);
+  gap: 10px;
+  width: min(1180px, calc(100vw - 24px));
+  color: #22362a;
+  text-shadow: none;
+}
+
+.ct-squad-wrap,
+.ct-center,
+.ct-right {
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  background: linear-gradient(160deg, rgba(248, 241, 228, 0.96), rgba(238, 226, 205, 0.95));
+  box-shadow:
+    0 13px 34px rgba(7, 20, 13, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(9px);
+}
+
+.ct-squad-wrap {
+  padding: 8px 10px 9px;
+  border-radius: 16px;
+}
+
+.ct-label {
+  color: rgba(32, 51, 42, 0.56);
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  margin-bottom: 5px;
+}
+
+.ct-chip {
+  gap: 5px;
+  padding: 4px 7px;
+  border: 1px solid rgba(43, 75, 54, 0.12);
+  border-radius: 7px;
+  background: rgba(43, 75, 54, 0.08);
+  color: #334b3c;
+  font-size: 10px;
+  text-shadow: none;
+  backdrop-filter: none;
+}
+
+.ct-chip.active {
+  border-color: #1e5ca6;
+  background: #1e5ca6;
+  color: #fbf3e2;
+  transform: translateY(-1px);
+}
+
+.ct-chip.lost {
+  opacity: 0.4;
+}
+
+.ct-center {
+  min-width: 300px;
+  padding: 8px 18px 10px;
+  border-radius: 16px;
+}
+
+.ct-kicker {
+  color: var(--brick);
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+}
+
+.ct-title {
+  margin-top: 1px;
+  color: #20332a;
+  font-size: clamp(19px, 2vw, 25px);
+  letter-spacing: -0.045em;
+  text-shadow: none;
+}
+
+.ct-progress {
+  width: min(290px, 70vw);
+  height: 7px;
+  margin: 6px auto 4px;
+  border: 1px solid rgba(33, 49, 41, 0.12);
+  border-radius: 99px;
+  background: #d8caae;
+}
+
+.ct-progress i {
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4a8c5c, #efb64e);
+}
+
+.ct-progress-label {
+  color: rgba(33, 49, 41, 0.6);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.ct-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 8px 13px 9px;
+  border-radius: 16px;
+}
+
+.ct-weapon {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: #a34c27;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+  backdrop-filter: none;
+}
+
+.ct-time {
+  margin: 0;
+  color: #20332a;
+  font-size: 17px;
+  line-height: 1;
+  text-shadow: none;
+}
+
+.ct-close {
+  top: 104px;
+  right: clamp(12px, 1.8vw, 28px);
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  border-radius: 10px;
+  background: rgba(248, 241, 228, 0.92);
+  color: #2c4134;
+  font-size: 10px;
+  box-shadow: 0 9px 24px rgba(7, 20, 13, 0.22);
+  backdrop-filter: blur(8px);
+}
+
+.ct-close kbd {
+  background: rgba(43, 75, 54, 0.1);
+  color: #2c4134;
+}
+
+.ct-feed {
+  top: 108px;
+  max-width: min(700px, 88vw);
+  padding: 6px 15px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(248, 241, 228, 0.9);
+  color: #33483a;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 9px 24px rgba(7, 20, 13, 0.2);
+  backdrop-filter: blur(8px);
+  opacity: 1;
+}
+
+.ct-feed.pulse {
+  animation: ctFeedWarm 0.24s ease;
+}
+
+@keyframes ctFeedWarm {
+  from { opacity: 0.55; transform: translateX(-50%) scale(0.96); }
+  to { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+
+.ct-banner b {
+  color: #fff6dc;
+  font-family: var(--font-display);
+  text-shadow:
+    0 4px 0 #2e5a42,
+    0 8px 0 rgba(24, 48, 33, 0.28),
+    0 14px 32px rgba(0, 0, 0, 0.35);
+}
+
+.ct-banner span {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: #f1dfb4;
+  color: #284a36;
+}
+
+.ct-bossbar {
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  background: rgba(248, 241, 228, 0.94);
+  box-shadow:
+    0 12px 30px rgba(7, 20, 13, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(9px);
+}
+
+.ct-bossname {
+  color: #20332a;
+  text-shadow: none;
+}
+
+.ct-bossname small {
+  color: rgba(32, 51, 42, 0.55);
+}
+
+.ct-bossbar i {
+  background: #d8caae;
+}
+
+.ct-bossbar em {
+  background: linear-gradient(90deg, #b4492d, #e9933f, #f1c455);
+}
+
+.ct-hint {
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: rgba(248, 241, 228, 0.86);
+  color: #3b4d3f;
+  font-size: 10px;
+  box-shadow: 0 8px 22px rgba(7, 20, 13, 0.2);
+  backdrop-filter: blur(8px);
+}
+
+.ct-hint b {
+  color: #a34c27;
+}
+
+.ct-rotate {
+  background: #f3e9d5;
+  color: #263b2f;
+}
+
+.ct-rotate b {
+  color: #20332a;
+}
+
+.ct-rotate span {
+  color: rgba(32, 51, 42, 0.68);
+}
+
+.ct-dpad button {
+  border: 1px solid rgba(255, 255, 255, 0.66);
+  background: linear-gradient(180deg, rgba(251, 244, 231, 0.95), rgba(235, 224, 203, 0.94));
+  color: #2c4a38;
+  box-shadow: 0 6px 16px rgba(22, 32, 20, 0.25);
+  backdrop-filter: blur(7px);
+}
+
+.ct-dpad button.held {
+  background: linear-gradient(160deg, #4f8a67, #356a4d);
+  color: #fff7e4;
+}
+
+.ct-actionbtns button {
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #fff8e8;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.16);
+}
+
+.ct-jump {
+  background: linear-gradient(180deg, #6da080, #417c5d);
+}
+
+.ct-fire {
+  background: linear-gradient(180deg, #ee8c4f, #cd5f33);
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .ct-top {
+    top: 6px;
+    gap: 6px;
+    width: calc(100vw - 12px);
+  }
+
+  .ct-squad-wrap {
+    padding: 4px 5px 5px;
+    border-radius: 11px;
+  }
+
+  .ct-center {
+    min-width: 0;
+    padding: 4px 9px 6px;
+    border-radius: 11px;
+  }
+
+  .ct-right {
+    gap: 2px;
+    padding: 4px 8px 5px;
+    border-radius: 11px;
+  }
+
+  .ct-title {
+    font-size: clamp(13px, 2.2vw, 17px);
+  }
+
+  .ct-progress {
+    width: min(160px, 25vw);
+    height: 5px;
+    margin: 3px auto 2px;
+  }
+
+  .ct-progress-label {
+    font-size: 7px;
+  }
+
+  .ct-weapon {
+    font-size: 10px;
+  }
+
+  .ct-time {
+    font-size: 12px;
+  }
+
+  .ct-chip {
+    padding: 2px 4px;
+    font-size: 7.5px;
+  }
+
+  .ct-feed {
+    top: 60px;
+    max-width: calc(100vw - 132px);
+    padding: 4px 10px;
+    font-size: 9px;
+  }
+
+  .ct-close {
+    top: 60px;
+    right: 6px;
+    padding: 4px 6px;
+    font-size: 8px;
+    background: rgba(248, 241, 228, 0.94);
+  }
+}

@@ -1,9 +1,16 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { MiniBase } from './minigames.js';
 import { CHARACTER_DEFS } from './characters.js';
-import { clamp } from './utils.js';
+import { clamp, G, mulberry32, range } from './utils.js';
+import { softDotTexture } from './textures.js';
+import { contra3dMethods } from './contra3d.js';
 
-// «Контра в лесу» — пиксельный run-and-gun про отряд «Луговой».
-// Вместо солдат и техники Contra — грибы, пни и крапива, а в конце тропы Пень-Патриарх.
+// «Контра в лесу» — трёхмерный run-and-gun в стиле «Луговой», но с идеей Contra:
+// отряд бежит слева направо, стреляет, прыгает, а вместо солдат — грибы, пни и крапива.
+const S = 0.05; // metres per old logical pixel: 3000 px = a 150-metre forest trail
+const WX = (x) => x * S;
+const WY = (y) => (GROUND - y) * S;
 const VIEW_H = 270;
 const GROUND = 236;
 const WORLD_W = 3000;
@@ -69,15 +76,12 @@ export class ContraMini extends MiniBase {
     super(game, 'contra');
     this.game = game;
     this.progress = game.progress;
-    this.canvas = null;
-    this.ctx = null;
     this.viewW = 480;
     this.el.innerHTML = [
       '<div class="ct-hud">',
-      '  <canvas class="ct-canvas" aria-label="Контра в лесу"></canvas>',
       '  <div class="ct-top">',
       '    <div class="ct-squad-wrap"><span class="ct-label">ОТРЯД «ЛУГОВАЯ»</span><div class="ct-squad" id="ct-squad"></div></div>',
-      '    <div class="ct-center"><div class="ct-kicker">лес в самом начале деревни</div><div class="ct-title">КОНТРА · ЛЕСНАЯ ТРОПА</div><div class="ct-progress"><i id="ct-fill"></i></div><div class="ct-progress-label" id="ct-progress-text">ЧАЩА · 0%</div></div>',
+      '    <div class="ct-center"><div class="ct-kicker">лесная тропа · в самом начале деревни</div><div class="ct-title">КОНТРА В ЛЕСУ</div><div class="ct-progress"><i id="ct-fill"></i></div><div class="ct-progress-label" id="ct-progress-text">ЧАЩА · 0%</div></div>',
       '    <div class="ct-right"><div class="ct-weapon" id="ct-weapon">САМОПАЛ</div><div class="ct-time" id="ct-time">0:00</div></div>',
       '  </div>',
       '  <div class="ct-banner" id="ct-banner"></div>',
@@ -101,7 +105,6 @@ export class ContraMini extends MiniBase {
       '  <div class="ct-rotate"><div class="ct-rotate-icon">📱↻</div><b>Разверни телефон горизонтально</b><span>«Контра» в лесу — приключение для широкого экрана: так видно грибы, пни и всю чащу.</span></div>',
       '</div>',
     ].join('\n');
-    this.canvas = this.el.querySelector('.ct-canvas');
     this.squadEl = this.el.querySelector('#ct-squad');
     this.weaponEl = this.el.querySelector('#ct-weapon');
     this.timeEl = this.el.querySelector('#ct-time');
@@ -126,8 +129,11 @@ export class ContraMini extends MiniBase {
       if (e.target.closest('[data-ct-again]')) this.restart();
       else if (e.target.closest('[data-ct-done]')) this.close();
     });
+    this.platforms = PLATFORMS;
     this.resizeView();
     this.resetLevel();
+    this.buildStage();
+    this.render();
   }
 
   buildSquadOrder() {
@@ -182,15 +188,8 @@ export class ContraMini extends MiniBase {
 
   resizeView() {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    const vw = clamp(Math.round(VIEW_H * aspect), 120, 760);
+    this.viewW = clamp(Math.round(VIEW_H * aspect), 120, 760);
     this.portrait = aspect < 0.85;
-    if (!this.ctx || this.viewW !== vw) {
-      this.viewW = vw;
-      this.canvas.width = vw;
-      this.canvas.height = VIEW_H;
-      this.ctx = this.canvas.getContext('2d');
-      this.ctx.imageSmoothingEnabled = false;
-    }
   }
 
   resetLevel() {
@@ -225,8 +224,6 @@ export class ContraMini extends MiniBase {
     this.particles = [];
     this.enemies = ENEMY_SPECS.map((s, i) => this.makeEnemy(s, i));
     this.pickups = PICKUP_SPECS.map((s) => ({ ...s, taken: false, t: 0 }));
-    this.bg = this.makeBackground();
-    this.flies = Array.from({ length: 26 }, (_, i) => ({ x: (i * 173.3 + 40) % WORLD_W, y: 80 + ((i * 47) % 130), phase: i * 1.73, speed: 5 + (i % 5) }));
     this.startT = 0;
     this.updateSquadUi();
     this.updateHud();
@@ -1413,3 +1410,7 @@ export class ContraMini extends MiniBase {
     ctx.restore();
   }
 }
+
+// The playable logic above stays the same; this mixin replaces the old 2D canvas drawing
+// with a low-poly three.js diorama in the warm style of «Луговая».
+Object.assign(ContraMini.prototype, contra3dMethods);

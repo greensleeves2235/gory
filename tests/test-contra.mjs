@@ -37,8 +37,8 @@ await page.keyboard.press('KeyE');
 await page.waitForFunction(() => game.mini?.name === 'contra', null, { timeout: 4000 });
 await sleep(380);
 await page.screenshot({ path: 'shots/contra-start.png' });
-s = await page.evaluate(() => { const m = game.mini; return { phase: m.phase, squad: m.squadOrder.map((h) => h.name), lives: m.lives, enemyCount: m.enemies.length, types: [...new Set(m.enemies.map((e) => e.type))], playerX: m.player.x, viewW: m.viewW, canvasH: m.canvas.height, canvasW: m.canvas.width, banner: document.getElementById('ct-banner').textContent, feedback: document.getElementById('ct-feed').textContent, chips: [...document.querySelectorAll('.ct-chip')].map((e) => e.textContent.trim()) }; });
-check('Contra in the forest starts: squad «Луговая» (Вантей, Юрец, Тоха, Колян), 4 lives, enemies — mushrooms, stumps and nettles', s.phase === 'play' && s.squad.join(',') === 'Вантей,Юрец,Тоха,Колян' && s.lives === 4 && s.enemyCount === 16 && s.types.includes('mush') && s.types.includes('stump') && s.types.includes('nettle') && s.canvasW === 432 && s.canvasH === 270 && s.banner.includes('ЛЕСНАЯ ТРОПА') && s.feedback.includes('Отряд «Луговая»') && s.chips.length === 4, JSON.stringify(s));
+s = await page.evaluate(() => { const m = game.mini; return { phase: m.phase, squad: m.squadOrder.map((h) => h.name), lives: m.lives, enemyCount: m.enemies.length, types: [...new Set(m.enemies.map((e) => e.type))], playerX: m.player.x, viewW: m.viewW, stage: Boolean(m.stageRoot), heroViews: m.heroViews.length, worldHidden: game.world.group.visible === false, camera3d: m.getCamera().fov, banner: document.getElementById('ct-banner').textContent, feedback: document.getElementById('ct-feed').textContent, chips: [...document.querySelectorAll('.ct-chip')].map((e) => e.textContent.trim()) }; });
+check('Contra in the forest starts: squad «Луговая» (Вантей, Юрец, Тоха, Колян), 4 lives, enemies — mushrooms, stumps and nettles', s.phase === 'play' && s.squad.join(',') === 'Вантей,Юрец,Тоха,Колян' && s.lives === 4 && s.enemyCount === 16 && s.types.includes('mush') && s.types.includes('stump') && s.types.includes('nettle') && s.stage === true && s.heroViews === 4 && s.worldHidden && s.camera3d === 40 && s.banner.includes('ЛЕСНАЯ ТРОПА') && s.feedback.includes('Отряд «Луговая»') && s.chips.length === 4, JSON.stringify(s));
 
 // movement with arrows
 const x0 = await page.evaluate(() => game.mini.player.x);
@@ -144,7 +144,7 @@ await page.evaluate(() => {
   m.cameraX = 2568; m.bullets.length = 0; m.ebullets.length = 0;
 });
 await page.waitForFunction(() => Boolean(game.mini?.boss) && !game.mini.bossbarEl.hidden, null, { timeout: 2500 });
-await sleep(350);
+await sleep(850);
 await page.screenshot({ path: 'shots/contra-boss.png' });
 s = await page.evaluate(() => { const m = game.mini; const b = m.boss; return { hp: b.hp, maxHp: b.maxHp, x: b.x, bossbarHidden: m.bossbarEl.hidden, bossbarText: document.getElementById('ct-bossbar').innerText.replace(/\n/g, ' | '), banner: document.getElementById('ct-banner').textContent }; });
 check('в конце тропы появляется босс ПЕНЬ-ПАТРИАРХ с полоской здоровья', s.hp === 52 && s.maxHp === 52 && s.bossbarHidden === false && s.bossbarText.includes('ПЕНЬ-ПАТРИАРХ'), JSON.stringify(s));
