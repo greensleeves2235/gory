@@ -42,7 +42,7 @@ let s = await page.evaluate(() => ({
   yard: game.world.interactables.find((i) => i.kind === 'bean-yard') ? { x: game.world.interactables.find((i) => i.kind === 'bean-yard').pos.x, z: game.world.interactables.find((i) => i.kind === 'bean-yard').pos.z } : null,
   beanProgress: game.progress.beanstalk,
 }));
-check('во дворе дома №9 появилась «Бобовая грядка»: маркер, подсказка и место для входа', s.near === 'bean-yard' && s.prompt.includes('Двор дома №9 · Бобовая грядка') && s.prompt.includes('Отыщи три волшебных боба') && s.yard?.x === -7.25 && s.yard?.z === -15.4 && s.beanProgress?.done === false, JSON.stringify(s));
+check('во дворе дома №9 появилась «Бобовая грядка»: маркер, подсказка и место для входа', s.near === 'bean-yard' && s.prompt.includes('Огород за домом №9 · Бобовая грядка') && s.prompt.includes('Отыщи три волшебных боба') && s.yard?.x === -7.25 && s.yard?.z === -15.4 && s.beanProgress?.done === false, JSON.stringify(s));
 await page.screenshot({ path: 'shots/bean-outside.png' });
 await page.keyboard.press('KeyE');
 await page.waitForFunction(() => game.mini?.name === 'beanstalk', null, { timeout: 5000 });
@@ -72,7 +72,32 @@ s = await page.evaluate(() => {
     camera: game.camera.position.toArray().map((v) => +v.toFixed(2)),
   };
 });
-check('мини-игра открылась во дворе: Вантей — оригинальная Character-модель героя (лицо, причёска, одежда, анимации), 3 боба, тёмный мир спрятан; камера смотрит на дом №9 и грядку', s.phase === 'yard' && s.beans === 3 && s.beansFound === 0 && s.heroDefId === 'vantey' && s.sameAsHero && s.heroHasParts && s.wardrobe === 'polo' && s.worldHidden && s.charsHidden && s.yardVisible && !s.stalkVisible && !s.topVisible && !s.interiorVisible && s.objective.includes('0/3') && s.chapter === 'ДВОР ДОМА №9' && s.beanCounter === '0 / 3' && s.camera[0] === 0 && s.camera[2] > 9, JSON.stringify(s));
+check('мини-игра открылась во дворе: Вантей — оригинальная Character-модель героя (лицо, причёска, одежда, анимации), 3 боба, тёмный мир спрятан; камера смотрит на дом №9 и грядку', s.phase === 'yard' && s.beans === 3 && s.beansFound === 0 && s.heroDefId === 'vantey' && s.sameAsHero && s.heroHasParts && s.wardrobe === 'polo' && s.worldHidden && s.charsHidden && s.yardVisible && !s.stalkVisible && !s.topVisible && !s.interiorVisible && s.objective.includes('0/3') && s.chapter === 'ОГОРОД ЗА ДОМОМ №9' && s.beanCounter === '0 / 3' && s.camera[0] === 0 && s.camera[2] > 9, JSON.stringify(s));
+s = await page.evaluate(() => {
+  const m = game.mini;
+  const matColors = (group) => {
+    const out = [];
+    group.traverse((o) => { if (o.isMesh && o.material?.color) out.push(o.material.color.getHexString()); });
+    return [...new Set(out)];
+  };
+  let houseMeshes = 0;
+  m.house9?.traverse((o) => { if (o.isMesh) houseMeshes++; });
+  const toys = Object.fromEntries(Object.entries(m.bogatyr).map(([k, g]) => [k, {
+    name: g.name, inYard: g.parent === m.yardRoot, pos: g.position.toArray().map((v) => +v.toFixed(2)), colors: matColors(g),
+  }]));
+  return {
+    houseDef: m.houseDef ? { number: m.houseDef.number, w: m.houseDef.w, color: m.houseDef.color, roof: m.houseDef.roof, trim: m.houseDef.trim, accent: m.houseDef.accent, style: m.houseDef.style, type: m.houseDef.type, shutters: Boolean(m.houseDef.shutters), door: m.houseDef.door, fence: m.houseDef.fence } : null,
+    houseName: m.house9?.name, houseMeshes, houseRotation: m.house9?.rotation.y, houseZ: m.house9 ? +m.house9.position.z.toFixed(2) : null,
+    toys,
+    vegRight: { name: m.vegBedRight?.name, inYard: m.vegBedRight?.parent === m.yardRoot, parts: m.vegBedRight?.children.length, colors: m.vegBedRight ? matColors(m.vegBedRight) : [] },
+    vegLeft: { name: m.vegBedLeft?.name, inYard: m.vegBedLeft?.parent === m.yardRoot, parts: m.vegBedLeft?.children.length, colors: m.vegBedLeft ? matColors(m.vegBedLeft) : [] },
+  };
+});
+const isRedHex = (h) => { const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16); return r > g + 35 && r > b + 35; };
+check('за домом — огород: настоящий синий дом №9 с Луговой (родная модель: цвет #7099b1, арки-окна с белой резьбой, крыша #77685d, крыльцо, номер 9), повёрнут фасадом к огороду', s.houseDef?.number === 9 && s.houseDef?.w === 9.9 && s.houseDef?.color === '#7099b1' && s.houseDef?.roof === '#77685d' && s.houseDef?.trim === '#f5efe2' && s.houseDef?.accent === '#ce5a3d' && s.houseDef?.style === 'arch' && s.houseDef?.type === 'front' && s.houseDef?.shutters === false && s.houseDef?.door === '#4b6371' && s.houseDef?.fence === '#4f7f9c' && s.houseName === 'house-9' && s.houseMeshes >= 20 && s.houseRotation === 0 && s.houseZ === -6.15, JSON.stringify(s));
+const toyData = s.toys || {};
+check('во дворе лежат красные богатырские шлем, щит и меч, а также красный конь-игрушка-качалка: все четыре группы на месте, в огороде и имеют красные материалы', ['helmet', 'shield', 'sword', 'horse'].every((k) => toyData[k]?.inYard && toyData[k]?.name?.startsWith('bogatyr-') && toyData[k]?.colors?.some(isRedHex)) && toyData.helmet?.name === 'bogatyr-helmet' && toyData.shield?.name === 'bogatyr-shield' && toyData.sword?.name === 'bogatyr-sword' && toyData.horse?.name === 'bogatyr-rocking-horse', JSON.stringify(toyData));
+check('в огороде две настоящие грядки: справа капуста с морковью, слева тыквенная бахча; обе — в yardRoot', s.vegRight?.name === 'veg-bed-right' && s.vegRight?.inYard && s.vegRight?.parts > 20 && s.vegRight?.colors.length > 3 && s.vegLeft?.name === 'veg-patch-left' && s.vegLeft?.inYard && s.vegLeft?.parts > 15 && s.vegLeft?.colors.some((c) => { const r = parseInt(c.slice(0, 2), 16); const g = parseInt(c.slice(2, 4), 16); return r > g; }), JSON.stringify({ right: s.vegRight, left: s.vegLeft }));
 await page.screenshot({ path: 'shots/bean-yard.png' });
 
 // ordinary walking in the yard
@@ -254,7 +279,7 @@ await page.screenshot({ path: 'shots/bean-ending.png' });
 await page.click('[data-bn-again]');
 await sleep(500);
 s = await page.evaluate(() => ({ phase: game.mini.phase, beansFound: game.mini.beansFound, beansVisible: game.mini.beans.every((b) => b.group.visible), yard: game.mini.yardRoot.visible, stalk: game.mini.stalkRoot.visible, top: game.mini.topRoot.visible, interior: game.mini.interiorRoot.visible, grailUnsealed: game.mini.grailUnsealed, grailTaken: game.mini.grailTaken, endingHidden: document.getElementById('bn-ending').hidden, chapter: game.mini.chapterEl.textContent, heroPos: game.mini.hero.root.position.toArray().map((v) => +v.toFixed(2)), runs: game.progress.beanstalk.runs }));
-check('«ЕЩЁ РАЗ» сбрасывает приключение во двор: бобы и загадки снова доступны, прогресс и +500 остаются', s.phase === 'yard' && s.beansFound === 0 && s.beansVisible && s.yard && !s.stalk && !s.top && !s.interior && !s.grailUnsealed && !s.grailTaken && s.endingHidden && s.chapter === 'ДВОР ДОМА №9' && s.runs === 1, JSON.stringify(s));
+check('«ЕЩЁ РАЗ» сбрасывает приключение во двор: бобы и загадки снова доступны, прогресс и +500 остаются', s.phase === 'yard' && s.beansFound === 0 && s.beansVisible && s.yard && !s.stalk && !s.top && !s.interior && !s.grailUnsealed && !s.grailTaken && s.endingHidden && s.chapter === 'ОГОРОД ЗА ДОМОМ №9' && s.runs === 1, JSON.stringify(s));
 
 await page.keyboard.press('Escape');
 await page.waitForFunction(() => !game.mini, null, { timeout: 3000 });

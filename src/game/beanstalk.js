@@ -3,6 +3,7 @@ import { MiniBase } from './minigames.js';
 import { Character, CHARACTER_DEFS, stdMat } from './characters.js';
 import { G, clamp } from './utils.js';
 import { makeCanvas, grassTexture, softDotTexture } from './textures.js';
+import { makeHouse, HOUSE_DEFS } from './world.js';
 
 // «Бобовое древо» — an original sky-fantasy adventure in the yard of house #9.
 // Three magic beans grow a beanstalk to a floating octagonal temple, where the
@@ -260,94 +261,47 @@ export class BeanstalkMini extends MiniBase {
     this._ownTex.add(grassMat.map);
     add(root, G.plane(12.6, 10.2), grassMat, 0, -0.014, 0.35, { rx: -Math.PI / 2, cast: false, receive: true });
     const soil = stdMat('#4d3a2b', { rough: 1 });
-    const cream = stdMat('#ead8b4', { rough: 0.94 });
-    const creamLight = stdMat('#f6ecd7', { rough: 0.9 });
-    const roof = stdMat('#8e5b49', { rough: 0.93 });
-    const door = stdMat('#6e4b32', { rough: 0.86 });
-    const teal = stdMat('#3d7a8b', { rough: 0.82 });
     const gold = stdMat('#d4a64c', { rough: 0.42, metal: 0.35 });
     const wood = stdMat('#7d5836', { rough: 0.9 });
     const woodDark = stdMat('#513824', { rough: 0.95 });
     const green = stdMat('#50895a', { rough: 0.9 });
 
-    // the wall and warm timber house behind the yard
-    add(root, G.box(9.6, 4.8, 0.5), cream, 0, 2.4, -4.65, { receive: true });
-    add(root, G.box(9.86, 0.5, 0.56), stdMat('#ceb68e', { rough: 0.96 }), 0, 0.25, -4.6);
-    add(root, G.box(9.86, 0.18, 0.64), creamLight, 0, 4.76, -4.6);
-    add(root, G.box(9.9, 0.14, 0.64), stdMat('#b89a72', { rough: 0.9 }), 0, 2.36, -4.6);
-    // gable roof
-    const roofShape = new THREE.Shape();
-    roofShape.moveTo(-5.15, 0);
-    roofShape.lineTo(5.15, 0);
-    roofShape.lineTo(0, 2.35);
-    roofShape.closePath();
-    const roofMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(roofShape, { depth: 0.55, bevelEnabled: false }), roof);
-    roofMesh.position.set(0, 4.85, -4.9);
-    roofMesh.castShadow = true;
-    roofMesh.receiveShadow = true;
-    root.add(roofMesh);
-    add(root, G.box(10.6, 0.16, 0.58), creamLight, 0, 4.86, -4.58);
+    // The real blue Lugovaya house #9 from the main game: same carved arch windows,
+    // white trim, shingle roof, shutters, porch and house-number plaque. We have
+    // simply walked round behind it into the vegetable garden.
+    const houseDef = HOUSE_DEFS.find((h) => h.number === 9);
+    const house = makeHouse(houseDef, 4);
+    house.position.set(0, 0, -6.15);
+    house.rotation.y = 0; // makeHouse turns left-side houses toward the street; face the garden
+    root.add(house);
+    this.house9 = house;
+    this.houseDef = houseDef;
 
-    // door and steps
-    add(root, G.box(1.18, 2.2, 0.16), creamLight, -1.55, 1.1, -4.36);
-    add(root, G.box(0.94, 1.98, 0.1), door, -1.55, 1.04, -4.28);
-    add(root, G.box(0.95, 0.06, 0.13), woodDark, -1.55, 1.06, -4.26);
-    add(root, G.sphere(0.065, 10, 8), gold, -1.22, 1.02, -4.19);
-    add(root, G.box(1.55, 0.16, 0.8), stdMat('#a38d74', { rough: 0.95 }), -1.55, 0.08, -3.75);
-    add(root, G.box(1.95, 0.14, 0.65), stdMat('#b7a186', { rough: 0.95 }), -1.55, 0.23, -3.95);
-
-    // windows with shutters
-    const windowAt = (x, y) => {
-      add(root, G.box(1.54, 1.72, 0.12), stdMat('#355d69', { rough: 0.84 }), x, y, -4.37);
-      add(root, G.box(1.25, 1.43, 0.08), stdMat('#8cb8c8', { rough: 0.26, metal: 0.12 }), x, y, -4.29);
-      add(root, G.box(0.06, 1.43, 0.06), creamLight, x, y, -4.23);
-      add(root, G.box(1.25, 0.06, 0.06), creamLight, x, y, -4.23);
-      for (const s of [-1, 1]) add(root, G.box(0.37, 1.65, 0.08), teal, x + s * 0.96, y, -4.35);
-      add(root, G.box(1.95, 0.13, 0.32), creamLight, x, y - 0.87, -4.23);
-      add(root, G.box(1.54, 0.19, 0.29), wood, x, y - 1.05, -4.13);
-      for (let i = 0; i < 5; i++) {
-        const fx = x - 0.57 + i * 0.29;
-        add(root, G.cyl(0.024, 0.024, 0.23, 6), green, fx, y - 0.82, -4.04);
-        add(root, G.sphere(0.095, 8, 6), stdMat(i % 2 ? '#ea8070' : '#f2d56d', { rough: 0.75 }), fx, y - 0.67, -4.03);
-      }
-    };
-    windowAt(1.45, 2.45);
-    windowAt(3.55, 2.45);
-    windowAt(1.9, 3.82);
-    add(root, G.box(0.44, 0.44, 0.04), creamLight, -0.62, 1.9, -4.34);
-    const numTex = this._textTexture(128, 128, (ctx, w, h) => {
-      ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = '#263b31';
-      ctx.font = '900 90px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('9', w / 2, h / 2 + 8);
-    });
-    const numMat = this._ownMat(new THREE.MeshBasicMaterial({ map: numTex, transparent: true, toneMapped: false }));
-    add(root, G.plane(0.38, 0.38), numMat, -0.62, 1.9, -4.31, { cast: false, receive: false });
-
-    // old garden fence: side runs and a front run with a gate gap in the middle
+    // the painted fence from house #9 (blue pickets) around the garden
+    const fenceMat = stdMat(houseDef.fence, { rough: 0.88 });
+    const railMat = new THREE.Color(houseDef.fence).multiplyScalar(0.8);
+    const railStd = stdMat(railMat, { rough: 0.92 });
     const fenceAt = (x, z, vertical) => {
-      add(root, G.box(vertical ? 0.19 : 0.13, 0.9, vertical ? 0.13 : 0.085), green, x, 0.45, z);
-      add(root, G.cyl(0.001, 0.105, 0.18, 4), green, x, 0.985, z, { ry: Math.PI / 4, cast: false });
+      add(root, G.box(vertical ? 0.19 : 0.13, 0.9, vertical ? 0.13 : 0.085), fenceMat, x, 0.45, z);
+      add(root, G.cyl(0.001, 0.105, 0.18, 4), fenceMat, x, 0.985, z, { ry: Math.PI / 4, cast: false });
     };
     for (let i = 0; i < 16; i++) {
-      const z = -3.55 + i * 0.48;
-      fenceAt(-4.72, z, true);
-      fenceAt(4.72, z, true);
+      const z = -2.85 + i * 0.45;
+      fenceAt(-5.28, z, true);
+      fenceAt(5.28, z, true);
     }
-    for (let i = 0; i < 9; i++) {
-      const x = -4.52 + i * 0.42;
+    for (let i = 0; i < 10; i++) {
+      const x = -5.03 + i * 0.41;
       fenceAt(x, 4.0, false);
       fenceAt(-x, 4.0, false);
     }
     for (const s of [-1, 1]) {
-      add(root, G.box(0.13, 0.1, 7.8), stdMat('#3f7254', { rough: 0.92 }), s * 4.72, 0.55, 0.25);
-      add(root, G.box(0.13, 0.1, 7.8), stdMat('#3f7254', { rough: 0.92 }), s * 4.72, 0.25, 0.25);
-      add(root, G.box(3.45, 0.09, 0.11), stdMat('#3f7254', { rough: 0.92 }), s * 2.75, 0.5, 4.0);
-      add(root, G.box(3.45, 0.09, 0.11), stdMat('#3f7254', { rough: 0.92 }), s * 2.75, 0.23, 4.0);
-      add(root, G.box(0.22, 1.15, 0.22), wood, s * 0.95, 0.57, 4.0);
-      add(root, G.sphere(0.14, 10, 8), gold, s * 0.95, 1.17, 4.0, { scale: [1, 1.08, 1] });
+      add(root, G.box(0.13, 0.1, 6.85), railStd, s * 5.28, 0.55, 0.39);
+      add(root, G.box(0.13, 0.1, 6.85), railStd, s * 5.28, 0.25, 0.39);
+      add(root, G.box(3.95, 0.09, 0.11), railStd, s * 3.02, 0.5, 4.0);
+      add(root, G.box(3.95, 0.09, 0.11), railStd, s * 3.02, 0.23, 4.0);
+      add(root, G.box(0.22, 1.15, 0.22), wood, s * 1.0, 0.57, 4.0);
+      add(root, G.sphere(0.14, 10, 8), gold, s * 1.0, 1.17, 4.0, { scale: [1, 1.08, 1] });
     }
 
     // stepping stones from the gate to the garden bed
@@ -402,21 +356,19 @@ export class BeanstalkMini extends MiniBase {
     add(root, G.box(0.13, 0.45, 0.7), woodDark, 1.45, 0.22, 0.5, { rz: -0.18 });
     add(root, G.box(0.36, 0.08, 0.65), stdMat('#79858a', { rough: 0.56, metal: 0.3 }), 1.66, 0.02, 0.5, { rz: 0.12 });
 
-    // watering hose coil, barrel, sunflowers and bushes
-    add(root, G.torus(0.45, 0.045, 6, 22), stdMat('#4c8b67', { rough: 0.88 }), 3.68, 0.06, 0.9, { rx: Math.PI / 2 });
-    add(root, G.torus(0.36, 0.045, 6, 20), stdMat('#4c8b67', { rough: 0.88 }), 3.68, 0.075, 0.9, { rx: Math.PI / 2 });
-    add(root, G.cyl(0.39, 0.36, 0.9, 12), wood, -4.0, 0.45, 1.45);
-    for (const y of [0.18, 0.72]) add(root, G.torus(0.395, 0.035, 6, 16), stdMat('#6e7773', { rough: 0.5, metal: 0.25 }), -4.0, y, 1.45, { rx: Math.PI / 2 });
+    // flowers along the fence and berry bushes at the corners of house #9
     const sunflowerMat = stdMat('#efc748', { rough: 0.8 });
     const sunflowerCore = stdMat('#5b4029', { rough: 0.95 });
-    for (const [sx, sz, height] of [[-4.15, -2.25, 2.25], [-3.55, -2.6, 2.05], [4.1, -2.4, 2.2], [3.6, -2.62, 2.0], [2.85, -2.62, 1.92]]) {
+    for (const [sx, sz, height] of [[-4.84, 1.5, 1.95], [-4.84, 0.35, 1.75], [4.84, 1.4, 1.9], [4.84, 0.1, 1.72], [4.84, 3.25, 1.95]]) {
       add(root, G.cyl(0.04, 0.055, height, 7), green, sx, height / 2, sz);
       add(root, G.cyl(0.25, 0.25, 0.05, 16), sunflowerMat, sx, height + 0.02, sz, { rx: Math.PI / 2 });
       add(root, G.cyl(0.14, 0.14, 0.07, 12), sunflowerCore, sx, height + 0.02, sz + 0.025, { rx: Math.PI / 2 });
     }
-    for (const [bx, bz, bs] of [[-4.0, -2.05, 0.55], [3.3, -3.0, 0.75], [-2.9, -3.15, 0.65], [4.15, 0.1, 0.45]]) {
+    for (const [bx, bz, bs] of [[-4.62, -2.35, 0.55], [4.62, -2.3, 0.6]]) {
       for (let i = 0; i < 4; i++) add(root, G.sphere(0.4 * bs, 10, 7), stdMat(i % 2 ? '#4e8050' : '#5e9459', { rough: 0.95 }), bx + (i - 1.5) * 0.28 * bs, 0.34 * bs, bz + (i % 2) * 0.16 * bs, { scale: [1.1, 0.82, 1] });
     }
+    this._buildVegetableGarden(root);
+    this._buildBogatyrToys(root);
 
     // glowing magic beans hidden in the yard
     const beanMat = this._ownMat(new THREE.MeshStandardMaterial({
@@ -456,6 +408,168 @@ export class BeanstalkMini extends MiniBase {
     add(root, G.box(0.95, 0.32, 0.045), woodDark, -0.96, 0.94, 0.32, { rz: -0.12 });
     add(root, G.plane(0.78, 0.25), noteMat, -0.96, 0.94, 0.35, { rz: -0.12 });
     add(root, G.cyl(0.035, 0.045, 0.85, 6), woodDark, -0.96, 0.43, 0.3, { rz: -0.12 });
+  }
+
+  _buildVegetableGarden(root) {
+    const soil = stdMat('#4d3a2b', { rough: 1 });
+    const border = stdMat('#7d5836', { rough: 0.9 });
+    const borderDark = stdMat('#513824', { rough: 0.95 });
+    const C = (color, rough = 0.88, metal = 0) => stdMat(color, { rough, metal });
+    const makeBed = (name, x, z, w, d) => {
+      const g = new THREE.Group();
+      g.name = name;
+      g.position.set(x, 0, z);
+      root.add(g);
+      add(g, G.box(w, 0.08, d), soil, 0, 0.11, 0, { cast: false });
+      for (const s of [-1, 1]) {
+        add(g, G.box(w + 0.14, 0.13, 0.1), border, 0, 0.13, s * d / 2);
+        add(g, G.box(0.1, 0.13, d + 0.12), borderDark, s * w / 2, 0.13, 0);
+      }
+      return g;
+    };
+    // right-hand vegetable bed: cabbages and carrots
+    const right = makeBed('veg-bed-right', 3.48, 0.42, 1.12, 2.15);
+    this.vegBedRight = right;
+    const zs = [-0.74, -0.25, 0.24, 0.73];
+    zs.forEach((z, i) => {
+      add(right, G.cyl(0.04, 0.055, 0.16, 6), C('#6d9b54', 0.9), -0.26, 0.23, z);
+      add(right, G.sphere(0.155, 12, 9), C(i % 2 ? '#6fa257' : '#77ab5e', 0.92), -0.26, 0.33, z, { scale: [1.06, 0.82, 1.02] });
+      add(right, G.sphere(0.12, 12, 9), C(i % 2 ? '#9bc67a' : '#a8d184', 0.88), -0.26, 0.4, z + 0.015, { scale: [0.88, 0.8, 0.88] });
+      for (let k = 0; k < 4; k++) {
+        const a = k * 1.57 + 0.35;
+        add(right, G.sphere(0.17, 8, 6), C('#648f50', 0.92), -0.26 + Math.sin(a) * 0.165, 0.275, z + Math.cos(a) * 0.165, { scale: [0.76, 0.3, 0.76], rz: Math.sin(a) * 0.4 });
+      }
+      add(right, G.cyl(0.048, 0.035, 0.14, 8), C('#dd8b36', 0.8), 0.27, 0.205, z);
+      add(right, G.cyl(0.022, 0.03, 0.02, 8), C('#f1a047', 0.8), 0.27, 0.28, z);
+      for (let k = -1; k <= 1; k++) add(right, G.sphere(0.1, 8, 6), C('#6aa451', 0.9), 0.27 + k * 0.055, 0.37, z + (k ? 0.03 : 0), { scale: [0.38, 0.95, 0.42], rz: k * 0.35 });
+      add(right, G.cyl(0.01, 0.015, 0.25, 5), C('#5d9648', 0.92), 0.27, 0.31, z, { rz: -0.18 });
+    });
+    // left-hand pumpkin patch
+    const left = makeBed('veg-patch-left', -3.55, 1.25, 1.02, 1.67);
+    this.vegBedLeft = left;
+    for (const [x, z, sc, color] of [[-0.2, -0.33, 1.1, '#dd7529'], [0.21, 0.2, 0.95, '#e48a32'], [-0.12, 0.57, 0.7, '#d96a27']]) {
+      add(left, G.sphere(0.31 * sc, 16, 11), C(color, 0.78), x, 0.29 + 0.06 * sc, z, { scale: [1, 0.74, 1] });
+      add(left, G.sphere(0.31 * sc, 16, 11), C(color, 0.78), x, 0.29 + 0.06 * sc, z, { scale: [0.84, 0.79, 1.08], ry: 0.7 });
+      add(left, G.cyl(0.028, 0.045, 0.14, 6), C('#567640', 0.95), x, 0.29 + 0.22 * sc, z, { rz: 0.15 });
+    }
+    for (let i = 0; i < 7; i++) {
+      const a = i * 0.95;
+      add(left, G.sphere(0.23, 8, 6), C(i % 2 ? '#5c8b4e' : '#6e9a5a', 0.94), Math.sin(a) * 0.43, 0.2, Math.cos(a) * 0.68, { scale: [1, 0.2, 0.72], rz: a });
+    }
+    tube(left, [[-0.4, 0.18, -0.6], [-0.48, 0.18, -0.3], [-0.39, 0.19, 0.0], [-0.46, 0.19, 0.35]], 0.024, C('#5a8748', 0.92), 20, 5);
+    // a little hand-painted garden sign
+    const t = this._textTexture(640, 190, (ctx, w, h) => {
+      ctx.fillStyle = '#f6e8bb';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#7c5a35';
+      ctx.lineWidth = 12;
+      ctx.strokeRect(6, 6, w - 12, h - 12);
+      ctx.fillStyle = '#4f3a23';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 72px Arial, sans-serif';
+      ctx.fillText('ОГОРОД №9', w / 2, h / 2 + 4);
+    });
+    const signMat = this._ownMat(new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }));
+    add(root, G.box(0.08, 1.0, 0.08), borderDark, 4.45, 0.5, 3.58);
+    add(root, G.plane(1.05, 0.33), signMat, 4.45, 1.03, 3.63);
+    add(root, G.box(1.12, 0.38, 0.035), borderDark, 4.45, 1.03, 3.6);
+  }
+
+  _buildBogatyrToys(root) {
+    const red = stdMat('#b52126', { rough: 0.4, metal: 0.3, emissive: '#42090b', emissiveIntensity: 0.22 });
+    const redDark = stdMat('#7f1519', { rough: 0.48, metal: 0.25 });
+    const redBright = stdMat('#d33732', { rough: 0.36, metal: 0.35, emissive: '#4d0d0c', emissiveIntensity: 0.22 });
+    const goldTrim = stdMat('#e0af4b', { rough: 0.32, metal: 0.6 });
+    const dark = stdMat('#2b2422', { rough: 0.72 });
+    const wood = stdMat('#704a2a', { rough: 0.9 });
+    const woodDark = stdMat('#4e3320', { rough: 0.94 });
+
+    // red bogatyr helmet resting on a small wooden chest
+    add(root, G.box(1.06, 0.56, 0.58), wood, -2.05, 0.28, -0.55);
+    add(root, G.box(1.12, 0.07, 0.64), woodDark, -2.05, 0.585, -0.55);
+    for (const s of [-1, 1]) add(root, G.box(0.06, 0.7, 0.66), goldTrim, -2.05 + s * 0.38, 0.3, -0.55);
+    const helmet = new THREE.Group();
+    helmet.name = 'bogatyr-helmet';
+    helmet.position.set(-2.05, 0.64, -0.55);
+    root.add(helmet);
+    add(helmet, G.sphere(0.27, 20, 14), red, 0, 0.22, 0, { scale: [1, 1.02, 0.98] });
+    add(helmet, G.cyl(0.268, 0.29, 0.11, 20), redDark, 0, 0.045, 0);
+    add(helmet, G.torus(0.272, 0.035, 7, 24), goldTrim, 0, 0.085, 0, { rx: Math.PI / 2 });
+    add(helmet, G.torus(0.25, 0.022, 6, 22), goldTrim, 0, 0.17, 0, { rx: Math.PI / 2 });
+    add(helmet, G.cone(0.105, 0.28, 12), redDark, 0, 0.48, 0);
+    add(helmet, G.sphere(0.055, 10, 8), goldTrim, 0, 0.64, 0);
+    add(helmet, G.box(0.07, 0.25, 0.045), goldTrim, 0, 0.1, 0.26);
+    for (const s of [-1, 1]) {
+      add(helmet, G.sphere(0.13, 12, 8), red, s * 0.2, 0.0, 0.03, { scale: [0.5, 1.08, 0.9], rz: s * -0.25 });
+      add(helmet, G.sphere(0.032, 8, 6), goldTrim, s * 0.26, 0.16, 0.12);
+    }
+    helmet.userData = { bogatyr: 'helmet' };
+
+    // round red shield with a gold boss, leaning on the wall of house #9
+    const shield = new THREE.Group();
+    shield.name = 'bogatyr-shield';
+    shield.position.set(-4.1, 0.03, -2.72);
+    shield.rotation.x = -0.16;
+    root.add(shield);
+    add(shield, G.cyl(0.62, 0.62, 0.1, 24), red, 0, 0.68, 0, { rx: Math.PI / 2 });
+    add(shield, G.torus(0.585, 0.055, 8, 28), goldTrim, 0, 0.68, 0.065);
+    add(shield, G.torus(0.28, 0.033, 6, 22), goldTrim, 0, 0.68, 0.06);
+    add(shield, G.sphere(0.19, 14, 10), goldTrim, 0, 0.68, 0.085, { scale: [1, 1, 0.48] });
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      add(shield, G.sphere(0.034, 8, 6), goldTrim, Math.sin(a) * 0.43, 0.68 + Math.cos(a) * 0.43, 0.078, { scale: [1, 1, 0.5] });
+    }
+    shield.userData = { bogatyr: 'shield' };
+    // small wedge so the shield reads as propped against the wall
+    add(root, G.box(0.35, 0.12, 0.28), woodDark, -4.1, 0.06, -2.8);
+
+    // red bogatyr sword lying on a low bench by the right fence
+    add(root, G.box(1.58, 0.11, 0.44), wood, 3.78, 0.5, 2.95);
+    add(root, G.box(1.65, 0.07, 0.48), woodDark, 3.78, 0.58, 2.95);
+    for (const s of [-1, 1]) add(root, G.box(0.11, 0.46, 0.38), woodDark, 3.78 + s * 0.63, 0.25, 2.95);
+    const sword = new THREE.Group();
+    sword.name = 'bogatyr-sword';
+    sword.position.set(3.82, 0.67, 2.95);
+    sword.rotation.y = 0.1;
+    root.add(sword);
+    add(sword, G.box(1.0, 0.075, 0.18), redBright, -0.28, 0, 0);
+    add(sword, G.cone(0.13, 0.3, 4), redBright, -0.83, 0, 0, { rz: Math.PI / 2, ry: Math.PI / 4 });
+    add(sword, G.box(0.092, 0.125, 0.5), goldTrim, 0.24, 0, 0);
+    add(sword, G.box(0.73, 0.014, 0.03), goldTrim, -0.25, 0.045, 0);
+    add(sword, G.cyl(0.052, 0.06, 0.32, 10), dark, 0.42, 0, 0, { rz: Math.PI / 2 });
+    add(sword, G.sphere(0.084, 12, 8), goldTrim, 0.63, 0, 0);
+    sword.userData = { bogatyr: 'sword' };
+
+    // red toy rocking horse in the left corner of the garden
+    const horse = new THREE.Group();
+    horse.name = 'bogatyr-rocking-horse';
+    horse.position.set(-4.08, 0, 3.02);
+    root.add(horse);
+    for (const zs of [-1, 1]) {
+      add(horse, G.box(0.76, 0.066, 0.09), redDark, 0, 0.055, zs * 0.21);
+      add(horse, G.box(0.33, 0.066, 0.09), redDark, 0.48, 0.15, zs * 0.21, { rz: 0.58 });
+      add(horse, G.box(0.33, 0.066, 0.09), redDark, -0.48, 0.15, zs * 0.21, { rz: -0.58 });
+    }
+    for (const x of [-0.28, 0.26]) for (const zs of [-1, 1]) {
+      add(horse, G.cyl(0.062, 0.072, 0.38, 8), red, x, 0.31, zs * 0.15, { rz: x > 0 ? -0.12 : 0.12 });
+      add(horse, G.sphere(0.085, 8, 6), goldTrim, x, 0.12, zs * 0.15, { scale: [1, 0.5, 1] });
+    }
+    add(horse, G.sphere(0.36, 18, 12), red, 0, 0.7, 0, { scale: [1.35, 0.82, 0.63] });
+    add(horse, G.sphere(0.25, 14, 10), redBright, 0.03, 0.62, 0.02, { scale: [1.30, 0.62, 0.58] });
+    add(horse, G.box(0.36, 0.07, 0.46), goldTrim, 0, 0.955, 0);
+    add(horse, G.box(0.36, 0.04, 0.25), redDark, 0, 0.995, 0);
+    limb(horse, [0.26, 0.78, 0], [0.53, 1.15, 0], 0.16, 0.24, red);
+    add(horse, G.sphere(0.24, 16, 12), red, 0.67, 1.2, 0, { scale: [1.1, 0.85, 0.75] });
+    add(horse, G.sphere(0.15, 14, 10), redBright, 0.89, 1.13, 0, { scale: [1.15, 0.62, 0.82] });
+    add(horse, G.sphere(0.045, 8, 6), dark, 0.75, 1.26, 0.165);
+    add(horse, G.sphere(0.045, 8, 6), dark, 0.75, 1.26, -0.165);
+    for (const s of [-1, 1]) add(horse, G.cone(0.06, 0.2, 8), redDark, 0.58, 1.44, s * 0.105, { rz: -0.16, rx: s * 0.18 });
+    for (let i = 0; i < 4; i++) add(horse, G.sphere(0.12, 8, 6), redDark, 0.36 + i * 0.075, 1.06 + i * 0.075, 0, { scale: [0.82, 0.9, 0.55] });
+    add(horse, G.cyl(0.035, 0.035, 0.68, 8), goldTrim, 0.56, 1.31, 0, { rx: Math.PI / 2 });
+    tube(horse, [[-0.47, 0.74, 0], [-0.68, 0.65, 0.02], [-0.77, 0.43, 0.03]], 0.065, redDark, 12, 6);
+    horse.userData = { bogatyr: 'rocking-horse' };
+    this.bogatyr = { helmet, shield, sword, horse };
   }
 
   _climbPoint(y) {
@@ -964,7 +1078,7 @@ export class BeanstalkMini extends MiniBase {
     this.el.innerHTML = [
       '<div class="bn-hud">',
       '  <div class="bn-top">',
-      '    <div class="bn-title"><small>легенда Луговой</small><b>БОБОВОЕ ДРЕВО</b><span id="bn-chapter">ДВОР ДОМА №9</span></div>',
+      '    <div class="bn-title"><small>легенда Луговой</small><b>БОБОВОЕ ДРЕВО</b><span id="bn-chapter">ОГОРОД ЗА ДОМОМ №9</span></div>',
       '    <div class="bn-side">',
       '      <div class="bn-bag"><span class="bn-token" id="bn-bean-token"><i>🫘</i><b id="bn-beans">0 / 3</b></span><span class="bn-token" id="bn-grail-token"><i>🏆</i><b>Грааль</b></span><span class="bn-token" id="bn-tooth-token"><i>🦷</i><b>Зуб</b></span></div>',
       '      <button type="button" class="bn-exit" data-bn-exit>выйти <kbd>Esc</kbd></button>',
@@ -1529,12 +1643,12 @@ export class BeanstalkMini extends MiniBase {
     this.el.querySelector('#bn-bean-token')?.classList.toggle('got', n >= 3);
     let objective = '';
     let story = '';
-    let chapter = 'ДВОР ДОМА №9';
+    let chapter = 'ОГОРОД ЗА ДОМОМ №9';
     let help = 'WASD / стрелки — идти · E — действие · Esc — выйти';
     if (this.phase === 'yard') {
       if (n < 3) {
         objective = `Найди волшебные бобы среди садовых вещей · ${n}/3`;
-        story = `${this.heroDef.name}, двор дома №9 хранит тайну. Говорят, три золотых боба прорастут до самого неба…`;
+        story = `${this.heroDef.name}, огород за домом №9 хранит тайну. Говорят, три золотых боба прорастут до самого неба…`;
       } else {
         objective = 'Все три боба найдены! Посади их в грядку.';
         story = 'Бобы тёплые, будто в них спрятано солнце. Грядка ждёт!';
@@ -1870,13 +1984,13 @@ export class BeanstalkMini extends MiniBase {
     let target;
     let fov = 42;
     if (this.phase === 'yard') {
-      pos = new THREE.Vector3(0, 4.9, 10.8);
-      target = new THREE.Vector3(0, 1.45, 0.2);
+      pos = new THREE.Vector3(0, 5.5, 13.0);
+      target = new THREE.Vector3(0, 2.3, -0.7);
       fov = 42;
     } else if (this.phase === 'growing') {
       const k = ease(clamp(this.growthT / GROW_DUR / 0.62, 0, 1));
-      pos = new THREE.Vector3(0.8 * k, 4.8 + 25.6 * k, 10.8 + 5.2 * k);
-      target = new THREE.Vector3(0, 1.35 + 25.5 * k, 0.35 - 0.15 * k);
+      pos = new THREE.Vector3(0.8 * k, 5.5 + 24.9 * k, 13.0 + 3.0 * k);
+      target = new THREE.Vector3(0,2.3 + 24.5 * k, -0.7 + 0.55 * k);
       fov = 42 + 4 * k;
     } else if (this.phase === 'climb') {
       pos = new THREE.Vector3(hx * 0.6 + 1.5, this.climbY + 3.0, 8.1);

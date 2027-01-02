@@ -201,7 +201,7 @@ function makeWindowUnit(style, trimMat, accentMat, glassMat, w = 1.08, h = 1.28,
 // ---------------------------------------------------------------------------
 // Wooden village house
 // ---------------------------------------------------------------------------
-function makeHouse(h, aniso) {
+export function makeHouse(h, aniso) {
   const g = new THREE.Group();
   g.name = `house-${h.number}`;
   g.position.set(h.side * 16.1, 0, h.z);
@@ -2419,8 +2419,8 @@ world.interactables.push({
     markerPos: new THREE.Vector3(-8.25, 3.05, -15.9),
     radius: 2.65,
     icon: '🌱',
-    title: 'Двор дома №9 · Бобовая грядка',
-    hint: 'Волшебные бобы, древо до неба и храм Восьми Ветров',
+  title: 'Огород за домом №9 · Бобовая грядка',
+  hint: 'Волшебные бобы, древо до неба, храм Восьми Ветров, красные богатырские доспехи и конь-качалка',
   });
 
   // ---- collectibles: dinosaurs and bandanas ----------------------------
