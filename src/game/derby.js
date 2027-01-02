@@ -4,40 +4,83 @@ import { clamp, G } from './utils.js';
 import { DERBY } from './derbyData.js';
 import { softDotTexture } from './textures.js';
 
+// Village GT: all four Lugovaya boys wear the same green jersey with white hoops,
+// green shorts and light socks (even goalkeeper Колян — he keeps only his cap).
+const GORY_KIT = { shirt: '#2d9554', shirt2: '#f6f3e7', shorts: '#286342', socks: '#ede7d6', striped: true };
+// Baburino: everyone in a red jersey and white shorts, red socks.
+const BAB_KIT = { shirt: '#b5222b', shirt2: '#f4efe2', shorts: '#f4efe2', socks: '#b5222b' };
 const GORY_DEFS = [
-  { name: 'Колян', role: 'gk', skin: '#e8b892', hair: '#b9603a', shirt: '#6f4b9d', shirt2: '#d5b45a', shorts: '#34314d', socks: '#efe4ce', scale: 0.96, hat: 'cap' },
-  { name: 'Тоха', role: 'def', skin: '#dca982', hair: '#2d2722', shirt: '#d46a2c', shirt2: '#f1e6cf', shorts: '#30343a', socks: '#e9dfca', scale: 1.09 },
-  { name: 'Юрец', role: 'mid', skin: '#e7b38d', hair: '#dcc185', shirt: '#e3dcc9', shirt2: '#b84a3c', shorts: '#454c54', socks: '#e2d8c3', scale: 0.95, striped: true },
-  { name: 'Вантей', role: 'fwd', skin: '#e6b48e', hair: '#d6b276', shirt: '#2d5f8f', shirt2: '#e2b24b', shorts: '#2c3a4b', socks: '#efe6d3', scale: 1.0 },
+  { name: 'Колян', role: 'gk', skin: '#e8b892', hair: '#b9603a', scale: 0.96, hat: 'cap', ...GORY_KIT },
+  { name: 'Тоха', role: 'def', skin: '#dca982', hair: '#2d2722', scale: 1.09, ...GORY_KIT },
+  { name: 'Юрец', role: 'mid', skin: '#e7b38d', hair: '#dcc185', scale: 0.95, ...GORY_KIT },
+  { name: 'Вантей', role: 'fwd', skin: '#e6b48e', hair: '#d6b276', scale: 1.0, ...GORY_KIT },
 ];
 const BAB_DEFS = [
-  { name: 'Семён', role: 'gk', skin: '#d8a67e', hair: '#5b4330', shirt: '#d9b23f', shirt2: '#2f4a35', shorts: '#252a25', socks: '#f1e6c8', scale: 1.06, hat: 'cap' },
-  { name: 'Прохор', role: 'def', skin: '#c9956e', hair: '#8e7b63', shirt: '#a82f28', shirt2: '#f1e4ca', shorts: '#24272d', socks: '#e6d8bc', scale: 1.1, hat: 'flat' },
-  { name: 'Дёма', role: 'mid', skin: '#e0b18c', hair: '#3a2a20', shirt: '#a82f28', shirt2: '#f1e4ca', shorts: '#24272d', socks: '#e6d8bc', scale: 0.93, hat: 'cap' },
-  { name: 'Кузя', role: 'fwd', skin: '#d2a07a', hair: '#b0723f', shirt: '#8f2522', shirt2: '#f1e4ca', shorts: '#1f2228', socks: '#e6d8bc', scale: 1.0 },
+  { name: 'Семён', role: 'gk', skin: '#d8a67e', hair: '#5b4330', scale: 1.06, hat: 'cap', ...BAB_KIT },
+  { name: 'Прохор', role: 'def', skin: '#c9956e', hair: '#8e7b63', scale: 1.1, hat: 'flat', ...BAB_KIT },
+  { name: 'Дёма', role: 'mid', skin: '#e0b18c', hair: '#3a2a20', scale: 0.93, hat: 'cap', ...BAB_KIT },
+  { name: 'Кузя', role: 'fwd', skin: '#d2a07a', hair: '#b0723f', scale: 1.0, ...BAB_KIT },
 ];
 const GORY_HOME = [[-9.05, 0], [-6.1, 1.9], [-3.5, -1.5], [-1.3, 0.8]];
 const BAB_HOME = [[9.05, 0], [6.1, -1.9], [3.5, 1.5], [1.3, -0.8]];
 
+function roundRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
 function makeNameSprite(name, team) {
+  const gory = team === 0;
   const c = document.createElement('canvas');
-  c.width = 384;
-  c.height = 96;
+  c.width = 512;
+  c.height = 128;
   const ctx = c.getContext('2d');
-  ctx.font = '900 48px "Arial", sans-serif';
+  // Team-coloured name pill: green-white for Gory, red-white for Baburino.
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.45)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 4;
+  ctx.fillStyle = gory ? 'rgba(18, 68, 39, .96)' : 'rgba(148, 23, 29, .97)';
+  roundRectPath(ctx, 7, 11, 498, 106, 31);
+  ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = gory ? '#f8f5e9' : '#fff4e8';
+  roundRectPath(ctx, 7, 11, 498, 106, 31);
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = gory ? 'rgba(137, 224, 157, .85)' : 'rgba(255, 201, 185, .85)';
+  roundRectPath(ctx, 18, 23, 476, 82, 21);
+  ctx.stroke();
+  ctx.fillStyle = gory ? '#8edc9d' : '#ffd7c9';
+  for (const x of [45, 467]) {
+    ctx.beginPath();
+    ctx.arc(x, 64, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.font = '900 58px "Arial", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = 13;
-  ctx.strokeStyle = team === 0 ? 'rgba(10, 27, 48, .95)' : 'rgba(48, 10, 8, .95)';
-  ctx.strokeText(name, 192, 51);
-  ctx.fillStyle = team === 0 ? '#eaf4ff' : '#ffe6d7';
-  ctx.fillText(name, 192, 51);
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = gory ? 'rgba(7, 36, 20, .8)' : 'rgba(60, 5, 8, .75)';
+  ctx.strokeText(name, 256, 67);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(name, 256, 67);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(1.38, 0.345, 1);
+  sprite.scale.set(1.5, 0.375, 1);
   return { sprite, tex, mat };
 }
 
@@ -107,7 +150,7 @@ function makeDerbyPlayer(def, team, idx) {
   if (def.name === 'Вантей') part(G.torus(0.09, 0.025, 5, 12), shirt2, 0.43, 1.11, 0);
   rig.scale.setScalar(def.scale || 1);
   const { sprite, tex, mat } = makeNameSprite(def.name, team);
-  sprite.position.set(0, 2.14, 0);
+  sprite.position.set(0, 2.3, 0);
   g.add(sprite);
   const ring = new THREE.Mesh(
     new THREE.TorusGeometry(0.56, 0.055, 6, 26),
@@ -118,7 +161,7 @@ function makeDerbyPlayer(def, team, idx) {
   ring.visible = false;
   g.add(ring);
   mats.push(ring.material);
-  g.userData = { rig, mats, sprite, tex, mat, ring };
+  g.userData = { rig, mats, sprite, tex, mat, ring, kit: { team, shirt, shirt2, shorts, socks, striped: Boolean(def.striped), role: def.role } };
   return g;
 }
 
