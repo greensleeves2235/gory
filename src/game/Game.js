@@ -8,6 +8,7 @@ import { SeryozhaDialog, SafeMini, DriveMini, SERYOZHA_CODE } from './seryozha.j
 import { DerbyMini } from './derby.js';
 import { ContraMini } from './contra.js';
 import { DinoBattlesMini } from './dinoBattles.js';
+import { BeanstalkMini } from './beanstalk.js';
 import { clamp, damp, dampAngle, G } from './utils.js';
 import { softDotTexture as softDot } from './textures.js';
 
@@ -53,6 +54,7 @@ function defaultProgress() {
     seryozha: { met: false, parts: [], codeGiven: false, safeOpen: false, rides: 0 },
     derby: { done: false, wins: 0 },
     contra: { done: false, wins: 0, best: 0 },
+    beanstalk: { done: false, runs: 0, best: 0 },
     sashaPeeked: false,
     sashaSoaked: false,
     sashaWashes: 0,
@@ -230,6 +232,9 @@ export class Game {
       p.contra.done = Boolean(data.contra?.done);
       p.contra.wins = Math.max(0, Number(data.contra?.wins) || 0);
       p.contra.best = Math.max(0, Number(data.contra?.best) || 0);
+      p.beanstalk.done = Boolean(data.beanstalk?.done);
+      p.beanstalk.runs = Math.max(0, Number(data.beanstalk?.runs) || 0);
+      p.beanstalk.best = Math.max(0, Number(data.beanstalk?.best) || 0);
       p.sashaPeeked = Boolean(data.sashaPeeked);
       p.sashaSoaked = Boolean(data.sashaSoaked);
       p.sashaWashes = Number(data.sashaWashes) || 0;
@@ -888,7 +893,7 @@ export class Game {
     });
 
     // selection ring
-    this.selectRing.visible = this.state === 'playing' && !['football', 'vasya', 'bugs', 'seryozha', 'safe', 'car', 'derby', 'contra', 'hq', 'dino-battles'].includes(this.mini?.name);
+    this.selectRing.visible = this.state === 'playing' && !['football', 'vasya', 'bugs', 'seryozha', 'safe', 'car', 'derby', 'contra', 'hq', 'dino-battles', 'beanstalk'].includes(this.mini?.name);
     if (this.selectRing.visible) {
       this.selectRing.position.set(L.pos.x, L.pos.y + 0.045, L.pos.z);
       this.selectRing.rotation.z = this.time * 0.35;
@@ -1068,6 +1073,9 @@ export class Game {
       }
       break;
     }
+    case 'bean-yard':
+      this.startMini(new BeanstalkMini(this));
+      break;
       case 'cow':
         this.petCow();
         break;

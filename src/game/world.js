@@ -2410,6 +2410,19 @@ world.interactables.push({
   };
   world.interactables.push(hqInteract);
 
+  // The yard of house #9 hides three magic beans, a beanstalk to the sky and a
+  // floating octagonal temple — the «Бобовое древо» adventure.
+  world.interactables.push({
+    id: 'bean-yard',
+    kind: 'bean-yard',
+    pos: new THREE.Vector3(-7.25, 0, -15.4),
+    markerPos: new THREE.Vector3(-8.25, 3.05, -15.9),
+    radius: 2.65,
+    icon: '🌱',
+    title: 'Двор дома №9 · Бобовая грядка',
+    hint: 'Волшебные бобы, древо до неба и храм Восьми Ветров',
+  });
+
   // ---- collectibles: dinosaurs and bandanas ----------------------------
   const glowTex = TX.softDotTexture();
   const pickupRng = mulberry32(6161);

@@ -407,6 +407,10 @@ export class UI {
       title = 'Скамейка динозавровых боёв';
       const dn = p.dinos?.length || 0;
       hint = dn >= 8 ? 'Скамейка зовёт: «Динозавровые бои»! Нажми E' : `Скамейка ждёт динозавриков · собрано ${dn}/8`;
+    } else if (item.kind === 'bean-yard') {
+      icon = '🌱';
+      title = 'Двор дома №9 · Бобовая грядка';
+      hint = p.beanstalk?.done ? 'Легенда уже сложена · отыграть «Бобовое древо» снова' : 'Отыщи три волшебных боба и вырасти древо до неба';
       } else if (item.kind === 'cow') {
         icon = '🐄';
         title = 'Корова Зорька';
@@ -574,6 +578,7 @@ export class UI {
     if (item.kind === 'car') return p.seryozha.rides > 0;
     if (item.kind === 'derby') return p.derby.done;
     if (item.kind === 'contra') return p.contra.done;
+    if (item.kind === 'bean-yard') return Boolean(p.beanstalk?.done);
     return false;
   }
 
