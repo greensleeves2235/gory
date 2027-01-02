@@ -143,21 +143,55 @@ s = await page.evaluate(() => ({ phase: game.mini.phase, growthT: game.mini.grow
 check('после посадки начался великанский рост: стебель тянется вверх на глазах (масштаб растёт), глава «ВЕЛИКАНСКИЙ РОСТ»', s.phase === 'growing' && s.growthT > 0.8 && s.scaleY > 0.12 && s.scaleY < 1 && s.stalkVisible && s.chapter === 'ВЕЛИКАНСКИЙ РОСТ', JSON.stringify(s));
 await page.screenshot({ path: 'shots/bean-growth.png' });
 await page.waitForFunction(() => game.mini.phase === 'climb', null, { timeout: 8000 });
-await sleep(300);
-s = await page.evaluate(() => ({ phase: game.mini.phase, scaleY: game.mini.stalkRoot.scale.y, top: game.mini.topRoot.visible, meter: !document.getElementById('bn-meter').hidden, help: document.getElementById('bn-help').textContent, obj: document.getElementById('bn-objective').textContent, treeParts: { trunk: game.mini.stalkRoot.children.length, topColumns: game.mini.templeColumns.length } }));
-check('древо выросло до неба: стебель в полную высоту, восьмигранный храм показался наверху, начался подъём с альтиметром', s.phase === 'climb' && s.scaleY === 1 && s.top && s.meter && s.help.includes('лезть') && s.treeParts.trunk > 20 && s.treeParts.topColumns === 8, JSON.stringify(s));
+await sleep(350);
+s = await page.evaluate(() => {
+  const m = game.mini;
+  return { phase: m.phase, scaleY: m.stalkRoot.scale.y, top: m.topRoot.visible, meter: !document.getElementById('bn-meter').hidden, help: document.getElementById('bn-help').textContent, obj: document.getElementById('bn-objective').textContent, treeParts: { trunk: m.stalkRoot.children.length, topColumns: m.templeColumns.length }, platforms: m.climbPlatforms.length, kinds: [...new Set(m.climbPlatforms.map((p) => p.kind))], on: m.climbOn, x: +m.climbX.toFixed(2), y: +m.climbY.toFixed(2), topY: m.climbTop, heroY: m.hero.root.position.y };
+});
+check('древо выросло до неба: стебель в полную высоту, восьмигранный храм показался наверху, начался подъём с альтиметром', s.phase === 'climb' && s.scaleY === 1 && s.top && s.meter && s.help.includes('прыжок') && s.treeParts.trunk > 20 && s.treeParts.topColumns === 8, JSON.stringify(s));
+check('это не лестница: 16 сучьев и лиан-платформ чередуются слева и справа, Вантей стоит на нижней ветке, подсказка учит прыгать (Пробел / W / ↑)', s.platforms === 16 && s.kinds.includes('branch') && s.kinds.includes('vine') && s.kinds.includes('start') && s.kinds.includes('crown') && s.on === 0 && s.x === 0 && s.y === 1.2 && s.heroY === 1.2 && s.topY === 27.45 && s.help.includes('Пробел') && s.help.includes('прыжок') && s.obj.includes('Прыгай по ветвям и лианам'), JSON.stringify(s));
 await page.screenshot({ path: 'shots/bean-climb-base.png' });
 
-await page.keyboard.down('KeyW');
-await sleep(2100);
-s = await page.evaluate(() => ({ climbY: game.mini.climbY, heroY: game.mini.hero.root.position.y, meter: document.getElementById('bn-meter-text').textContent, camY: game.camera.position.y }));
-check('W / ↑ заставляет Вантея карабкаться по лозе: высота растёт, камера следует вверх, альтиметр показывает метры', s.climbY > 4 && s.heroY > 4 && s.meter.includes('м') && s.camY > 6, JSON.stringify(s));
-await page.screenshot({ path: 'shots/bean-climb.png' });
-await page.waitForFunction(() => game.mini.climbY >= game.mini.climbTop - 0.05, null, { timeout: 16000 });
-await page.keyboard.up('KeyW');
+// Fall off the start branch deliberately: the wind puts us back on the last safe branch.
+await page.keyboard.down('KeyA');
+await page.waitForFunction(() => game.mini.climbFallCount >= 1, null, { timeout: 4000 });
+await page.keyboard.up('KeyA');
+await sleep(90);
+s = await page.evaluate(() => ({ falls: game.mini.climbFallCount, on: game.mini.climbOn, x: +game.mini.climbX.toFixed(2), y: +game.mini.climbY.toFixed(2), lands: game.mini.climbLandings }));
+check('с ветки можно сорваться: падение возвращает на последнюю безопасную ветку (счётчик падений, снова нижний сук)', s.falls >= 1 && s.on === 0 && Math.abs(s.x) < 0.25 && s.y === 1.2, JSON.stringify(s));
+
+// A real keyboard platforming bot: from each pad, run to its centre, then hold
+// left/right + Space. With jump v=8.15 and gravity 17, a 1.75 m rise takes ~0.63 s;
+// the 3.5 m/s horizontal speed carries the hero to the next alternating leaf.
+let climbBotOk = true;
+for (let target = 1; target < 16; target++) {
+  let atCentre = false;
+  for (let k = 0; k < 180; k++) {
+    const q = await page.evaluate(() => { const m = game.mini; const cur = m.climbOn; return { on: cur, x: m.climbX, cx: cur === null ? 0 : m.climbPlatforms[cur].x }; });
+    if (q.on === null) break;
+    if (Math.abs(q.cx - q.x) < 0.085) { atCentre = true; break; }
+    const dir = q.x < q.cx ? 'KeyD' : 'KeyA';
+    await page.keyboard.down(dir); await sleep(20); await page.keyboard.up(dir);
+  }
+  if (!atCentre) { climbBotOk = false; break; }
+  const cur = await page.evaluate(() => ({ x: game.mini.climbX, tx: game.mini.climbPlatforms[game.mini.climbOn + 1].x }));
+  const dir = cur.tx > cur.x ? 'KeyD' : 'KeyA';
+  await page.keyboard.down(dir);
+  await page.keyboard.press('Space');
+  let landed = false;
+  for (let k = 0; k < 88; k++) {
+    await sleep(25);
+    if (await page.evaluate((n) => game.mini.climbOn === n, target)) { landed = true; break; }
+  }
+  await page.keyboard.up(dir);
+  if (!landed) { climbBotOk = false; break; }
+  if (target === 10) { await sleep(120); await page.screenshot({ path: 'shots/bean-climb.png' }); }
+}
 await sleep(220);
-s = await page.evaluate(() => ({ y: game.mini.climbY, promptHidden: game.mini.promptEl.hidden, prompt: game.mini.promptTextEl.textContent }));
-check('наверху лозы появляется подсказка «Взобраться на восьмирик»', s.promptHidden === false && s.prompt === 'Взобраться на восьмирик', JSON.stringify(s));
+s = await page.evaluate(() => { const m = game.mini; return { ok: false, phase: m.phase, on: m.climbOn, x: +m.climbX.toFixed(2), y: +m.climbY.toFixed(2), promptHidden: m.promptEl.hidden, prompt: m.promptTextEl.textContent, lands: m.climbLandings, falls: m.climbFallCount, meter: document.getElementById('bn-meter-text').textContent, camY: game.camera.position.y, objective: m.objectiveEl.textContent }; });
+s.ok = climbBotOk;
+check('Вантей по-настоящему прыгает по сучьям и лианам: 15 прыжков вверх (Пробел + вбок), каждый приземляется на следующую ветку, камера следует за героем, альтиметр показывает 27 м', s.ok && s.phase === 'climb' && s.on === 15 && s.y === 27.45 && s.lands >= 15 && s.falls >= 1 && s.meter.includes('27') && s.camY > 28 && s.objective.includes('27 / 27'), JSON.stringify(s));
+check('на вершине последней лианы появляется подсказка «Взобраться на восьмирик» — только когда герой стоит на верхней платформе', s.promptHidden === false && s.prompt === 'Взобраться на восьмирик' && s.on === 15, JSON.stringify({ on: s.on, prompt: s.prompt, hidden: s.promptHidden }));
 await page.keyboard.press('KeyE');
 await page.waitForFunction(() => game.mini.phase === 'platform', null, { timeout: 3000 });
 await sleep(1950);
@@ -171,9 +205,14 @@ s = await page.evaluate(() => ({ text: game.mini.promptTextEl.textContent, hidde
 check('у дверей храма — «Войти в Храм Восьми Ветров»', !s.hidden && s.text === 'Войти в Храм Восьми Ветров', JSON.stringify(s));
 await page.keyboard.press('KeyE');
 await page.waitForFunction(() => game.mini.phase === 'temple', null, { timeout: 3000 });
-await sleep(1850);
-s = await page.evaluate(() => ({ phase: game.mini.phase, interior: game.mini.interiorRoot.visible, outerHidden: !game.mini.yardRoot.visible && !game.mini.topRoot.visible && !game.mini.stalkRoot.visible, bg: game.scene.background.getHexString(), grailIn: game.mini.grailGroup.visible, barrier: game.mini.grailBarrier.visible, tooth: game.mini.toothMesh.visible, objective: game.mini.objectiveEl.textContent, chapter: game.mini.chapterEl.textContent }));
-check('внутри Храма Восьми Ветров: звёздное небо, алтарь-восьмирик, Святой Грааль за печатью и спящий дракон с Зубом', s.phase === 'temple' && s.interior && s.outerHidden && s.bg === '060a20' && s.grailIn && s.barrier && s.tooth && s.objective.includes('загадку Грааля') && s.chapter === 'ХРАМ ВОСЬМИ ВЕТРОВ', JSON.stringify(s));
+await sleep(2900);
+s = await page.evaluate(() => {
+  const m = game.mini;
+  const colColors = [new Set(), new Set()];
+  m.innerColumns.forEach((c, i) => c.traverse((o) => { if (o.isMesh && o.material?.color) colColors[i % 2].add(o.material.color.getHexString()); }));
+  return { phase: m.phase, interior: m.interiorRoot.visible, outerHidden: !m.yardRoot.visible && !m.topRoot.visible && !m.stalkRoot.visible, bg: game.scene.background.getHexString(), grailIn: m.grailGroup.visible, barrier: m.grailBarrier.visible, tooth: m.toothMesh.visible, objective: m.objectiveEl.textContent, chapter: m.chapterEl.textContent, info: m.interiorInfo, columns: m.innerColumns.length, windows: m.templeWindows.length, lamps: m.innerFlames.length, angels: m.templeAngels.length, mosaic: !!m.mosaicFloor, goldenWindows: m.templeWindows.every((w) => w.name?.startsWith('temple-window-')), hemi: m.hemi.intensity, sun: m.sun.intensity, innerLight: m.interiorLight.intensity, innerLightVisible: m.interiorLight.visible, brightBg: m.hemi.intensity > 1.3 && m.sun.intensity > 1.8 && m.interiorLight.visible && m.interiorLight.intensity > 10 };
+});
+check('внутри Храма Восьми Ветров — СВЕТЛЫЙ мраморный храм: золото, белый мрамор, мозаичный пол-восьмирик, 8 колонн, 8 лампад, 3 сияющих арочных окна, 2 ангела, алтарь, Грааль за печатью и дракон с Зубом', s.phase === 'temple' && s.interior && s.outerHidden && s.bg === 'bde4fb' && s.grailIn && s.barrier && s.tooth && s.objective.includes('загадку Грааля') && s.chapter === 'ХРАМ ВОСЬМИ ВЕТРОВ' && s.info?.style === 'sunlit-marble' && s.info?.windows === 3 && s.info?.mosaics === 1 && s.info?.angels === 2 && s.info?.lampstands === 8 && s.columns === 8 && s.windows === 3 && s.goldenWindows && s.lamps === 8 && s.angels === 2 && s.mosaic && s.brightBg && s.hemi > 1.3 && s.sun > 1.8 && s.innerLight > 10, JSON.stringify(s));
 await page.screenshot({ path: 'shots/bean-temple.png' });
 
 // Puzzle 1: the eight winds. Wrong sign resets the circle; sun → storm → silence opens the seal.
@@ -260,36 +299,44 @@ s = await page.evaluate(() => ({ feedback: document.getElementById('bn-riddle-fe
 check('неверный ответ «Золото» не засчитывается: дракон ждёт правильного ответа', s.feedback.includes('не то') && s.phase === 'finale', JSON.stringify(s));
 await page.click('[data-bn-answer="friendship"]');
 await page.waitForFunction(() => game.mini.phase === 'ending', null, { timeout: 3000 });
-await page.waitForFunction(() => !document.getElementById('bn-ending').hidden, null, { timeout: 4000 });
+await page.waitForFunction(() => game.mini.endingReturned === true, null, { timeout: 4000 });
 await sleep(450);
+s = await page.evaluate(() => {
+  const m = game.mini;
+  const sf = game.starfall;
+  return { phase: m.phase, returned: m.endingReturned, shown: m.endingShown, worldVisible: game.world.group.visible, chars: game.characters.map((c) => c.root.visible), stage: m.stageRoot.visible, miniHero: m.hero.root.visible, miniCam: m.getCamera(), starfall: !!sf, inScene: sf?.root?.parent === game.scene, sfT: sf?.t, meteors: sf?.meteors.length, dust: sf?.dust.length, sky: !!sf?.sky, starClass: m.el.classList.contains('starfall-mode'), endingHidden: document.getElementById('bn-ending').hidden, overlayBefore: true };
+});
+check('после ответа «Дружба» герой ВОЗВРАЩАЕТСЯ НА НАСТОЯЩУЮ ЛУГОВУЮ: мир и все жители снова видны, мини-сцена скрыта, камера основная, а в реальной сцене уже летит звёздный дождь (звёзды, кометы, золотые искры)', s.phase === 'ending' && s.returned && !s.shown && s.worldVisible && s.chars.every(Boolean) && !s.stage && !s.miniHero && s.miniCam === null && s.starfall && s.inScene && s.sfT >= 0.05 && s.meteors > 0 && s.dust > 0 && s.sky && s.starClass && s.endingHidden, JSON.stringify(s));
+await sleep(650);
+await page.screenshot({ path: 'shots/bean-starfall.png' });
+await page.waitForFunction(() => !document.getElementById('bn-ending').hidden && game.mini.endingShown, null, { timeout: 5000 });
+await sleep(420);
 s = await page.evaluate(() => {
   const p = game.progress;
   const saved = JSON.parse(localStorage.getItem('lugovaya-save-v3') || '{}');
+  const sf = game.starfall;
   return {
-    phase: game.mini.phase, reward: game.mini.reward, firstClear: game.mini.firstClear, vibe: p.vibe, vibeBefore: undefined,
-    beanstalk: p.beanstalk, savedBeanstalk: saved.beanstalk, savedVibe: saved.vibe,
+    phase: game.mini.phase, returned: game.mini.endingReturned, reward: game.mini.reward, firstClear: game.mini.firstClear, vibe: p.vibe,
+    beanstalk: p.beanstalk, savedBeanstalk: saved.beanstalk, savedVibe: saved.vibe, runs: p.beanstalk.runs,
     title: document.querySelector('#bn-ending h2').innerText.replace(/\n/g, ' '),
     endingText: document.getElementById('bn-ending').innerText.replace(/\n/g, ' | '),
     again: Boolean(document.querySelector('[data-bn-again]')), done: Boolean(document.querySelector('[data-bn-done]')),
+    starfallStill: !!sf && sf.t > 2 && sf.meteors.length > 0 && sf.dust.length > 0, worldStill: game.world.group.visible && game.characters.every((c) => c.root.visible),
   };
 });
-check('ответ «Дружба» запускает эпичную концовку «ЗОЛОТОЙ ВЕК ЛУГОВОЙ»: +500 вайба, дракон, золотой дождь, благословение Луговой и друзья дома', s.phase === 'ending' && s.reward === 500 && s.firstClear && s.title === 'ЗОЛОТОЙ ВЕК ЛУГОВОЙ' && s.endingText.includes('золотой дождь') && s.endingText.includes('Вантей, Юрец, Тоха и Колян') && s.endingText.includes('+500') && s.endingText.includes('3 / 3') && s.beanstalk?.done === true && s.beanstalk?.runs === 1 && s.beanstalk?.best > 0 && s.savedBeanstalk?.done === true && s.savedVibe === s.vibe && s.vibe === vibeBefore + 500 && s.again && s.done, JSON.stringify(s));
+check('эпичная концовка на реальной Луговой: карточка «ЗОЛОТОЙ ВЕК ЛУГОВОЙ», звёздный дождь над домами и героем, друзья ждут дома, +500 вайба; сохранение, 3/3 загадки и кнопки на месте', s.phase === 'ending' && s.returned && s.reward === 500 && s.firstClear && s.title === 'ЗОЛОТОЙ ВЕК ЛУГОВОЙ' && s.endingText.includes('звёздный дождь') && s.endingText.includes('золотые искры') && s.endingText.includes('Вантей, Юрец, Тоха и Колян') && s.endingText.includes('+500') && s.endingText.includes('3 / 3') && s.beanstalk?.done === true && s.beanstalk?.runs === 1 && s.beanstalk?.best > 0 && s.savedBeanstalk?.done === true && s.savedVibe === s.vibe && s.vibe === vibeBefore + 500 && s.again && s.done && s.starfallStill && s.worldStill, JSON.stringify(s));
 await page.screenshot({ path: 'shots/bean-ending.png' });
 
-await page.click('[data-bn-again]');
-await sleep(500);
-s = await page.evaluate(() => ({ phase: game.mini.phase, beansFound: game.mini.beansFound, beansVisible: game.mini.beans.every((b) => b.group.visible), yard: game.mini.yardRoot.visible, stalk: game.mini.stalkRoot.visible, top: game.mini.topRoot.visible, interior: game.mini.interiorRoot.visible, grailUnsealed: game.mini.grailUnsealed, grailTaken: game.mini.grailTaken, endingHidden: document.getElementById('bn-ending').hidden, chapter: game.mini.chapterEl.textContent, heroPos: game.mini.hero.root.position.toArray().map((v) => +v.toFixed(2)), runs: game.progress.beanstalk.runs }));
-check('«ЕЩЁ РАЗ» сбрасывает приключение во двор: бобы и загадки снова доступны, прогресс и +500 остаются', s.phase === 'yard' && s.beansFound === 0 && s.beansVisible && s.yard && !s.stalk && !s.top && !s.interior && !s.grailUnsealed && !s.grailTaken && s.endingHidden && s.chapter === 'ОГОРОД ЗА ДОМОМ №9' && s.runs === 1, JSON.stringify(s));
-
-await page.keyboard.press('Escape');
+const starTbeforeClose = await page.evaluate(() => game.starfall?.t || 0);
+await page.click('[data-bn-done]');
 await page.waitForFunction(() => !game.mini, null, { timeout: 3000 });
-await sleep(300);
-s = await page.evaluate(() => ({
-  state: game.state, worldVisible: game.world.group.visible, chars: game.characters.every((c) => c.root.visible),
-  stageLeft: Boolean(game.scene.getObjectByName('beanstalk-stage')), marker: Boolean(document.querySelector('.bn-hud')),
-  beanstalk: game.progress.beanstalk, beanPrompt: game.progress.beanstalk.done,
-}));
-check('Esc возвращает в мир: герои и Луговая снова видны, сцена и HUD убраны; сохранение с пройденной легендой остаётся', s.state === 'playing' && s.worldVisible && s.chars && !s.stageLeft && !s.marker && s.beanstalk.done && s.beanstalk.runs === 1, JSON.stringify(s));
+await sleep(520);
+s = await page.evaluate(() => {
+  const sf = game.starfall;
+  return { state: game.state, miniGone: !game.mini, worldVisible: game.world.group.visible, chars: game.characters.every((c) => c.root.visible), stageLeft: Boolean(game.scene.getObjectByName('beanstalk-stage')), beanHudGone: !document.querySelector('.bn-hud'), starfall: !!sf, starT: sf?.t, meteors: sf?.meteors.length, dust: sf?.dust.length, beanstalk: game.progress.beanstalk, saved: JSON.parse(localStorage.getItem('lugovaya-save-v3') || '{}').beanstalk };
+});
+check('кнопка «ДОМОЙ» убирает мини-игру и её HUD, но звёздный дождь ПРОДОЛЖАЕТСЯ уже на обычной Луговой: герой, жители, сохранение и прогресс остаются', s.state === 'playing' && s.miniGone && s.worldVisible && s.chars && !s.stageLeft && s.beanHudGone && s.starfall && s.starT > starTbeforeClose + 0.2 && s.meteors > 0 && s.dust > 0 && s.beanstalk.done && s.beanstalk.runs === 1 && s.saved.done, JSON.stringify(s));
+await page.screenshot({ path: 'shots/bean-starfall-world.png' });
 
 console.log('LOGS', JSON.stringify(logs));
 await browser.close();

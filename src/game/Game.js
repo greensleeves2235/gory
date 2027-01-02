@@ -9,6 +9,7 @@ import { DerbyMini } from './derby.js';
 import { ContraMini } from './contra.js';
 import { DinoBattlesMini } from './dinoBattles.js';
 import { BeanstalkMini } from './beanstalk.js';
+import { StarfallShow } from './starfall.js';
 import { clamp, damp, dampAngle, G } from './utils.js';
 import { softDotTexture as softDot } from './textures.js';
 
@@ -129,6 +130,7 @@ export class Game {
     this.playTime = 0;
     this.lastTs = performance.now();
     this.mini = null;
+    this.starfall = null;
     this.pendingFinale = false;
     this.near = null;
     this.introShown = false;
@@ -560,6 +562,13 @@ export class Game {
     this.updateCharacters(dt, sim);
     this.updateCamera(dt);
     this.camera.updateMatrixWorld();
+    if (this.starfall) {
+      this.starfall.update(dt);
+      if (this.starfall.done) {
+        this.starfall.dispose();
+        this.starfall = null;
+      }
+    }
     this.mini?.afterCamera?.(dt);
     this.audio.update(dt);
     this.world.musicPlaying = this.audio.musicPlaying;
@@ -567,6 +576,13 @@ export class Game {
     this.world.update(dt, this.time, this.state === 'title' ? null : this.leader.pos);
     this.ui.tick(dt, this.time, sim);
     this.ui.updateMarkers(this.camera, this.leader.pos, sim);
+  }
+
+  // ---------------------------------------------------------------------
+  startStarfall(opts = {}) {
+    if (this.starfall) this.starfall.dispose();
+    this.starfall = new StarfallShow(this, opts);
+    return this.starfall;
   }
 
   // ---------------------------------------------------------------------

@@ -12065,3 +12065,131 @@ body.overlay-open #controls-hint {
     background: rgba(248, 241, 228, 0.94);
   }
 }
+
+/* «Бобовое древо»: прыжок на ветвях и звёздный финал на настоящей Луговой */
+.bn-touch-jump {
+  width: 62px;
+  height: 62px;
+  margin: 0 4px 20px 0;
+  padding: 0;
+  border: 2px solid #fff1bb;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #3da2a7, #1a5c6d);
+  color: #fff5cf;
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.05;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.4);
+  touch-action: none;
+}
+
+.bn-touch-jump:active {
+  transform: translateY(2px) scale(0.97);
+  background: linear-gradient(160deg, #ffe18e, #c59b45);
+  color: #1b4a44;
+}
+
+/* After the riddle we are back on real Lugovaya. The overlay becomes a low
+   golden card so the real star shower is visible above the roofs. */
+.beanstalk-layer.starfall-mode .bn-top,
+.beanstalk-layer.starfall-mode .bn-meter,
+.beanstalk-layer.starfall-mode .bn-bottom,
+.beanstalk-layer.starfall-mode .bn-touch,
+.beanstalk-layer.starfall-mode .bn-flash,
+.beanstalk-layer.starfall-mode .bn-modal {
+  display: none !important;
+}
+
+.beanstalk-layer.starfall-mode .bn-ending {
+  align-items: flex-end;
+  padding: 16px 16px 22px;
+  background: linear-gradient(180deg, rgba(5, 8, 25, 0) 0%, rgba(5, 8, 25, 0.02) 42%, rgba(5, 8, 25, 0.54) 78%, rgba(4, 6, 18, 0.86) 100%);
+  backdrop-filter: none;
+}
+
+.beanstalk-layer.starfall-mode .bn-ending.show {
+  animation: bnStarfallIn 0.9s ease both;
+}
+
+@keyframes bnStarfallIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.beanstalk-layer.starfall-mode .bn-ending-card {
+  width: min(850px, calc(100vw - 24px));
+  max-height: 55vh;
+  padding: 17px 27px 15px;
+  border-color: #f0cb75;
+  background: linear-gradient(168deg, rgba(34, 30, 22, 0.94), rgba(11, 16, 36, 0.96));
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.54), 0 0 55px rgba(255, 202, 94, 0.3), inset 0 1px 0 rgba(255, 238, 181, 0.34);
+}
+
+.beanstalk-layer.starfall-mode .bn-ending-kicker {
+  color: #ffd98f;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-shadow: 0 1px 13px rgba(255, 191, 78, 0.64);
+}
+
+.beanstalk-layer.starfall-mode .bn-ending-card h2 {
+  margin: 6px 0 9px;
+  font-size: clamp(32px, 4.4vw, 56px);
+  text-shadow: 0 4px 0 #6c4815, 0 8px 26px rgba(0, 0, 0, 0.72), 0 0 42px rgba(255, 213, 112, 0.55);
+}
+
+.beanstalk-layer.starfall-mode .bn-ending-lead {
+  max-width: 760px;
+  margin: 5px auto;
+  color: #f0e3c5;
+  font-size: 12px;
+  line-height: 1.46;
+}
+
+.beanstalk-layer.starfall-mode .bn-ending-stats {
+  margin: 10px 0 11px;
+  gap: 7px;
+}
+
+.beanstalk-layer.starfall-mode .bn-ending-stats div {
+  padding: 6px 11px;
+  background: rgba(92, 64, 24, 0.3);
+}
+
+.beanstalk-layer.starfall-mode .bn-ending-actions button {
+  padding: 9px 20px;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .beanstalk-layer.starfall-mode .bn-ending {
+    padding: 8px 8px 10px;
+  }
+
+  .beanstalk-layer.starfall-mode .bn-ending-card {
+    max-height: 57vh;
+    padding: 12px 13px 11px;
+  }
+
+  .beanstalk-layer.starfall-mode .bn-ending-card h2 {
+    font-size: clamp(26px, 8vw, 38px);
+  }
+
+  .beanstalk-layer.starfall-mode .bn-ending-lead {
+    font-size: 10px;
+    line-height: 1.4;
+  }
+
+  .beanstalk-layer.starfall-mode .bn-ending-stats {
+    margin: 7px 0;
+  }
+
+  .beanstalk-layer.starfall-mode .bn-ending-stats div {
+    min-width: 72px;
+    padding: 4px 6px;
+  }
+
+  .beanstalk-layer.starfall-mode .bn-ending-stats b {
+    font-size: 14px;
+  }
+}
