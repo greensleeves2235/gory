@@ -6472,6 +6472,47 @@ body.overlay-open #controls-hint {
   white-space: nowrap;
 }
 
+.db-lineup {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 2px 7px;
+  margin-top: 3px;
+  color: rgba(255, 255, 255, 0.78);
+  font-family: var(--font-body);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.db-lineup span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.db-lineup i {
+  color: #ffe08a;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.db-lineup span.is-active {
+  color: #fffdf0;
+  text-shadow: 0 0 7px rgba(255, 224, 138, 0.75);
+}
+
+.db-lineup span.is-active i {
+  color: #fff1b8;
+}
+
+.db-bab .db-lineup {
+  justify-content: flex-end;
+}
+
 .db-gory {
   background: linear-gradient(90deg, #213f5f, #2f6291);
   color: #f2f7ff;
@@ -6544,7 +6585,7 @@ body.overlay-open #controls-hint {
 
 .db-sub {
   position: absolute;
-  top: calc(clamp(12px, 1.6vw, 22px) + 68px);
+  top: calc(clamp(12px, 1.6vw, 22px) + 80px);
   left: 50%;
   z-index: 4;
   display: flex;
@@ -6698,7 +6739,7 @@ body.overlay-open #controls-hint {
 
 .db-feed {
   position: absolute;
-  top: calc(clamp(12px, 1.6vw, 22px) + 108px);
+  top: calc(clamp(12px, 1.6vw, 22px) + 120px);
   left: 50%;
   z-index: 4;
   max-width: min(660px, 90vw);
@@ -9886,12 +9927,15 @@ body.overlay-open #controls-hint {
   .car-pedals kbd {
     display: none;
   }
-  .db-top {
-    top: 6px;
-    width: calc(100vw - 12px);
-    border-radius: 13px;
-  }
-  .db-team {
+.db-top {
+  top: 6px;
+  width: calc(100vw - 12px);
+  border-radius: 13px;
+}
+.db-lineup {
+  display: none;
+}
+.db-team {
     gap: 5px;
     padding: 6px 7px;
   }

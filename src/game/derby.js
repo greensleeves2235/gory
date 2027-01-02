@@ -1,167 +1,69 @@
 import * as THREE from 'three';
 import { MiniBase } from './minigames.js';
-import { clamp, G } from './utils.js';
+import { clamp } from './utils.js';
 import { DERBY } from './derbyData.js';
 import { softDotTexture } from './textures.js';
+import { CHARACTER_DEFS, Character } from './characters.js';
 
-// Village GT: all four Lugovaya boys wear the same green jersey with white hoops,
-// green shorts and light socks (even goalkeeper Колян — he keeps only his cap).
-const GORY_KIT = { shirt: '#2d9554', shirt2: '#f6f3e7', shorts: '#286342', socks: '#ede7d6', striped: true };
-// Baburino: everyone in a red jersey and white shorts, red socks.
-const BAB_KIT = { shirt: '#b5222b', shirt2: '#f4efe2', shorts: '#f4efe2', socks: '#b5222b' };
-const GORY_DEFS = [
-  { name: 'Колян', role: 'gk', skin: '#e8b892', hair: '#b9603a', scale: 0.96, hat: 'cap', ...GORY_KIT },
-  { name: 'Тоха', role: 'def', skin: '#dca982', hair: '#2d2722', scale: 1.09, ...GORY_KIT },
-  { name: 'Юрец', role: 'mid', skin: '#e7b38d', hair: '#dcc185', scale: 0.95, ...GORY_KIT },
-  { name: 'Вантей', role: 'fwd', skin: '#e6b48e', hair: '#d6b276', scale: 1.0, ...GORY_KIT },
-];
+// Derby kits: both Lugovaya teams use the village's real Character models. Only the
+// football clothes are swapped — faces, hair, bandanas and proportions stay original.
+const GORY_KIT = { kitShirt: '#2d9554', kitTrim: '#f6f3e7', kitShorts: '#286342', kitSocks: '#ede7d6', kitHoops: true };
+const BAB_KIT = { kitShirt: '#b5222b', kitTrim: '#f4efe2', kitShorts: '#f4efe2', kitSocks: '#b5222b', kitHoops: false };
+const GORY_SLOTS = { 'Колян': { role: 'gk', number: 1 }, 'Тоха': { role: 'def', number: 4 }, 'Юрец': { role: 'mid', number: 8 }, 'Вантей': { role: 'fwd', number: 10 } };
+const GORY_DEFS = ['Колян', 'Тоха', 'Юрец', 'Вантей'].map((name) => {
+  const hero = CHARACTER_DEFS.find((d) => d.name === name);
+  const slot = GORY_SLOTS[name];
+  return {
+    ...hero,
+    name,
+    role: slot.role,
+    outfit: 'football',
+    ...GORY_KIT,
+    kitNumber: slot.number,
+    kitNumberColor: '#fffdf3',
+    shoes: '#272a2b',
+    sole: '#d6d0c1',
+    darkLaces: true,
+  };
+});
 const BAB_DEFS = [
-  { name: 'Семён', role: 'gk', skin: '#d8a67e', hair: '#5b4330', scale: 1.06, hat: 'cap', ...BAB_KIT },
-  { name: 'Прохор', role: 'def', skin: '#c9956e', hair: '#8e7b63', scale: 1.1, hat: 'flat', ...BAB_KIT },
-  { name: 'Дёма', role: 'mid', skin: '#e0b18c', hair: '#3a2a20', scale: 0.93, hat: 'cap', ...BAB_KIT },
-  { name: 'Кузя', role: 'fwd', skin: '#d2a07a', hair: '#b0723f', scale: 1.0, ...BAB_KIT },
+  { id: 'semyon', name: 'Семён', role: 'gk', outfit: 'football', skin: '#d8a67e', hair: '#5b4330', hairStyle: 'crop', scale: 1.06, hat: 'cap', hatColor: '#f4efe2', glasses: false, bandanaColor: null, kitNumber: 1, kitNumberColor: '#fffaf0', shoes: '#272a2b', sole: '#d6d0c1', darkLaces: true, ...BAB_KIT },
+  { id: 'prokhor', name: 'Прохор', role: 'def', outfit: 'football', skin: '#c9956e', hair: '#8e7b63', hairStyle: 'swept', scale: 1.1, hat: 'flat', hatColor: '#f4efe2', glasses: false, bandanaColor: null, kitNumber: 3, kitNumberColor: '#fffaf0', shoes: '#272a2b', sole: '#d6d0c1', darkLaces: true, ...BAB_KIT },
+  { id: 'dyoma', name: 'Дёма', role: 'mid', outfit: 'football', skin: '#e0b18c', hair: '#3a2a20', hairStyle: 'crop', scale: 0.93, hat: 'cap', hatColor: '#f4efe2', glasses: false, bandanaColor: null, kitNumber: 6, kitNumberColor: '#fffaf0', shoes: '#272a2b', sole: '#d6d0c1', darkLaces: true, ...BAB_KIT },
+  { id: 'kuzya', name: 'Кузя', role: 'fwd', outfit: 'football', skin: '#d2a07a', hair: '#b0723f', hairStyle: 'messy', scale: 1.0, hat: null, glasses: false, bandanaColor: null, kitNumber: 9, kitNumberColor: '#fffaf0', shoes: '#272a2b', sole: '#d6d0c1', darkLaces: true, ...BAB_KIT },
 ];
 const GORY_HOME = [[-9.05, 0], [-6.1, 1.9], [-3.5, -1.5], [-1.3, 0.8]];
 const BAB_HOME = [[9.05, 0], [6.1, -1.9], [3.5, 1.5], [1.3, -0.8]];
 
-function roundRectPath(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
-function makeNameSprite(name, team) {
-  const gory = team === 0;
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 128;
-  const ctx = c.getContext('2d');
-  // Team-coloured name pill: green-white for Gory, red-white for Baburino.
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,.45)';
-  ctx.shadowBlur = 10;
-  ctx.shadowOffsetY = 4;
-  ctx.fillStyle = gory ? 'rgba(18, 68, 39, .96)' : 'rgba(148, 23, 29, .97)';
-  roundRectPath(ctx, 7, 11, 498, 106, 31);
-  ctx.fill();
-  ctx.restore();
-  ctx.lineWidth = 7;
-  ctx.strokeStyle = gory ? '#f8f5e9' : '#fff4e8';
-  roundRectPath(ctx, 7, 11, 498, 106, 31);
-  ctx.stroke();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = gory ? 'rgba(137, 224, 157, .85)' : 'rgba(255, 201, 185, .85)';
-  roundRectPath(ctx, 18, 23, 476, 82, 21);
-  ctx.stroke();
-  ctx.fillStyle = gory ? '#8edc9d' : '#ffd7c9';
-  for (const x of [45, 467]) {
-    ctx.beginPath();
-    ctx.arc(x, 64, 7, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.font = '900 58px "Arial", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 8;
-  ctx.strokeStyle = gory ? 'rgba(7, 36, 20, .8)' : 'rgba(60, 5, 8, .75)';
-  ctx.strokeText(name, 256, 67);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText(name, 256, 67);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(1.5, 0.375, 1);
-  return { sprite, tex, mat };
-}
-
 function makeDerbyPlayer(def, team, idx) {
   const g = new THREE.Group();
   g.name = `derby-${team}-${idx}`;
-  const rig = new THREE.Group();
-  g.add(rig);
-  const mats = [];
-  const M = (color, rough = 0.86, metal = 0) => {
-    const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
-    mats.push(m);
-    return m;
-  };
-  const shirt = M(def.shirt);
-  const shirt2 = M(def.shirt2);
-  const shorts = M(def.shorts, 0.88);
-  const socks = M(def.socks, 0.86);
-  const skin = M(def.skin, 0.8);
-  const hair = M(def.hair, 0.94);
-  const boot = M('#211f1c', 0.72);
-  const white = M('#f4eedf', 0.7);
-  const dark = M('#1c1e20', 0.7);
-  const part = (geo, mat, x, y, z, op = {}) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    if (op.scale) m.scale.set(op.scale[0], op.scale[1], op.scale[2]);
-    if (op.rx) m.rotation.x = op.rx;
-    if (op.ry) m.rotation.y = op.ry;
-    if (op.rz) m.rotation.z = op.rz;
-    m.castShadow = true;
-    m.receiveShadow = false;
-    rig.add(m);
-    return m;
-  };
-  // shorts, legs, boots
-  part(G.box(0.46, 0.22, 0.33), shorts, 0, 0.67, 0);
-  part(G.box(0.48, 0.055, 0.35), shirt2, 0, 0.76, 0);
-  for (const s of [-1, 1]) {
-    part(G.cyl(0.085, 0.105, 0.38, 8), socks, s * 0.135, 0.42, 0);
-    part(G.box(0.16, 0.1, 0.3), boot, s * 0.135, 0.09, 0.055);
-    part(G.box(0.145, 0.045, 0.11), white, s * 0.135, 0.135, 0.185);
-  }
-  // torso, optional stripes, hem and shoulders
-  part(G.cyl(0.255, 0.3, 0.5, 14), shirt, 0, 0.98, 0);
-  if (def.striped) {
-    for (const y of [0.84, 0.98, 1.12]) part(G.cyl(0.27, 0.305, 0.066, 14), shirt2, 0, y, 0);
-  }
-  part(G.torus(0.287, 0.035, 6, 16), shirt2, 0, 0.79, 0, { rx: Math.PI / 2 });
-  for (const s of [-1, 1]) {
-    part(G.sphere(0.16, 10, 8), shirt, s * 0.29, 1.16, 0, { scale: [1.05, 0.82, 1.05] });
-    part(G.cyl(0.065, 0.085, 0.34, 8), shirt, s * 0.43, 1.0, 0, { rz: s * 0.14 });
-    part(G.sphere(0.067, 8, 6), skin, s * 0.47, 0.8, 0);
-  }
-  part(G.cyl(0.1, 0.11, 0.1, 10), skin, 0, 1.24, 0);
-  part(G.sphere(0.17, 14, 10), skin, 0, 1.43, 0, { scale: [0.95, 1.03, 1] });
-  part(G.sphere(0.178, 14, 8), hair, 0, 1.5, -0.03, { scale: [1, 0.68, 1.03] });
-  for (const s of [-1, 1]) part(G.sphere(0.02, 6, 5), dark, s * 0.06, 1.44, 0.148);
-  part(G.sphere(0.03, 7, 5), skin, 0, 1.4, 0.17);
-  if (def.hat === 'cap') {
-    part(G.sphere(0.18, 12, 6), shirt2, 0, 1.53, 0, { scale: [1, 0.62, 1.03] });
-    part(G.box(0.24, 0.035, 0.18), shirt2, 0, 1.515, 0.16, { rx: -0.08 });
-  } else if (def.hat === 'flat') {
-    part(G.cyl(0.2, 0.2, 0.08, 14), shirt2, 0, 1.55, 0);
-    part(G.box(0.33, 0.035, 0.2), shirt2, 0, 1.53, 0.16);
-  }
-  if (def.name === 'Вантей') part(G.torus(0.09, 0.025, 5, 12), shirt2, 0.43, 1.11, 0);
-  rig.scale.setScalar(def.scale || 1);
-  const { sprite, tex, mat } = makeNameSprite(def.name, team);
-  sprite.position.set(0, 2.3, 0);
-  g.add(sprite);
+  const character = new Character(def, team * 4 + idx);
+  g.add(character.root);
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.56, 0.055, 6, 26),
+    new THREE.TorusGeometry(0.52, 0.05, 6, 28),
     new THREE.MeshBasicMaterial({ color: '#ffe17a', transparent: true, opacity: 0.95, depthWrite: false }),
   );
   ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.035;
+  ring.position.y = 0.075;
   ring.visible = false;
   g.add(ring);
-  mats.push(ring.material);
-  g.userData = { rig, mats, sprite, tex, mat, ring, kit: { team, shirt, shirt2, shorts, socks, striped: Boolean(def.striped), role: def.role } };
+  g.userData = {
+    rig: character.rig,
+    character,
+    ring,
+    mats: [ring.material],
+    kit: {
+      team,
+      role: def.role,
+      number: def.kitNumber,
+      hoops: Boolean(def.kitHoops),
+      shirt: character.mats.shirt,
+      shorts: character.mats.shorts,
+      socks: character.mats.socks,
+      colors: { shirt: def.kitShirt, trim: def.kitTrim, shorts: def.kitShorts, socks: def.kitSocks },
+    },
+  };
   return g;
 }
 
@@ -193,8 +95,6 @@ export class DerbyMini extends MiniBase {
     this.portrait = false;
     this.lastInput = { wx: 0, wz: 0 };
     this.fx = [];
-    this._nameMats = [];
-    this._nameTextures = [];
     this._savedVisible = game.characters.map((c) => c.root.visible);
     game.characters.forEach((c) => {
       c.root.visible = false;
@@ -202,21 +102,21 @@ export class DerbyMini extends MiniBase {
     // the eight players
     [GORY_DEFS, BAB_DEFS].forEach((defs, team) => {
       defs.forEach((def, idx) => {
-        const group = makeDerbyPlayer(def, team, idx);
-        game.scene.add(group);
-        this._nameMats.push(group.userData.mat);
-        this._nameTextures.push(group.userData.tex);
-        const home = (team === 0 ? GORY_HOME : BAB_HOME)[idx];
-        this.players.push({
+      const group = makeDerbyPlayer(def, team, idx);
+      game.scene.add(group);
+      const home = (team === 0 ? GORY_HOME : BAB_HOME)[idx];
+      this.players.push({
           id: team * 10 + idx,
           team,
           idx,
           name: def.name,
           role: def.role,
           isGK: def.role === 'gk',
-          group,
-          rig: group.userData.rig,
-          ring: group.userData.ring,
+        group,
+        rig: group.userData.rig,
+        ring: group.userData.ring,
+        character: group.userData.character,
+        kit: group.userData.kit,
           homeX: home[0],
           homeZ: home[1],
           x: home[0],
@@ -260,12 +160,13 @@ export class DerbyMini extends MiniBase {
     game.scene.add(this.ballGroup);
     this.ballMats = [ballMat, darkMat, this.ballShadow.material];
     this.ball = { x: 0, z: 0, h: 0, vx: 0, vz: 0, owner: null, pickupLock: 0, lastKicker: null, loftT: 0, loftDur: 0, loftH: 1.2 };
+    const lineupHtml = (defs) => defs.map((d) => `<span data-player="${d.name}"><i>${d.kitNumber}</i>${d.name}</span>`).join('');
     this.el.innerHTML = [
       '<div class="db-hud">',
       '  <div class="db-top">',
-      '    <div class="db-team db-gory"><span class="db-crest">ГО</span><div><small>село</small><b>ГОРЫ</b></div></div>',
+      `    <div class="db-team db-gory"><span class="db-crest">ГО</span><div><small>село</small><b>ГОРЫ</b><span class="db-lineup">${lineupHtml(GORY_DEFS)}</span></div></div>`,
       '    <div class="db-score"><b id="db-sg">0</b><i>:</i><b id="db-sb">0</b><small>до 5 голов</small></div>',
-      '    <div class="db-team db-bab"><div><small>деревня</small><b>БАБУРИНО</b></div><span class="db-crest">БУ</span></div>',
+      `    <div class="db-team db-bab"><div><small>деревня</small><b>БАБУРИНО</b><span class="db-lineup">${lineupHtml(BAB_DEFS)}</span></div><span class="db-crest">БУ</span></div>`,
       '  </div>',
       '  <div class="db-sub"><span id="db-clock">0:00</span><em>•</em><span>ДЕРБИ ЛУГОВОЙ</span><span class="db-stamina" title="Запас сил на ускорение"><b>БЕГ</b><i><em id="db-stamina"></em></i></span><em>•</em><span class="db-judge">судья, не свисти!</span></div>',
       '  <div class="db-flash" id="db-flash" aria-live="polite"></div>',
@@ -296,6 +197,8 @@ export class DerbyMini extends MiniBase {
     this.feedEl = this.el.querySelector('#db-feed');
     this.summaryEl = this.el.querySelector('#db-summary');
     this.staminaEl = this.el.querySelector('#db-stamina');
+    this.lineupItems = [...this.el.querySelectorAll('.db-gory .db-lineup span')];
+    this._activeLineup = '';
     this.aBtn = this.el.querySelector('[data-db-act="a"]');
     this.dBtn = this.el.querySelector('[data-db-act="d"]');
     this._buttonMode = '';
@@ -1095,20 +998,29 @@ export class DerbyMini extends MiniBase {
 
   animatePlayers(dt) {
     for (const p of this.players) {
-      p.group.position.set(DERBY.centerX + p.x, 0.075, DERBY.centerZ + p.z);
+      const speed = Math.hypot(p.vx || 0, p.vz || 0);
+      if (p.character) {
+        p.character.update(dt, {
+          speed,
+          moving: speed > 0.12 && p.down <= 0 && !p.slide,
+          riding: false,
+          airborne: false,
+        });
+      }
+      p.group.position.set(DERBY.centerX + p.x, 0, DERBY.centerZ + p.z);
+      const baseY = p.character?.baseRigY ?? 0;
       if (p.down > 0) {
         p.rig.rotation.z = 1.26;
         p.rig.rotation.x = 0;
-        p.rig.position.y = -0.02;
+        p.rig.position.y = baseY - 0.02;
         p.ring.visible = false;
       } else if (p.slide) {
         p.rig.rotation.z = 0;
         p.rig.rotation.x = 0.44;
-        p.rig.position.y = -0.02;
+        p.rig.position.y = baseY - 0.02;
       } else {
-        p.rig.rotation.z = 0;
-        p.rig.rotation.x = p.defendAnim > 0 ? 0.22 : 0;
-        p.rig.position.y = 0;
+        if (p.defendAnim > 0) p.rig.rotation.x += 0.22;
+        p.rig.position.y = baseY;
       }
       p.group.rotation.y = p.yaw;
       p.ring.visible = p.team === 0 && p.idx === this.activeIdx && p.down <= 0 && this.phase === 'play';
@@ -1127,6 +1039,10 @@ export class DerbyMini extends MiniBase {
     if (this.clockEl.textContent !== text) this.clockEl.textContent = text;
     const active = this.players[this.activeIdx];
     const st = Math.round(active?.stamina ?? 100);
+    if (active && this._activeLineup !== active.name) {
+      this._activeLineup = active.name;
+      for (const el of this.lineupItems) el.classList.toggle('is-active', el.dataset.player === active.name);
+    }
     if (st !== this._staminaShown) {
       this._staminaShown = st;
       if (this.staminaEl) {
@@ -1357,8 +1273,6 @@ export class DerbyMini extends MiniBase {
       this.game.scene.remove(p.group);
       for (const m of p.group.userData.mats) m.dispose?.();
     }
-    for (const m of this._nameMats) m.dispose?.();
-    for (const t of this._nameTextures) t.dispose?.();
     this.game.scene.remove(this.ballGroup);
     for (const m of this.ballMats) m.dispose?.();
     this.ballGroup.traverse((o) => {

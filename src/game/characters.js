@@ -215,6 +215,27 @@ function printTexture(lines, { fg = '#f8ecd4', weight = 800, family = '"Manrope 
   return t;
 }
 
+// Big bold football jersey number (used by the derby football kit).
+function jerseyNumberTexture(number, color = '#fffdf3') {
+  const c = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    const text = String(number);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.font = '900 172px "Arial", sans-serif';
+    ctx.lineWidth = 12;
+    ctx.strokeStyle = 'rgba(8, 24, 16, 0.42)';
+    ctx.strokeText(text, w / 2, h / 2 + 10);
+    ctx.fillStyle = color;
+    ctx.fillText(text, w / 2, h / 2 + 10);
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 function tubeBetween(parent, a, b, radius, material, segments = 8) {
   const va = new THREE.Vector3(...a);
   const vb = new THREE.Vector3(...b);
@@ -260,14 +281,19 @@ export class Character {
     const rig = this.rig;
     const skin = stdMat(d.skin, { rough: 0.74 });
     const skinDark = stdMat(new THREE.Color(d.skin).multiplyScalar(0.88), { rough: 0.78 });
-    const pants = stdMat(d.pants, { rough: 0.9 });
-    const pantsDark = stdMat(new THREE.Color(d.pants).multiplyScalar(0.8), { rough: 0.92 });
+const football = d.outfit === 'football';
+const pantsColor = football ? d.kitShorts : d.pants;
+const pants = stdMat(pantsColor, { rough: 0.9 });
+const pantsDark = stdMat(new THREE.Color(pantsColor).multiplyScalar(0.8), { rough: 0.92 });
+// Footballers wear shorts over the thighs and long socks from the knee down.
+const sockMat = football ? stdMat(d.kitSocks, { rough: 0.88 }) : pants;
+const sockTrim = football ? stdMat(d.kitHoops ? d.kitShirt : d.kitTrim, { rough: 0.86 }) : pantsDark;
     const shoe = stdMat(d.shoes, { rough: 0.72 });
     const sole = stdMat(d.sole, { rough: 0.86 });
     const hairMat = stdMat(d.hair, { rough: 0.9 });
     const dark = stdMat('#202527', { rough: 0.65 });
     const white = stdMat('#f7f2e7', { rough: 0.55 });
-    this.mats = { skin, pants, shoe, hairMat };
+this.mats = { skin, pants, shoe, hairMat, shorts: pants, socks: sockMat };
 
     // ---- Pelvis and legs ------------------------------------------------
     add(rig, RB(0.46, 0.23, 0.29, 0.1), pants, 0, 0.92, 0);
@@ -277,12 +303,14 @@ export class Character {
       const hip = new THREE.Group();
       hip.position.set(side * 0.13, 0.91, 0);
       rig.add(hip);
-      add(hip, RB(0.2, 0.45, 0.225, 0.075), pants, 0, -0.225, 0);
-      add(hip, G.box(0.205, 0.035, 0.23), pantsDark, 0, -0.37, 0);
+add(hip, RB(0.2, 0.45, 0.225, 0.075), pants, 0, -0.225, 0);
+add(hip, G.box(0.205, 0.035, 0.23), pantsDark, 0, -0.37, 0);
+if (football) add(hip, RB(0.205, 0.045, 0.23, 0.022), stdMat(d.kitTrim, { rough: 0.84 }), 0, -0.428, 0);
       const knee = new THREE.Group();
       knee.position.set(0, -0.45, 0);
       hip.add(knee);
-      add(knee, RB(0.185, 0.43, 0.205, 0.07), pants, 0, -0.215, 0);
+add(knee, RB(0.185, 0.43, 0.205, 0.07), sockMat, 0, -0.215, 0);
+if (football) add(knee, RB(0.19, 0.055, 0.212, 0.028), sockTrim, 0, -0.06, 0);
       // a patch / cargo pocket for a lived-in look
       if (d.outfit === 'polo' || d.outfit === 'radio') {
         add(knee, RB(0.06, 0.16, 0.17, 0.025), pantsDark, side * 0.095, -0.2, 0);
@@ -311,10 +339,27 @@ export class Character {
     this.parts.torso = torsoGroup;
 
     // Outfit materials
-    let shirtMat;
-    let upperArmMat;
-    let forearmMat;
-    if (d.outfit === 'polo') {
+let shirtMat;
+let upperArmMat;
+let forearmMat;
+if (d.outfit === 'football') {
+  // Derby football kit: a textured cloth jersey (green-white hoops for Gory,
+  // solid red with white trim for Baburino), short sleeves and bare forearms.
+  const trim = d.kitTrim || '#f4f1e4';
+  const stripes = d.kitHoops
+    ? [
+        { y: 0.1, h: 0.07, color: trim, shadow: true },
+        { y: 0.3, h: 0.07, color: trim, shadow: true },
+        { y: 0.5, h: 0.07, color: trim, shadow: true },
+        { y: 0.7, h: 0.07, color: trim, shadow: true },
+        { y: 0.9, h: 0.075, color: trim, shadow: true },
+      ]
+    : [{ y: 0.905, h: 0.065, color: trim }];
+  const tx = stripeTexture({ base: d.kitShirt, seed: 5, stripes });
+  shirtMat = new THREE.MeshStandardMaterial({ map: tx, roughness: 0.86 });
+  upperArmMat = stdMat(d.kitShirt, { rough: 0.86 });
+  forearmMat = skin;
+} else if (d.outfit === 'polo') {
       const tx = stripeTexture({
         base: d.shirtColor,
         seed: 1,
@@ -363,8 +408,30 @@ export class Character {
     const torsoMesh = add(torsoGroup, RB(0.52, 0.55, 0.31, 0.11), shirtMat, 0, 0.275, 0);
     this.parts.torsoMesh = torsoMesh;
 
-    // Collar / outfit-specific shell details
-    if (d.outfit === 'polo') {
+// Collar / outfit-specific shell details
+if (d.outfit === 'football') {
+  const trim = stdMat(d.kitTrim || '#f4f1e4', { rough: 0.86 });
+  // football shirt collar and the little round chest crest
+  add(torsoGroup, RB(0.255, 0.08, 0.07, 0.032), trim, 0, 0.535, 0.075);
+  add(torsoGroup, RB(0.18, 0.06, 0.035, 0.018), trim, 0, 0.48, 0.157);
+  add(torsoGroup, G.cyl(0.038, 0.038, 0.012, 16), trim, -0.115, 0.39, 0.162, { rx: Math.PI / 2 });
+  add(torsoGroup, G.cyl(0.022, 0.022, 0.016, 16), stdMat(d.kitHoops ? d.kitShirt : '#b5222b', { rough: 0.82 }), -0.115, 0.39, 0.169, { rx: Math.PI / 2 });
+  if (d.kitNumber !== undefined && d.kitNumber !== null) {
+    const numMat = new THREE.MeshStandardMaterial({
+      map: jerseyNumberTexture(d.kitNumber, d.kitNumberColor || '#fffdf3'),
+      transparent: true,
+      roughness: 0.86,
+      depthWrite: false,
+    });
+    const frontNum = new THREE.Mesh(G.plane(0.185, 0.185), numMat);
+    frontNum.position.set(0, 0.295, 0.163);
+    torsoGroup.add(frontNum);
+    const backNum = new THREE.Mesh(G.plane(0.27, 0.27), numMat);
+    backNum.position.set(0, 0.31, -0.163);
+    backNum.rotation.y = Math.PI;
+    torsoGroup.add(backNum);
+  }
+} else if (d.outfit === 'polo') {
       // polo collar
       add(torsoGroup, RB(0.26, 0.09, 0.07, 0.03), stdMat(d.collarColor, { rough: 0.86 }), 0, 0.535, 0.08);
       add(torsoGroup, G.box(0.034, 0.14, 0.022), stdMat('#e4d8be', { rough: 0.8 }), 0, 0.46, 0.163);
@@ -453,7 +520,9 @@ export class Character {
       arm.position.set(side * 0.322, 0.47, 0);
       torsoGroup.add(arm);
       add(arm, RB(0.17, 0.3, 0.19, 0.075), upperArmMat, 0, -0.14, 0);
-      if (d.outfit === 'polo' || d.outfit === 'radio' || d.outfit === 'jacket') {
+    if (d.outfit === 'football') {
+      add(arm, RB(0.178, 0.045, 0.2, 0.03), stdMat(d.kitTrim, { rough: 0.86 }), 0, -0.265, 0);
+    } else if (d.outfit === 'polo' || d.outfit === 'radio' || d.outfit === 'jacket') {
         add(arm, RB(0.178, 0.045, 0.2, 0.03), stdMat(d.cuffColor, { rough: 0.86 }), 0, -0.265, 0);
       }
       const elbow = new THREE.Group();
